@@ -1,0 +1,182 @@
+/* Hallmark · shape: app screen · genre: playful · theme: the shared tokens (src/ui/styles.css: paper, arcade, rulebook) · game screen: The Great Dalmuti
+ * signature: the rank ladder on the felt, top rank first, with each player's move in the current trick beside their name · states: court (confirm / revolution), taxes, leading, following, trick taken, hand over, game over
+ * contrast: pass · v2.0.0 */
+/* Every rule is scoped under .dal (the game's prefix) and paints only with the shared tokens, so all three themes work. */
+.dal {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.dal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-md);
+}
+.dal-handno {
+  font-weight: 700;
+}
+.dal-revolt {
+  background-color: var(--color-loud);
+  color: var(--color-loud-ink);
+  border-radius: var(--radius-control);
+  padding: var(--space-2xs) var(--space-sm);
+  font-weight: 700;
+}
+
+/* The rank ladder: one row per player, top rank first. */
+.dal-ranks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2xs);
+}
+.dal-rank {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 9rem) minmax(0, 1fr) auto minmax(5rem, auto) auto;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-2xs) var(--space-sm);
+  border-left: var(--rule-bar) solid var(--seat);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  font-variant-numeric: tabular-nums;
+}
+.dal-rank.turn {
+  background-color: color-mix(in oklab, var(--color-table-ink) 14%, transparent);
+  outline: 2px solid var(--color-table-ink);
+  outline-offset: -2px;
+}
+.dal-title {
+  font-size: var(--text-xs);
+}
+.dal-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dal-count,
+.dal-points {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  text-align: right;
+}
+.dal-move {
+  font-family: var(--font-figure);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* The set on the table. */
+.dal-center {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+  min-height: 140px;
+  align-content: center;
+}
+.dal-set {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-xs);
+}
+.dal-caption {
+  font-weight: 700;
+  text-align: center;
+}
+
+/* The prompt and buttons for this player's decision. */
+.dal-panel {
+  display: grid;
+  gap: var(--space-xs);
+}
+.dal-prompt {
+  font-weight: 700;
+}
+.dal-prompt.mine {
+  font-size: var(--text-lg);
+}
+.dal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.dal-actions button.dal-loud {
+  background-color: var(--color-loud);
+  color: var(--color-loud-ink);
+  border-color: var(--color-loud);
+}
+
+/* The hand: one pile per number. A pile of two or more shows a card edge behind it. */
+.dal-stack {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3xs);
+}
+.dal-stack.many::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: calc(56px * 1.4);
+  translate: 4px 4px;
+  border: var(--rule-hair) solid var(--color-face-edge);
+  border-radius: var(--radius-face);
+  background-color: var(--color-face);
+}
+.dal-stack .card {
+  position: relative;
+}
+.dal-picked {
+  min-height: 1.2em;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+@media (max-width: 560px) {
+  .dal-rank {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'title title points'
+      'name count move';
+    row-gap: 0;
+  }
+  .dal-title {
+    grid-area: title;
+  }
+  .dal-name {
+    grid-area: name;
+  }
+  .dal-count {
+    grid-area: count;
+  }
+  .dal-move {
+    grid-area: move;
+    min-width: 4.5rem;
+    text-align: right;
+  }
+  .dal-points {
+    grid-area: points;
+    text-align: right;
+  }
+  .dal-center {
+    min-height: 120px;
+  }
+}
+
+/* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
+.dal :where(button, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.dal button:active:not(:disabled) {
+  translate: 0 1px;
+}
+.dal button:disabled {
+  cursor: not-allowed;
+}
