@@ -6,11 +6,11 @@
  *    Passing or landing on Start pays a 200 salary.
  *  - Doubles: roll again after the move. The third doubles in one turn sends
  *    you straight to the desert island without moving.
- *  - An unowned city may be bought at its price. On your own city (also right
- *    after buying it) you may build, one step at a time: three houses, then a
- *    hotel. On someone else's city you pay its toll: price/10 × [1,3,8,16,26]
- *    by level, doubled when the owner holds the whole colour group; no toll on
- *    a mortgaged city.
+ *  - An unowned city may be bought at its price. When you land on your own
+ *    city again later (not on the turn you buy it) you may build, one step at
+ *    a time: three houses, then a hotel. On someone else's city you pay its
+ *    toll: price/10 × [1,3,8,16,26] by level, doubled when the owner holds the
+ *    whole colour group; no toll on a mortgaged city.
  *  - Golden key spaces draw the top card of a 16-card deck (the card goes back
  *    under the deck; the island pass is kept until used).
  *  - Desert island (corner): you are stranded. On each of your next turns pay
@@ -696,10 +696,6 @@ const engine: GameEngine<State, Action, View, Options> = {
         bank(s, me, -price);
         s.lands[c] = { owner: me, level: 0, mortgaged: false };
         log(s, { k: 'buy', s: me, sp: c, a: price });
-        if (s.cash[me] >= BOARD[c].house!) {
-          s.phase = 'build';
-          return ok(s);
-        }
         return ok(afterMove(s));
       }
 
@@ -921,65 +917,159 @@ function offer(s: State, me: number, a: Record<string, unknown>) {
 
 /* ------------------------------------------------------------ the computer player */
 
-/** Cash a computer player keeps in hand before buying or building. */
-const RESERVE = 150;
+/** Cash a computer player keeps in hand at the least. */
+const RESERVE = 100;
+/** Rounds before the limit from which a computer player starts to take more risk. */
+const ENDGAME = 8;
+/** Share of the worst toll kept in cash. */
+const RESERVE_SHARE = 1;
+/** Share of the worst toll that selling everything must still cover after spending. */
+const COVER_SHARE = 2;
 
-/** A sensible, never-failing move: keep a reserve, buy what it can afford, raise money in order, accept fair trades. */
+/** The biggest toll a rival's city charges now: what one unlucky landing costs. */
+function danger(s: State, seat: number): number {
+  let most = 0;
+  for (const c of CITIES) {
+    const l = s.lands[c]!;
+    if (l.owner >= 0 && l.owner !== seat) most = Math.max(most, toll(s.lands, c));
+  }
+  return most;
+}
+
+/** How a computer player sees its money: cash, what it could raise, the cash it keeps, the worst toll it must survive. */
+interface Purse {
+  cash: number;
+  liquid: number;
+  reserve: number;
+  danger: number;
+}
+
+function purse(s: State, seat: number): Purse {
+  // Near the round limit there are fewer turns left to land on a big toll: risk more.
+  const left = s.rounds > 0 ? s.rounds - s.round + 1 : Infinity;
+  const d = danger(s, seat) * Math.min(1, left / ENDGAME);
+  return { cash: s.cash[seat], liquid: liquidation(s, seat), danger: d, reserve: Math.max(RESERVE, Math.round(d * RESERVE_SHARE)) };
+}
+
+/** Spending `cost` (of which `keep` could be raised again by selling or mortgaging) leaves enough cash and enough to sell. `ease` relaxes both for a city worth stretching for. */
+function affordable(p: Purse, cost: number, keep: number, ease = 0): boolean {
+  return p.cash >= cost && p.cash - cost >= p.reserve - ease && p.liquid - cost + keep >= p.danger * COVER_SHARE - ease;
+}
+
+/** How much a city is worth having beyond its price: completing an own group, or blocking a rival's. */
+function groupPull(s: State, seat: number, c: number): number {
+  const group = GROUPS[BOARD[c].group!];
+  const others = group.filter((g) => g !== c);
+  const owners = new Set(others.map((g) => s.lands[g]!.owner));
+  if (owners.size === 1 && owners.has(seat)) return 2; // completes my group
+  if (others.some((g) => s.lands[g]!.owner === seat) && !others.some((g) => s.lands[g]!.owner >= 0 && s.lands[g]!.owner !== seat)) return 1; // on the way
+  if (owners.size === 1 && !owners.has(-1)) return 1; // blocks a rival's group
+  return 0;
+}
+
+/** A city's value in a trade: its price, less the loan still on it. */
+const tradeValue = (s: State, c: number) => BOARD[c].price! - (s.lands[c]!.mortgaged ? redeemCost(c) : 0);
+
+/** The cheapest way to raise money: lift the least toll per coin, mortgaging (lose 10 % later) before selling buildings (lose half). */
+function cheapestRaise(s: State, seat: number): Action | null {
+  let best: { a: Action; cost: number } | null = null;
+  for (const c of owned(s, seat)) {
+    const l = s.lands[c]!;
+    let opt: { a: Action; cost: number } | null = null;
+    if (l.level > 0) {
+      const drop = toll(s.lands, c) - toll(s.lands.map((x, i) => (i === c ? { ...x!, level: l.level - 1 } : x)), c);
+      opt = { a: { type: 'sell', space: c }, cost: 1 + drop / sellValue(c) };
+    } else if (!l.mortgaged) opt = { a: { type: 'mortgage', space: c }, cost: 0.1 + toll(s.lands, c) / mortgageValue(c) };
+    if (opt && (!best || opt.cost < best.cost)) best = opt;
+  }
+  return best?.a ?? null;
+}
+
+/** Lift a mortgage when there is plenty to spare; the city that charges the most first. */
+function redeemMove(s: State, seat: number): Action | null {
+  if (s.rounds > 0 && s.round >= s.rounds) return null; // worth counts a mortgaged city at its loan: lifting it now only costs the 10 %
+  const p = purse(s, seat);
+  const cands = owned(s, seat)
+    .filter((c) => s.lands[c]!.mortgaged && affordable(p, redeemCost(c) + 100, mortgageValue(c)))
+    .sort((a, b) => BOARD[b].price! - BOARD[a].price!);
+  return cands.length ? { type: 'redeem', space: cands[0] } : null;
+}
+
+/** Where to fly from the airport: a city to buy or build on, the fund, or Start; never onto a rival's toll. */
+function flight(s: State, seat: number): number {
+  const p = purse(s, seat);
+  let best = { to: 0, score: -Infinity };
+  for (let to = 0; to < SPACES; to++) {
+    if (to === TOUR) continue;
+    let score = to < TOUR ? SALARY : 0; // flying round past Start pays the salary
+    const sp = BOARD[to];
+    const l = s.lands[to];
+    if (sp.kind === 'city' && l) {
+      if (l.owner < 0) score += affordable(p, sp.price!, mortgageValue(to), 50) ? sp.price! * (1 + groupPull(s, seat, to)) : -50;
+      else if (l.owner === seat) score += !l.mortgaged && l.level < MAX_LEVEL && affordable(p, sp.house!, sellValue(to)) ? baseToll(to, l.level + 1) : 0;
+      else score -= toll(s.lands, to) * 2;
+    } else if (sp.kind === 'fund') score += s.fund;
+    else if (sp.kind === 'tax') score -= TAX;
+    else if (sp.kind === 'island') score -= 150;
+    if (score > best.score) best = { to, score };
+  }
+  return best.to;
+}
+
+/** A sensible, never-failing move: keep a reserve sized to the tolls on the board, buy and build with it, raise money the cheapest way, accept only fair trades. */
 export function botMove(s: State, seat: number): Action {
-  const mine = owned(s, seat);
   switch (s.phase) {
     case 'trade': {
       const o = s.trade!;
       if (offerError(s, o)) return { type: 'decline' };
-      const value = (list: number[]) => list.reduce((a, c) => a + BOARD[c].price!, 0);
-      const gain = value(o.give) + o.cash - value(o.get);
+      const value = (list: number[]) => list.reduce((a, c) => a + tradeValue(s, c), 0);
       const after = s.lands.map((l, i) => (l ? { ...l, owner: o.give.includes(i) ? o.to : o.get.includes(i) ? o.from : l.owner } : null));
-      // Never hand the proposer a whole colour group.
-      const completes = o.get.some((c) => wholeGroup(after, c));
-      const enough = o.cash >= 0 || s.cash[seat] + o.cash >= RESERVE;
-      return gain >= 0 && !completes && enough ? { type: 'accept' } : { type: 'decline' };
+      // Never hand the proposer a whole colour group, never break up my own.
+      if (o.get.some((c) => wholeGroup(after, c) || wholeGroup(s.lands, c))) return { type: 'decline' };
+      const bonus = o.give.filter((c) => wholeGroup(after, c)).length ? 100 : 0;
+      const gain = value(o.give) + o.cash - value(o.get) + bonus;
+      const enough = o.cash >= 0 || s.cash[seat] + o.cash >= purse(s, seat).reserve;
+      return gain >= 0 && enough ? { type: 'accept' } : { type: 'decline' };
     }
     case 'debt': {
-      const due = s.debts[0].amount;
-      if (s.cash[seat] >= due) return { type: 'pay' };
-      // Sell the building with the smallest toll first, then mortgage the cheapest city.
-      const built = mine.filter((c) => s.lands[c]!.level > 0).sort((a, b) => toll(s.lands, a) - toll(s.lands, b));
-      if (built.length) return { type: 'sell', space: built[0] };
-      const free = mine.filter((c) => !s.lands[c]!.mortgaged).sort((a, b) => BOARD[a].price! - BOARD[b].price!);
-      if (free.length) return { type: 'mortgage', space: free[0] };
-      return { type: 'bankrupt' };
+      if (s.cash[seat] >= s.debts[0].amount) return { type: 'pay' };
+      // Selling everything would not cover it: the end is the same, skip the selling.
+      if (liquidation(s, seat) < owedBy(s, seat)) return { type: 'bankrupt' };
+      return cheapestRaise(s, seat) ?? { type: 'bankrupt' };
     }
     case 'roll': {
-      if (s.tour[seat]) {
-        const buyable = CITIES.filter((c) => s.lands[c]!.owner < 0 && BOARD[c].price! + RESERVE <= s.cash[seat]).sort((a, b) => BOARD[b].price! - BOARD[a].price!);
-        if (buyable.length) return { type: 'fly', to: buyable[0] };
-        const build = mine.filter((c) => !s.lands[c]!.mortgaged && s.lands[c]!.level < MAX_LEVEL && BOARD[c].house! + RESERVE <= s.cash[seat]);
-        if (build.length) return { type: 'fly', to: build[build.length - 1] };
-        return { type: 'fly', to: 0 };
-      }
+      if (s.tour[seat]) return { type: 'fly', to: flight(s, seat) };
       if (s.island[seat] >= 0) {
-        if (s.passHolder === seat) return { type: 'pass' };
-        if (s.cash[seat] >= ISLAND_FINE + 600) return { type: 'fine' };
+        // Out quickly while there are cities to buy; once the board is built up, the island is a safe place to wait.
+        const p = purse(s, seat);
+        const forSale = CITIES.filter((c) => s.lands[c]!.owner < 0).length;
+        if (forSale >= 4 && p.cash - ISLAND_FINE >= p.reserve + 200) return s.passHolder === seat ? { type: 'pass' } : { type: 'fine' };
         return { type: 'roll' };
       }
-      const red = mine.find((c) => s.lands[c]!.mortgaged && s.cash[seat] - redeemCost(c) >= 500);
-      if (red !== undefined) return { type: 'redeem', space: red };
-      return { type: 'roll' };
+      return redeemMove(s, seat) ?? { type: 'roll' };
     }
-    case 'buy':
-      return s.cash[seat] - BOARD[s.pos[seat]].price! >= RESERVE ? { type: 'buy' } : { type: 'skip' };
-    case 'build':
-      return s.cash[seat] - BOARD[s.pos[seat]].house! >= RESERVE + 100 ? { type: 'build' } : { type: 'skip' };
+    case 'buy': {
+      const c = s.pos[seat];
+      const pull = groupPull(s, seat, c);
+      return affordable(purse(s, seat), BOARD[c].price!, mortgageValue(c), pull * 75) ? { type: 'buy' } : { type: 'skip' };
+    }
+    case 'build': {
+      const c = s.pos[seat];
+      return affordable(purse(s, seat), BOARD[c].house!, sellValue(c)) ? { type: 'build' } : { type: 'skip' };
+    }
     case 'done': {
+      const red = redeemMove(s, seat);
+      if (red) return red;
       // Every third round, offer to buy the one city that would complete a colour group, at half again its price.
       if (s.trades === 0 && s.round % 3 === 0) {
+        const p = purse(s, seat);
         for (const group of GROUPS) {
           const missing = group.filter((c) => s.lands[c]!.owner !== seat);
           if (missing.length !== 1 || group.length < 2) continue;
           const c = missing[0];
           const l = s.lands[c]!;
           const cash = Math.ceil((BOARD[c].price! * 1.5) / 10) * 10;
-          if (l.owner >= 0 && l.level === 0 && s.cash[seat] - cash >= RESERVE && group.some((g) => s.lands[g]!.owner === seat))
+          if (l.owner >= 0 && l.level === 0 && affordable(p, cash, mortgageValue(c)) && group.some((g) => s.lands[g]!.owner === seat))
             return { type: 'offer', to: l.owner, give: [], get: [c], cash };
         }
       }
