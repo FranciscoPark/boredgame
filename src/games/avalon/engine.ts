@@ -410,7 +410,12 @@ const engine: GameEngine<State, Action, View, Options> = {
   result(s): GameResult | null {
     if (s.phase !== 'done' || !s.winner) return null;
     const order = seats(s.names.length).sort((a, b) => Number(sideOf(s.roles[b]) === s.winner) - Number(sideOf(s.roles[a]) === s.winner) || a - b);
-    return { standings: order.map((seat) => ({ seat, rank: sideOf(s.roles[seat]) === s.winner ? 1 : 2, note: s.roles[seat] })) };
+    const named = s.assassinTarget !== null ? s.names[s.assassinTarget] : '';
+    return {
+      standings: order.map((seat) => ({ seat, rank: sideOf(s.roles[seat]) === s.winner ? 1 : 2, note: s.roles[seat] })),
+      // One side wins together: the results read "Good wins!" with the side's members, and how it was won.
+      outcome: { kind: 'team', title: `av.win.${s.winner}`, detail: s.reason ? `av.why.${s.reason}` : undefined, params: { name: named } },
+    };
   },
 
   check(s) {

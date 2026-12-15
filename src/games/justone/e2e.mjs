@@ -160,6 +160,9 @@ export default async function justone(t) {
   t.check(final.history.length >= 7 && final.won.length + final.lostCount === 13, `13 cards accounted for: ${final.won.length} won, ${final.lostCount} lost over ${final.history.length} cards played`);
   t.check(result.standings.length === 5 && result.standings.every((s) => s.rank === 1 && s.score === final.won.length), 'everyone shares first place and the team score');
   t.check(await ana.page.isVisible('[data-testid="jo-final"]'), 'the final score and its rating show under the results');
+  const head = (await ana.page.textContent('[data-testid="results-head"]')).trim();
+  t.check(head === `Team score: ${final.won.length} of 13` && (await ana.page.isVisible('[data-testid="results-detail"]')) && !(await ana.page.$('[data-testid="results-team"]')), `the results read as the team's score and its rating, not a shared win (${head})`);
+  t.check(t.lastRoom(ana).tally.length === 0, 'a cooperative game adds no wins to the room tally');
   const outcomes = new Set(final.history.map((h) => h.outcome));
   t.check(outcomes.has('right') && (outcomes.has('wrong') || outcomes.has('pass')), `cards went different ways: ${[...outcomes].join(', ')}`);
   t.check(did.right > 0 && did.wrong + did.close > 0 && did.strike > 0 && did.restore > 0 && did.unknown > 0, `the screen was used for every step: ${JSON.stringify(did)}`);

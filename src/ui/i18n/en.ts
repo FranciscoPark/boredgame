@@ -44,6 +44,8 @@ export const en = {
   'enter.errName': 'Enter a name your friends will recognise.',
   'enter.errCode': 'Enter the room code you were sent (4 to 8 letters and digits).',
   'enter.errPin': 'A seat PIN is 4 digits.',
+  'enter.watchBtn': 'Watch without a seat',
+  'enter.watchHint': "You see the table as everyone does, without anyone's hand, and can chat. Take a free seat in the lobby before a game.",
 
   'online.connecting': 'Connecting…',
   'online.cannotReach': 'Cannot reach the host. Trying again…',
@@ -60,6 +62,7 @@ export const en = {
   'online.takeSeatHere': 'Use my seat in this window',
   'online.enterPin': 'Enter my seat PIN',
   'online.noClient': 'This game cannot be shown in this version. Ask the host to update.',
+  'online.watch': 'Watch this game',
 
   'lobby.room': 'Room',
   'lobby.invite': 'Invite link',
@@ -85,6 +88,7 @@ export const en = {
   'lobby.waitHost': 'Waiting for {name} to start…',
   'lobby.theHost': 'the host',
   'lobby.leave': 'Leave the room',
+  'lobby.spectatorChat': 'Spectators can chat',
 
   'menu.title': 'Menu',
   'menu.pin': 'Your seat PIN',
@@ -92,11 +96,15 @@ export const en = {
   'menu.copyLink': 'Copy the room link',
   'menu.leave': 'Leave the table',
   'menu.leaveHint': 'Your seat stays. The room link brings you back.',
+  'menu.stopWatching': 'Stop watching',
+  'menu.stopWatchingHint': 'The room link brings you back as a spectator or a player.',
 
   'chat.title': 'Chat',
   'chat.empty': 'No messages yet.',
   'chat.say': 'Say something',
   'chat.send': 'Send',
+  'chat.spectatorTag': 'watching',
+  'chat.spectatorsOff': 'The host turned spectator chat off',
 
   'seat.thinking': 'choosing',
   'seat.computerPlays': 'computer plays',
@@ -110,9 +118,16 @@ export const en = {
   'status.waiting': 'Waiting for {names}.',
   'status.busy': 'Hold on…',
   'status.over': 'Game over.',
+  'spectators.title': 'Watching ({count})',
+  'watch.title': 'You are watching.',
+  'watch.lobbyFree': 'There is a free seat: take it to play the next game.',
+  'watch.lobbyFull': 'Every seat is taken. You can chat and watch the next game.',
+  'watch.playing': 'You see what everyone sees, never a hand or a secret. Seats open in the lobby between games.',
+  'watch.sit': 'Take a seat',
 
   'results.winner': '{name} wins!',
   'results.tie': 'Shared win: {names}',
+  'results.team': 'Won together: {names}',
   'results.place': 'Place',
   'results.player': 'Player',
   'results.score': 'Score',
@@ -146,4 +161,7 @@ export const en = {
   'err.rate-create': 'Too many rooms opened from this address. Try again later.',
   'err.rate-chat': 'Slow down a little.',
   'err.not-over': 'The game is not over yet.',
+  'err.spectator': 'Spectators watch and chat; they cannot play.',
+  'err.spectator-chat': 'The host turned spectator chat off.',
+  'err.spectators-full': 'This room already has {max} spectators.',
 };

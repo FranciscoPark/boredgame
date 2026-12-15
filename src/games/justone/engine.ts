@@ -35,6 +35,10 @@ export interface Options {
 }
 
 export const CARDS = 13;
+
+/** The rating band for a final score (the real game's table, in our words): a key of the game's dictionary. */
+export const ratingKey = (score: number) =>
+  `justone.rating.${score >= 13 ? 13 : score >= 12 ? 12 : score >= 11 ? 11 : score >= 9 ? 9 : score >= 7 ? 7 : score >= 4 ? 4 : 0}`;
 export const WORDS_PER_CARD = 5;
 export const MAX_CLUE = 24;
 export const MAX_GUESS = 30;
@@ -444,8 +448,13 @@ const engine: GameEngine<State, Action, View, Options> = {
 
   result(s): GameResult | null {
     if (s.phase !== 'done') return null;
-    // Cooperative: everyone shares the team's score and the same place.
-    return { standings: s.names.map((_, seat) => ({ seat, rank: 1, score: s.won.length })), scoreLabel: 'justone.score' };
+    // Cooperative: everyone shares the team's score and the same place; the results read the score and its rating.
+    const score = s.won.length;
+    return {
+      standings: s.names.map((_, seat) => ({ seat, rank: 1, score })),
+      scoreLabel: 'justone.score',
+      outcome: { kind: 'coop', title: 'justone.outcome', detail: ratingKey(score), params: { score, total: CARDS } },
+    };
   },
 
   check(s) {

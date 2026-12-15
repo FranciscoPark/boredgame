@@ -34,6 +34,7 @@ export function routeUrl(r: Route): string {
   const keep = new URLSearchParams(location.search);
   const q = new URLSearchParams();
   if (keep.get('dev')) q.set('dev', keep.get('dev')!);
+  if (keep.get('lang')) q.set('lang', keep.get('lang')!);
   if (r.kind === 'room') q.set('room', r.code);
   if (r.kind === 'rules') q.set('rules', r.id);
   if (r.kind === 'game') q.set('game', r.id);
@@ -62,4 +63,15 @@ export function useRoute(): Route {
     };
   }, []);
   return route;
+}
+
+/** The tab title while a screen is shown ("<what> | boredgame"), back to the bare name when it goes. */
+export function useTitle(what: string | null) {
+  const title = what ? `${what} | boredgame` : 'boredgame';
+  useEffect(() => {
+    document.title = title;
+    return () => {
+      document.title = 'boredgame';
+    };
+  }, [title]);
 }

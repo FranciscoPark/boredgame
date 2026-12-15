@@ -55,11 +55,30 @@ export interface Standing {
   note?: string;
 }
 
+/**
+ * How a game ended when it was not one player (or a tie) beating the rest:
+ *  - 'team': one side won together (Avalon's good or evil). Its members are the rank-1 seats.
+ *  - 'coop': everyone played together against the game (Just One). Nobody beat anybody, so the
+ *    room's win tally does not count it.
+ * The results heading then reads `title` (and `detail` under it) instead of "X wins" / "Tie: X, Y".
+ */
+export interface GameOutcome {
+  kind: 'team' | 'coop';
+  /** Translation key (game dictionary) for the heading, e.g. 'av.win.good' or 'justone.outcome'. */
+  title: string;
+  /** Translation key for one line under the heading (how it was won, the rating), optional. */
+  detail?: string;
+  /** Params for `title` and `detail` ({score}, {name}…). */
+  params?: Record<string, string | number>;
+}
+
 export interface GameResult {
   /** Every seat, best first. */
   standings: Standing[];
   /** Translation key for the score column (game dictionary), e.g. 'score.points'. */
   scoreLabel?: string;
+  /** A team or cooperative ending, for the results heading. Absent: rank 1 is the winner (or the tied winners). */
+  outcome?: GameOutcome;
 }
 
 /** Host settings for one game in the lobby. `sanitize` turns untrusted input into valid options. */

@@ -8,6 +8,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { makeContext, startHost } from './e2e/lib.mjs';
+import spectators from './e2e/spectator.mjs';
 
 const only = process.argv[2];
 const PORT = Number(process.env.E2E_PORT) || 5188;
@@ -28,10 +29,27 @@ process.on('unhandledRejection', async (e) => {
 
 /* ---------------------------------------------------------------- the shell */
 {
-  const p = await t.player('Visitor');
+  // A first-time visitor whose browser asks for English still gets Korean: Korean is the default.
+  const p = await t.player('Visitor', { fresh: true });
   const { page } = p;
   await page.goto(t.base);
   await page.waitForSelector('[data-testid="shelf"]');
+  t.check((await page.evaluate(() => [navigator.language, localStorage.getItem('boredgame.lang')])).join() === 'en-US,', 'a first visit: an English browser, no language saved');
+  t.check((await page.textContent('h1')).includes('오늘') && (await page.evaluate(() => document.documentElement.lang)) === 'ko', 'a first visit is in Korean (main page, html lang="ko")');
+  const langOrder = await page.$$eval('[data-testid^="lang-"]', (els) => els.map((e) => e.dataset.testid));
+  t.check(langOrder.join() === 'lang-ko,lang-en' && (await page.getAttribute('[data-testid="lang-ko"]', 'aria-checked')) === 'true', `the switcher lists Korean first, and Korean is on (${langOrder.join(', ')})`);
+  const factsKo = await page.textContent('[data-testid="game-sixnimmt"]');
+  t.check(/\d+~\d+명/.test(factsKo) && /\d+~\d+분/.test(factsKo), 'a card shows player count and play time in Korean');
+  await page.click('[data-testid="rules-sixnimmt"]');
+  await page.waitForSelector('[data-testid="rulebook"]');
+  t.check((await page.title()) === '젝스님트 규칙 | boredgame', `the rulebook tab is titled in Korean (${await page.title()})`);
+  await page.goto(`${t.base}/?lang=en`);
+  await page.waitForSelector('[data-testid="shelf"]');
+  t.check((await page.evaluate(() => [document.documentElement.lang, localStorage.getItem('boredgame.lang')])).join() === 'en,', '?lang=en shows English for that tab without saving it');
+  await page.goto(t.base);
+  await page.waitForSelector('[data-testid="shelf"]');
+  t.check((await page.evaluate(() => document.documentElement.lang)) === 'ko', 'without ?lang= the next visit is Korean again');
+
   const cards = await page.$$eval('[data-testid^="game-"]', (els) => els.map((e) => ({ id: e.dataset.testid.slice(5), status: e.dataset.status })));
   t.check(cards.length === 7, `main page lists the seven games (got ${cards.map((c) => c.id).join(', ')})`);
   t.check(
@@ -41,13 +59,18 @@ process.on('unhandledRejection', async (e) => {
   const soon = await page.$$eval('[data-testid^="soon-"]', (els) => els.length);
   t.check(soon === cards.filter((c) => c.status === 'soon').length, `games without a screen show "coming soon" (${soon})`);
   t.check(!(await page.$('[data-testid="game-highcard"]')), 'the dev sample is not listed without ?dev=1');
-  const facts = await page.textContent(`[data-testid="game-${cards[0].id}"]`);
-  t.check(/\d+( to \d+)? players/.test(facts) && /\d+( to \d+)? min/.test(facts), 'a card shows player count and play time');
 
   // Language and theme: switched on the main page, kept on this device.
+  await page.click('[data-testid="lang-en"]');
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+  t.check((await page.textContent('h1')).includes('play'), `English once picked (${await page.textContent('h1')})`);
+  const facts = await page.textContent(`[data-testid="game-${cards[0].id}"]`);
+  t.check(/\d+( to \d+)? players/.test(facts) && /\d+( to \d+)? min/.test(facts), 'a card shows player count and play time');
+  await page.reload();
+  await page.waitForSelector('[data-testid="shelf"]');
+  t.check((await page.evaluate(() => [document.documentElement.lang, localStorage.getItem('boredgame.lang')])).join() === 'en,en', 'the English choice is remembered on this device');
   await page.click('[data-testid="lang-ko"]');
   await page.waitForFunction(() => document.documentElement.lang === 'ko');
-  t.check((await page.textContent('h1')).includes('오늘'), 'Korean main page');
   for (const theme of ['arcade', 'rulebook', 'paper']) {
     await page.click(`[data-testid="theme-${theme}"]`);
     const applied = await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor]);
@@ -59,6 +82,11 @@ process.on('unhandledRejection', async (e) => {
   t.check((await page.evaluate(() => document.documentElement.dataset.theme)) === 'arcade' && (await page.evaluate(() => document.documentElement.lang)) === 'ko', 'theme and language survive a reload');
   const fonts = await page.evaluate(() => [...new Set([...document.querySelectorAll('h1, button, p')].map((e) => getComputedStyle(e).fontFamily.split(',')[0]))]);
   t.check(fonts.some((f) => /Bungee/.test(f)) && fonts.some((f) => /Chivo/.test(f)), `arcade paints its own faces (${fonts.join(', ')})`);
+  const figures = await page.evaluate(async () => {
+    await document.fonts.load("700 16px 'Arcade Figures'", '1,480');
+    return [getComputedStyle(document.documentElement).getPropertyValue('--font-figure'), document.fonts.check("700 16px 'Arcade Figures'", '1,480')];
+  });
+  t.check(/Arcade Figures/.test(figures[0]) && figures[1], `arcade sets figures in its clear pixel face (${figures[0].trim()})`);
   await page.click('[data-testid="theme-paper"]');
   await page.click('[data-testid="lang-en"]');
 
@@ -112,6 +140,9 @@ process.on('unhandledRejection', async (e) => {
   t.check(p.errors.length === 0, `no page errors on the shell${p.errors.length ? `: ${p.errors.join(' | ')}` : ''}`);
   await p.ctx.close();
 }
+
+/* ---------------------------------------------------------------- spectators (shell, on the dev sample) */
+await spectators(t).catch((e) => t.check(false, `spectators: e2e threw ${e.stack ?? e}`));
 
 /* ---------------------------------------------------------------- each game's own check */
 for (const id of games) {

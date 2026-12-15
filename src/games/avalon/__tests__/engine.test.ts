@@ -256,6 +256,9 @@ describe('avalon rules', () => {
       [4, 2, 'minion'],
     ]);
     expect(engine.view(miss, 1).roles).toEqual(FIVE);
+    // The results read as a team win, with how it was won.
+    expect(r.outcome).toEqual({ kind: 'team', title: 'av.win.good', detail: 'av.why.merlin-safe', params: { name: miss.names[2] } });
+    expect(engine.result(hit)!.outcome).toMatchObject({ kind: 'team', title: 'av.win.evil', detail: 'av.why.merlin-found' });
   });
 
   it('the Lady of the Lake looks after quests 2, 3 and 4, never at someone who held her', () => {

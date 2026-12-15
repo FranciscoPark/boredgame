@@ -42,6 +42,13 @@ const PATHS = {
   check: <path d="M5 12.5 10 17l9-10" />,
   send: <path d="M4 12 20 4l-4 16-4-6.5zM12 13.5 20 4" />,
   door: <path d="M14 4H6v16h8M10 12h10M17 9l3 3-3 3" />,
+  /** An eye: spectators, watching. */
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

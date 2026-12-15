@@ -19,6 +19,8 @@ export interface RoomConfig {
   timer: number;
   /** The game's own lobby options (engine.options). */
   options: Record<string, unknown>;
+  /** Spectators may chat. The host can turn it off at any time. */
+  spectatorChat: boolean;
 }
 
 export const TIMER_OPTIONS = [0, 30, 60, 120] as const;
@@ -44,20 +46,34 @@ export interface SeatView {
 
 export interface ChatLine {
   id: number;
-  /** Seat of the sender, or -1 for a room notice. */
+  /** Seat of the sender, or -1 for a spectator or a room notice. */
   seat: number;
   name: string;
   text: string;
   at: number;
+  /** Sent by a spectator. */
+  spectator?: boolean;
 }
+
+/** Someone watching the room without a seat. */
+export interface SpectatorView {
+  name: string;
+  /** This spectator is the viewer. */
+  you: boolean;
+}
+
+/** Spectators a room keeps at once. */
+export const SPECTATOR_MAX = 30;
 
 export interface RoomView {
   code: string;
   /** Game id (src/games/<id>). */
   gameId: string;
-  /** The viewer's seat index. */
+  /** The viewer's seat index; -1 for a spectator. */
   you: number;
-  /** The viewer's rejoin PIN (name + PIN reclaims the seat from any device). */
+  /** The viewer watches without a seat: `game` is the public view (engine.view(state, -1)) and nothing can be played. */
+  spectator: boolean;
+  /** The viewer's rejoin PIN (name + PIN reclaims the seat from any device); empty for a spectator. */
   myPin: string;
   phase: 'lobby' | 'playing' | 'over';
   hostSeat: number;
@@ -67,7 +83,9 @@ export interface RoomView {
   startingPlayers: number;
   minPlayers: number;
   maxPlayers: number;
-  /** engine.view(state, you): only what this seat may see. Null in the lobby. */
+  /** Connected spectators, listed apart from the seats. */
+  spectators: SpectatorView[];
+  /** engine.view(state, you): only what this seat may see (a spectator: seat -1, public only). Null in the lobby. */
   game: unknown;
   /** Present once the game is over. */
   result: GameResult | null;
@@ -97,12 +115,18 @@ export type ErrorCode =
   | 'rate-pin'
   | 'rate-create'
   | 'rate-chat'
-  | 'not-over';
+  | 'not-over'
+  | 'spectator'
+  | 'spectator-chat'
+  | 'spectators-full';
 
 export type ClientMsg =
   | { t: 'create'; name: string; game: string }
-  /** Rejoin with the seat token (same browser) or name + PIN (any browser). */
-  | { t: 'join'; room: string; name: string; token?: string; pin?: string }
+  /**
+   * Rejoin with the seat token (same browser) or name + PIN (any browser).
+   * `watch`: come in as a spectator instead (any phase); `token` is then the spectator token.
+   */
+  | { t: 'join'; room: string; name: string; token?: string; pin?: string; watch?: boolean }
   | { t: 'config'; config: Partial<RoomConfig> }
   | { t: 'start' }
   /** A game move; `action` is the game's own shape. */
@@ -119,15 +143,18 @@ export type ClientMsg =
   | { t: 'rematch' }
   /** Host: back to the lobby to change seats or settings. */
   | { t: 'lobby' }
+  /** A spectator takes a free seat (lobby only). */
+  | { t: 'sit' }
   | { t: 'leave' };
 
 export type ServerMsg =
-  | { t: 'joined'; room: string; seat: number; token: string; pin: string }
+  /** In the room: a seat (seat >= 0, its token and PIN), or a spectator (seat -1, a spectator token, no PIN). */
+  | { t: 'joined'; room: string; seat: number; token: string; pin: string; spectator?: boolean }
   | { t: 'room'; room: RoomView }
   /** `message` is English (logs); clients translate `code` (+ params). */
   | { t: 'error'; message: string; code?: ErrorCode; params?: Record<string, string | number> };
 
-export const CLIENT_MSG_TYPES: ReadonlySet<string> = new Set(['create', 'join', 'config', 'start', 'act', 'botSeat', 'reclaim', 'removeSeat', 'chat', 'ready', 'rematch', 'lobby', 'leave']);
+export const CLIENT_MSG_TYPES: ReadonlySet<string> = new Set(['create', 'join', 'config', 'start', 'act', 'botSeat', 'reclaim', 'removeSeat', 'chat', 'ready', 'rematch', 'lobby', 'sit', 'leave']);
 
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const NAME_MAX = 16;
