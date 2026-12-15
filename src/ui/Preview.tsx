@@ -19,7 +19,7 @@ import { useGameClient } from './Rulebook.tsx';
  */
 
 const engines = import.meta.glob<{ default: GameEngine }>('../games/*/engine.ts');
-const NAMES = ['You', 'Mina', 'Jun', 'Sora', 'Theo', 'Hana', 'Leo', 'Yuna', 'Max', 'Ari'];
+const NAMES = ['Dana', 'Mina', 'Jun', 'Sora', 'Theo', 'Hana', 'Leo', 'Yuna', 'Max', 'Ari'];
 
 function useEngine(id: string): GameEngine | null | 'missing' {
   const [engine, setEngine] = useState<GameEngine | null | 'missing'>(null);

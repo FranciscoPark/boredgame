@@ -27,6 +27,7 @@ export const en = {
   'home.rules': 'Rules',
   'home.soon': 'Coming soon',
 
+  'enter.notReady': 'This game is not ready yet. It opens on the main page when it is.',
   'enter.joinTitle': 'Room {code}',
   'enter.invited': 'You are invited to room {code}. Pick the name your friends will see.',
   'enter.pinNeeded': 'The game in room {code} has started. If you have a seat in it, enter the same name and your 4-digit seat PIN.',

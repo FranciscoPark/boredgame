@@ -29,6 +29,7 @@ export const ko: Record<keyof typeof en, string> = {
   'home.rules': '규칙',
   'home.soon': '준비 중',
 
+  'enter.notReady': '아직 준비 중인 게임이에요. 준비되면 첫 화면에서 열려요.',
   'enter.joinTitle': '{code} 방',
   'enter.invited': '{code} 방에 초대받았어요. 친구들에게 보일 이름을 정하세요.',
   'enter.pinNeeded': '{code} 방의 게임은 이미 시작했어요. 그 게임에 자리가 있다면 같은 이름과 4자리 자리 PIN을 입력하세요.',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { gameMeta } from './games.ts';
+import { gameMeta, hasClient } from './games.ts';
 import { Icon } from './Icon.tsx';
 import { type MessageKey, useI18n } from './i18n.ts';
 import { go } from './nav.ts';
@@ -21,6 +21,22 @@ export function Enter({ gameId, code: initialCode, pinNeeded, initialName, onEnt
   const [error, setError] = useState<MessageKey | null>(null);
   const game = gameId ? gameMeta(gameId) : undefined;
   const invited = !!initialCode;
+  if (gameId && (!game || game.status === 'soon' || !hasClient(gameId))) {
+    return (
+      <div className="page">
+        <TopBar>
+          <Prefs />
+        </TopBar>
+        <main className="narrow" data-testid="enter-soon">
+          <h1 className="page-title">{game ? game.title[lang] : gameId}</h1>
+          <p className="notice">{t('enter.notReady')}</p>
+          <button className="primary big" onClick={() => go({ kind: 'home' })}>
+            {t('common.allGames')}
+          </button>
+        </main>
+      </div>
+    );
+  }
   const nameOk = () => {
     const n = name.trim();
     if (!n) setError('enter.errName');

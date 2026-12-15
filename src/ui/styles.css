@@ -1015,7 +1015,7 @@ input[type='checkbox'] {
   border-radius: var(--radius-pill);
   background: var(--color-seat-7);
   color: var(--color-seat-ink);
-  font-weight: 800;
+  font-weight: 700;
   font-size: var(--text-sm);
 }
 .avatar[data-seat='0'] {
@@ -1096,7 +1096,7 @@ input[type='checkbox'] {
   max-height: 160px;
 }
 .chat-lines b {
-  font-weight: 800;
+  font-weight: 700;
 }
 .chat-empty {
   color: var(--color-muted);
@@ -1125,7 +1125,7 @@ input[type='checkbox'] {
 .table-title {
   font-family: var(--font-body);
   font-size: var(--text-md);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
   text-shadow: none;
@@ -1317,7 +1317,7 @@ input[type='checkbox'] {
   font-weight: 900;
 }
 .standings tr.won td {
-  font-weight: 800;
+  font-weight: 700;
 }
 .standings .chip {
   margin-left: var(--space-xs);
@@ -1348,6 +1348,15 @@ input[type='checkbox'] {
   .seat-strip {
     display: flex;
     flex-wrap: wrap;
+    gap: var(--space-2xs) var(--space-xs);
+  }
+  .seat {
+    padding: var(--space-3xs) var(--space-xs);
+  }
+  .seat .avatar {
+    width: 24px;
+    height: 24px;
+    font-size: var(--text-xs);
   }
   .side-chat {
     display: none;

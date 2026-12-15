@@ -6,8 +6,9 @@ import './styles.css';
 
 function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const mine = me >= 0 && view.phase === 'pick' && view.myPick === null;
-  const shown = view.shown ?? view.last?.cards ?? null;
-  const winner = view.shown ? view.shown.indexOf(Math.max(...view.shown)) : (view.last?.winner ?? -1);
+  // The cards on the felt: this trick's while it is shown, the last trick's once the game is over, else only who has picked.
+  const shown = view.shown ?? (view.phase === 'done' ? (view.last?.cards ?? null) : null);
+  const winner = view.shown ? view.shown.indexOf(Math.max(...view.shown)) : view.phase === 'done' ? (view.last?.winner ?? -1) : -1;
   return (
     <div className="hc" data-testid="hc" data-trick={view.trick} data-phase={view.phase}>
       <p className="hc-trick" data-testid="hc-trick">
@@ -21,12 +22,10 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
                 {name}
                 {i === me && ` (${t('lobby.you')})`}
               </span>
-              {view.shown ? (
-                <Card value={view.shown[i]} size="lg" testid={`hc-shown-${i}`} />
-              ) : view.phase === 'pick' && view.picked[i] ? (
+              {shown ? (
+                <Card value={shown[i]} size="lg" testid={`hc-shown-${i}`} />
+              ) : view.picked[i] ? (
                 <Card down label={t('hc.picked')} size="lg" />
-              ) : shown ? (
-                <Card value={shown[i]} size="lg" />
               ) : (
                 <span className="hc-empty">{t('hc.choosing')}</span>
               )}
@@ -36,10 +35,16 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
             </li>
           ))}
         </ol>
-        {shown && winner >= 0 && (
+        {shown && winner >= 0 ? (
           <p className="hc-result" data-testid="hc-result">
             {t('hc.won', { name: view.names[winner], card: shown[winner] })}
           </p>
+        ) : (
+          view.last && (
+            <p className="hint" data-testid="hc-last">
+              {t('hc.last', { name: view.names[view.last.winner], card: view.last.cards[view.last.winner] })}
+            </p>
+          )
         )}
       </Felt>
       {me >= 0 && room.phase === 'playing' && (
@@ -82,6 +87,7 @@ export default defineGame<View, Options>({
       'hc.points': '{count} points',
       'hc.points_one': '1 point',
       'hc.won': '{name} takes it with {card}.',
+      'hc.last': 'Last trick: {name} took it with {card}.',
       'hc.hand': 'Your hand',
       'hc.play': 'Play {card}',
       'hc.waitOthers': 'You chose {card}. Waiting for the others.',
@@ -98,6 +104,7 @@ export default defineGame<View, Options>({
       'hc.choosing': '고르는 중…',
       'hc.points': '{count}점',
       'hc.won': '{name} 님이 {card}(으)로 가져가요.',
+      'hc.last': '지난 판: {name} 님이 {card}(으)로 가져갔어요.',
       'hc.hand': '내 손패',
       'hc.play': '{card} 내기',
       'hc.waitOthers': '{card}을(를) 골랐어요. 다른 사람을 기다리는 중.',

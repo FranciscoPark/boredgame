@@ -83,6 +83,25 @@ process.on('unhandledRejection', async (e) => {
     const sections = await page.$$eval('[data-testid^="rules-"]', (els) => els.map((e) => e.dataset.testid.slice(6)));
     t.check(['setup', 'turn', 'scoring', 'example', 'controls'].every((s) => sections.includes(s)), `${id}: rulebook from the main page has setup, turn, scoring, example and controls`);
   }
+  // A game that is not ready cannot be opened by URL either.
+  await page.goto(`${t.base}/?game=sixnimmt`);
+  await page.waitForSelector('[data-testid="enter-soon"]');
+  t.check(!(await page.$('[data-testid="create-room"]')), 'a coming-soon game offers no room by URL');
+
+  // Back out of a room, pick the game again: the entry form shows, no second room opens by itself.
+  await page.goto(`${t.base}/?dev=1`);
+  await page.click('[data-testid="play-highcard"]');
+  await page.fill('[data-testid="name"]', 'Visitor');
+  await page.click('[data-testid="create-room"]');
+  await page.waitForSelector('[data-testid="lobby"]');
+  t.check(/[?&]room=[A-Z0-9]{5}/.test(page.url()) && /High card .* \| boredgame/.test(await page.title()), `the room has its own link and tab title (${await page.title()})`);
+  await page.goBack();
+  await page.waitForSelector('[data-testid="shelf"]');
+  await page.click('[data-testid="play-highcard"]');
+  await page.waitForSelector('[data-testid="enter"]');
+  await page.waitForTimeout(500);
+  t.check((await page.$('[data-testid="create-room"]')) && !(await page.$('[data-testid="lobby"]')), 'after Back, picking the game again asks first instead of opening another room');
+
   t.check(p.errors.length === 0, `no page errors on the shell${p.errors.length ? `: ${p.errors.join(' | ')}` : ''}`);
   await p.ctx.close();
 }

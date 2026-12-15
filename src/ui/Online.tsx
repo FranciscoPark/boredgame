@@ -44,7 +44,7 @@ function netTiming(): typeof NET {
 /** Errors after which this browser has no seat here: the session ends and says why. */
 const SEATLESS = new Set(['no-room', 'replaced', 'removed', 'full', 'no-game']);
 
-function useRoomConnection(intent: OnlineIntent): Connection {
+function useRoomConnection(intent: OnlineIntent, onJoined?: (code: string) => void): Connection {
   const [room, setRoom] = useState<{ room: RoomView; at: number } | null>(null);
   const [status, setStatus] = useState<Connection['status']>('connecting');
   const [fatal, setFatal] = useState<Toast | null>(null);
@@ -123,8 +123,7 @@ function useRoomConnection(intent: OnlineIntent): Connection {
           joinedOnce.current = true;
           code.current = msg.room;
           seatToken.save(msg.room, msg.token);
-          const url = `/?room=${msg.room}`;
-          if (location.pathname + location.search !== url) history.replaceState(null, '', url);
+          onJoined?.(msg.room);
         } else if (msg.t === 'room') {
           attempt = 0;
           lostSince = null;
@@ -205,9 +204,17 @@ export function errorText(e: Toast, t: T, game?: GameText): string {
 
 /* ================================================================== shell */
 
-export function Online({ intent, onExit, onNeedPin }: { intent: OnlineIntent; onExit: () => void; onNeedPin: (code: string) => void }) {
-  const { t } = useI18n();
-  const c = useRoomConnection(intent);
+export function Online({ intent, onExit, onNeedPin, onJoined }: { intent: OnlineIntent; onExit: () => void; onNeedPin: (code: string) => void; onJoined?: (code: string) => void }) {
+  const { t, lang } = useI18n();
+  const c = useRoomConnection(intent, onJoined);
+  // A tab per room is easy to tell apart: the game and the room code in the title.
+  const title = c.room ? `${gameMeta(c.room.gameId)?.title[lang] ?? c.room.gameId} ${c.room.code} | boredgame` : 'boredgame';
+  useEffect(() => {
+    document.title = title;
+    return () => {
+      document.title = 'boredgame';
+    };
+  }, [title]);
   const leave = () => {
     if (c.room) {
       c.send({ t: 'leave' });
