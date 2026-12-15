@@ -1,0 +1,245 @@
+import type { Rulebook } from '../../ui/gameClient.ts';
+
+/** World trader rulebook: our own words, matching engine.ts rule for rule. */
+export const rulebook: Rulebook = {
+  ko: {
+    summary: '주사위를 굴려 세계 도시를 사고, 건물을 올려 통행료를 받아요. 마지막까지 파산하지 않은 사람, 또는 정한 바퀴가 끝났을 때 총자산이 가장 많은 사람이 이겨요.',
+    sections: [
+      {
+        id: 'setup',
+        title: '준비',
+        body: (
+          <ul>
+            <li>2~6명. 모두 출발 칸에서 현금 1,500으로 시작해요. 첫 차례는 1번 자리예요.</li>
+            <li>게임판은 32칸이에요. 네 모서리(출발, 무인도, 사회복지기금, 세계여행), 8개 색 그룹의 도시 22곳, 황금열쇠 5칸, 여행세 1칸.</li>
+            <li>황금열쇠 16장을 섞어 쌓아 둬요. 순서는 아무도 몰라요.</li>
+            <li>방장은 게임 길이를 정해요: 10, 20, 30바퀴, 또는 끝까지. 다섯 명이면 20바퀴가 한 시간쯤이에요.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'turn',
+        title: '한 차례의 진행',
+        body: (
+          <ol>
+            <li>주사위 두 개를 굴려 합만큼 시계 방향으로 가요. 출발 칸을 지나거나 멈추면 월급 200을 받아요.</li>
+            <li>
+              멈춘 칸을 처리해요.
+              <ul>
+                <li>주인 없는 도시: 땅값을 내고 살 수 있어요. 사지 않으면 그대로 넘어가요 (경매는 없어요).</li>
+                <li>내 도시 (방금 산 도시 포함): 건물을 한 단계씩 지을 수 있어요. 집 1채, 2채, 3채, 그다음 호텔. 한 번에 여러 단계도 돼요.</li>
+                <li>남의 도시: 통행료를 내요. 저당 잡힌 도시는 통행료가 없어요.</li>
+                <li>황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 무인도 탈출권만 쓸 때까지 갖고 있어요.</li>
+                <li>여행세: 사회복지기금에 100을 내요.</li>
+              </ul>
+            </li>
+            <li>더블이 나오면 처리가 끝난 뒤 한 번 더 굴려요. 한 차례에 세 번째 더블이 나오면 움직이지 않고 곧장 무인도로 가요.</li>
+            <li>거래하거나 돈을 정리한 뒤 차례를 마쳐요.</li>
+          </ol>
+        ),
+      },
+      {
+        id: 'spaces',
+        title: '모서리 칸',
+        body: (
+          <ul>
+            <li>무인도: 멈추면 갇혀요 (그냥 지나가는 건 괜찮아요). 다음 차례부터 기금에 100을 내고 평소처럼 굴리거나, 탈출권을 쓰거나, 더블을 노려 굴려요. 더블이면 그 수만큼 나가지만 다시 굴리지는 않아요. 세 번째 실패하면 그 수만큼 그냥 나가요. 갇혀 있어도 통행료는 받아요.</li>
+            <li>사회복지기금: 벌금, 세금, 일부 황금열쇠 돈이 여기 모여요. 멈추면 모인 돈을 모두 가져가요.</li>
+            <li>세계여행: 다음 차례에 주사위 대신 원하는 칸으로 날아가요. 출발을 지나면 월급을 받아요. 여기 멈추면 더블 보너스는 끝나요.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'money',
+        title: '통행료, 돈 마련, 파산',
+        body: (
+          <ul>
+            <li>통행료 = 땅값 ÷ 10 × 단계별 배수. 땅만 1, 집 1채 3, 2채 8, 3채 16, 호텔 26. 같은 색 도시를 모두 가진 주인은 통행료가 두 배예요.</li>
+            <li>건물 팔기: 한 단계씩 은행에 지은 값의 절반에 팔아요.</li>
+            <li>저당: 건물 없는 도시를 땅값의 절반에 저당 잡혀요. 풀 때는 빌린 돈에 10%를 더 내요.</li>
+            <li>낼 돈이 모자라면 건물을 팔고 저당을 잡혀 마련한 뒤 내요. 모두 팔아도 모자라면 파산이에요. 모든 건물과 도시를 은행에 정리하고, 그 돈은 빚진 사람에게 순서대로 가요. 도시는 다시 은행 땅이 돼요.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'trading',
+        title: '거래',
+        body: (
+          <ul>
+            <li>내 차례에 (굴리기 전이나 차례를 마치기 전) 다른 한 사람에게 거래를 제안할 수 있어요. 한 차례에 3번까지.</li>
+            <li>건물 없는 도시와 현금을 주고받아요. 저당은 도시와 함께 넘어가요.</li>
+            <li>상대가 받아들이면 바로 바뀌고, 거절하면 아무 일도 없어요.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'scoring',
+        title: '끝과 승리',
+        body: (
+          <ul>
+            <li>한 명만 남으면 그 사람이 이겨요.</li>
+            <li>바퀴 수를 정했다면 마지막 바퀴가 끝날 때 멈추고, 총자산이 가장 많은 사람이 이겨요. 총자산 = 현금 + 도시 땅값 (저당이면 절반) + 지은 건물 값.</li>
+            <li>순위: 남은 사람들은 총자산 순, 파산한 사람들은 늦게 파산할수록 위예요. 총자산이 같으면 같은 순위예요.</li>
+            <li>끝까지 하는 게임도 100바퀴가 되면 같은 방법으로 끝나요.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'example',
+        title: '예시',
+        body: (
+          <p>
+            민아가 3과 3을 굴려 오슬로(땅값 180)에 멈췄어요. 준이 오슬로에 집 2채를 지어 두었으니 통행료는 180 ÷ 10 × 8 = 144예요. 그런데 준은 같은 색의 더블린과 빈도 가지고 있어서 두 배인 288이에요. 민아의 현금은 250뿐이라 하노이(땅값 60)를 저당 잡혀 30을
+            받고 (280), 리마도 저당 잡혀 30을 더 받은 뒤 (310) 통행료 288을 내고 22가 남아요. 더블이었으니 민아는 한 번 더 굴려요.
+          </p>
+        ),
+      },
+      {
+        id: 'controls',
+        title: '화면 사용법',
+        body: (
+          <ul>
+            <li>오른쪽(휴대폰은 게임판 아래) 상자에 지금 할 일과 버튼이 나와요: 주사위 굴리기, 사기, 짓기, 내기, 차례 마치기.</li>
+            <li>게임판의 칸을 누르면 그 칸의 카드가 열려요: 땅값, 단계별 통행료, 주인. 내 차례에 내 도시를 열면 건물 팔기, 저당, 저당 풀기 버튼이 있어요. 내 도시 목록에서도 열 수 있어요.</li>
+            <li>세계여행에서는 갈 칸을 누르고 날아가기를 눌러요.</li>
+            <li>거래 버튼으로 상대, 줄 도시, 받을 도시, 현금을 고르고 제안을 보내요. 받은 제안은 상자에 나오고 받아들이기나 거절을 눌러요.</li>
+            <li>도시 칸 아래 숫자는 주인이 없으면 땅값, 있으면 지금 통행료예요. 점은 집, 네모는 호텔이에요. 칸 색은 주인의 색이에요.</li>
+            <li>왼쪽(휴대폰은 위쪽) 자리 목록에 누구 차례인지와 남은 시간이 나와요. 시간이 다 되거나 자리를 비우면 컴퓨터가 대신 해요.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'variants',
+        title: '이 판의 규칙 선택',
+        body: (
+          <ul>
+            <li>게임판, 도시, 카드는 이 게임만의 것이에요. 부루마불처럼 내 땅에 멈출 때 짓고 (색을 다 모으지 않아도 돼요), 모노폴리처럼 색을 다 모으면 통행료가 두 배예요.</li>
+            <li>사지 않은 땅의 경매는 없어요. 다섯 명이 온라인으로 하기에 너무 길어져서예요.</li>
+            <li>파산하면 도시는 빚진 사람이 아니라 은행으로 돌아가요. 대신 정리한 돈이 빚진 사람에게 가요.</li>
+            <li>무인도 벌금, 세금, 일부 카드는 사회복지기금에 모여요.</li>
+          </ul>
+        ),
+      },
+    ],
+  },
+  en: {
+    summary: 'Roll around the world, buy cities, build on them and collect tolls. The last player still solvent wins, or, with a round limit, the richest player when it runs out.',
+    sections: [
+      {
+        id: 'setup',
+        title: 'Setup',
+        body: (
+          <ul>
+            <li>2 to 6 players. Everyone starts on Start with 1,500 in cash. Seat 1 goes first.</li>
+            <li>The board has 32 spaces: four corners (Start, Desert island, Charity fund, World tour), 22 cities in 8 colour groups, 5 golden key spaces and a travel tax.</li>
+            <li>The 16 golden key cards are shuffled into a face-down pile. Nobody knows the order.</li>
+            <li>The host picks the length: 10, 20 or 30 rounds, or to the last player. With five players 20 rounds take about an hour.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'turn',
+        title: 'Your turn',
+        body: (
+          <ol>
+            <li>Roll two dice and move that many spaces clockwise. Passing or landing on Start pays a 200 salary.</li>
+            <li>
+              Deal with the space you land on.
+              <ul>
+                <li>A city nobody owns: you may buy it at its price. If you don’t, nothing happens (there is no auction).</li>
+                <li>Your own city (including one you just bought): you may build, one step at a time: 1, 2, 3 houses, then a hotel. Several steps at once is fine.</li>
+                <li>Someone else’s city: pay the toll. A mortgaged city charges nothing.</li>
+                <li>Golden key: draw the top card and do what it says. It goes back under the pile, except the island pass, which you keep until you use it.</li>
+                <li>Travel tax: pay 100 into the charity fund.</li>
+              </ul>
+            </li>
+            <li>Doubles: once the space is dealt with, roll again. A third doubles in one turn sends you straight to the desert island without moving.</li>
+            <li>Trade or tidy up your money, then end your turn.</li>
+          </ol>
+        ),
+      },
+      {
+        id: 'spaces',
+        title: 'The corners',
+        body: (
+          <ul>
+            <li>Desert island: landing here strands you (passing by is fine). From your next turn, pay 100 into the fund and roll as usual, use a pass, or roll for doubles. Doubles move you off by that roll, without a roll again. After the third miss you move off by that roll anyway. You still collect tolls while stranded.</li>
+            <li>Charity fund: fines, the tax and some golden key payments collect here. Land on it to take the whole fund.</li>
+            <li>World tour: next turn, instead of rolling, fly to any space. Passing Start pays the salary. Landing here ends a doubles run.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'money',
+        title: 'Tolls, raising money, bankruptcy',
+        body: (
+          <ul>
+            <li>Toll = land price ÷ 10 × the step’s multiplier: land 1, one house 3, two 8, three 16, hotel 26. An owner of every city in a colour group charges double.</li>
+            <li>Selling: building steps go back to the bank one at a time for half what they cost.</li>
+            <li>Mortgage: a city without buildings can be mortgaged for half its price. Lifting it costs the loan plus 10 %.</li>
+            <li>If you owe more cash than you have, sell and mortgage until you can pay, then pay. If even selling everything falls short, you are bankrupt: everything is sold to the bank, the money goes to whoever you owe, in order, and your cities go back to the bank.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'trading',
+        title: 'Trading',
+        body: (
+          <ul>
+            <li>On your turn (before you roll, or before you end it) you may make one other player an offer, up to 3 offers a turn.</li>
+            <li>Offers swap cities without buildings and cash. A mortgage goes with its city.</li>
+            <li>If they accept, the swap happens at once; if they decline, nothing changes.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'scoring',
+        title: 'The end and the winner',
+        body: (
+          <ul>
+            <li>When only one player is left, they win.</li>
+            <li>With a round limit, the game stops at the end of the last round and the highest total worth wins. Total worth = cash + city prices (half for a mortgaged one) + what was paid for buildings.</li>
+            <li>Places: players still in by total worth, then bankrupt players, the later to fall placed higher. Equal worth shares the place.</li>
+            <li>A game to the last also stops this way after 100 rounds.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'example',
+        title: 'Example',
+        body: (
+          <p>
+            Mina rolls 3 and 3 and lands on Oslo (price 180). Jun has two houses there, so the toll is 180 ÷ 10 × 8 = 144, doubled to 288 because Jun also owns Dublin and Vienna, the rest of the group. Mina has only 250, so Mina mortgages Hanoi (price 60) for 30 (now 280), then
+            Lima for another 30 (now 310), pays the 288 and keeps 22. It was doubles, so Mina rolls again.
+          </p>
+        ),
+      },
+      {
+        id: 'controls',
+        title: 'On screen',
+        body: (
+          <ul>
+            <li>The box on the right (below the board on a phone) says what to do now and has the buttons: Roll the dice, Buy, Build, Pay, End turn.</li>
+            <li>Tap a space on the board to open its card: price, toll at each step, owner. On your turn your own city’s card has Sell a building, Mortgage and Lift mortgage. Your cities list opens them too.</li>
+            <li>At the world tour, tap where you want to go, then Fly.</li>
+            <li>Trade opens a form: pick the player, the cities each side gives and the cash, then send. An offer to you shows in the box with Accept and Decline.</li>
+            <li>The number on a city is its price while it is for sale and its current toll once owned. Dots are houses, a block is a hotel. A city takes its owner’s colour.</li>
+            <li>The seat list (on the left, at the top on a phone) shows whose turn it is and the time left. If the time runs out or you are away, the computer moves for you.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'variants',
+        title: 'Rule choices in this version',
+        body: (
+          <ul>
+            <li>The board, cities and cards are this game’s own. Building follows Blue Marble (build when you land on your own city, no full group needed); a full colour group doubles the toll as in Monopoly.</li>
+            <li>No auction for a city nobody buys: with five players online it drags the game out.</li>
+            <li>A bankrupt player’s cities go back to the bank, not to the creditor; the creditor gets the money raised instead.</li>
+            <li>The island fine, the tax and some cards pay into the charity fund.</li>
+          </ul>
+        ),
+      },
+    ],
+  },
+};
