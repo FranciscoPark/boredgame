@@ -1,0 +1,587 @@
+/* Hallmark · shape: app screen · genre: playful · theme: the shared tokens (src/ui/styles.css: paper, arcade, rulebook) · game screen: world trader (marble)
+ * signature: the 9 × 9 ring of airport-coded cities around the pip dice · states: roll, island, tour, buy, build, done, debt, offer, over
+ * contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, the ring is dense at phone width; cells carry only a code, a figure and pawns, the city card carries the rest */
+/* Hallmark · waive 39b · .mb-cell · board spaces are squares sized by the 9 × 9 ring, not controls in a row; at 390px they stay above 36px */
+/* Every rule is scoped under .mb and paints only with the shared tokens, so all three themes work. */
+.mb {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.mb-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+  font-weight: 700;
+}
+.mb-fund {
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+}
+.mb-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) minmax(260px, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+@media (max-width: 1180px) {
+  .mb-wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mb-board {
+    max-width: 620px;
+  }
+}
+
+/* ---------------------------------------------------------------- the board */
+.mb-board {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(7, 1fr) 1.35fr;
+  grid-template-rows: 1.35fr repeat(7, 1fr) 1.35fr;
+  aspect-ratio: 1;
+  width: 100%;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  border-radius: var(--radius-card);
+  background-color: var(--color-table);
+  background-image: var(--table-texture);
+  color: var(--color-table-ink);
+  container-type: inline-size;
+}
+[data-theme='arcade'] .mb-board {
+  border: var(--rule-bar) solid var(--color-rule);
+}
+[data-theme='rulebook'] .mb-board {
+  border-top: var(--rule-bar) solid var(--color-ink);
+}
+.mb .mb-cell {
+  --pawn: clamp(11px, 3.1cqi, 18px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 0 calc(var(--pawn) + 2px);
+  overflow: hidden;
+  border: var(--rule-hair) solid var(--color-face-edge);
+  border-radius: calc(var(--radius-face) / 2);
+  background: var(--color-face);
+  color: var(--color-face-ink);
+  box-shadow: none;
+  font-family: var(--font-body);
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.mb .mb-cell:hover:not(:disabled) {
+  translate: 0 -1px;
+  box-shadow: var(--shadow-face);
+}
+/* Spaces nobody owns read as part of the table, so owned cities (in their owner's colour) stand out. */
+.mb .mb-cell:not(.city) {
+  justify-content: center;
+  background: var(--color-table);
+  color: var(--color-table-ink);
+  border: var(--rule-hair) dashed var(--color-table-ink);
+}
+.mb .mb-cell.corner {
+  border-style: solid;
+  background: var(--color-table-2);
+}
+.mb .mb-cell.owned {
+  background: color-mix(in oklab, var(--color-face) 62%, var(--seat));
+}
+.mb .mb-cell.mortgaged {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--color-face-ink) 12%, transparent) 6px 8px);
+}
+.mb .mb-cell.sel {
+  outline: 3px solid var(--color-accent-deep);
+  outline-offset: 1px;
+  z-index: var(--z-raised);
+}
+.mb-board.targeting .mb-cell:not(.tour) {
+  cursor: crosshair;
+}
+.mb-band {
+  width: 100%;
+  height: 22%;
+  min-height: 5px;
+  background: var(--g);
+}
+.mb-code {
+  margin-top: auto;
+  font-family: var(--font-figure);
+  font-size: clamp(0.6875rem, 2.2cqi, 0.95rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.mb-word {
+  margin: auto 0;
+  font-family: var(--font-body);
+  font-size: clamp(0.6875rem, 2cqi, 0.85rem);
+  text-align: center;
+  padding: 0 var(--space-3xs);
+  overflow-wrap: anywhere;
+}
+.mb-sub {
+  font-family: var(--font-figure);
+  font-size: clamp(0.6875rem, 1.9cqi, 0.8rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mb-pips {
+  margin-bottom: auto;
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+.mb-pips i {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-face-ink);
+}
+.mb-pips i.hotel {
+  width: 14px;
+  border-radius: 1px;
+}
+.mb-mort {
+  margin-bottom: auto;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mb-pawns {
+  position: absolute;
+  inset: auto 1px 1px;
+  height: var(--pawn);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+}
+.mb-pawn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--pawn, 20px);
+  height: var(--pawn, 20px);
+  border-radius: var(--radius-pill);
+  border: var(--rule-hair) solid var(--color-face-ink);
+  background: var(--seat);
+  color: var(--color-seat-ink);
+  font-family: var(--font-figure);
+  font-style: normal;
+  font-size: clamp(0.6875rem, 1.8cqi, 0.75rem);
+  font-weight: 800;
+  line-height: 1;
+}
+.mb-pawn.now {
+  outline: 2px solid var(--color-face-ink);
+  outline-offset: 1px;
+}
+.mb-ledger .mb-pawn {
+  width: 22px;
+  height: 22px;
+  font-size: var(--text-xs);
+}
+
+/* The middle of the ring: dice, what just happened, the last golden key. */
+.mb-center {
+  grid-row: 2 / 9;
+  grid-column: 2 / 9;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  text-align: center;
+}
+.mb-last {
+  font-size: clamp(0.72rem, 2.4cqi, 1rem);
+  font-weight: 700;
+  max-width: 34ch;
+}
+.mb-key {
+  display: grid;
+  gap: var(--space-3xs);
+  max-width: 30ch;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-face);
+  background: var(--color-back);
+  background-image: var(--back-texture);
+  color: var(--color-back-ink);
+  font-size: clamp(0.75rem, 2cqi, 0.875rem);
+  box-shadow: var(--shadow-face);
+}
+.mb-key-label {
+  font-size: 0.75rem;
+}
+.mb-dice {
+  display: flex;
+  gap: var(--space-sm);
+}
+.mb-die {
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  width: clamp(34px, 11cqi, 60px);
+  aspect-ratio: 1;
+  padding: 12%;
+  gap: 6%;
+  border-radius: var(--radius-face);
+  border: var(--rule-hair) solid var(--color-face-edge);
+  background: var(--color-face);
+  box-shadow: var(--shadow-face);
+  animation: mb-roll var(--dur-short) var(--ease-out);
+}
+.mb-die i {
+  border-radius: var(--radius-pill);
+}
+.mb-die i.on {
+  background: var(--color-face-ink);
+}
+.mb-dice.idle .mb-die {
+  opacity: 0.5;
+  animation: none;
+}
+.mb-dice.double .mb-die {
+  outline: 3px solid var(--color-accent-deep);
+  outline-offset: 2px;
+}
+@keyframes mb-roll {
+  from {
+    transform: rotate(-25deg) scale(0.8);
+    opacity: 0.3;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Colour groups: mixed from the theme's value marks, so each theme keeps its own palette. */
+.mb .g0 {
+  --g: color-mix(in oklab, var(--color-mark-2) 55%, var(--color-ink));
+}
+.mb .g1 {
+  --g: color-mix(in oklab, var(--color-mark-1) 45%, var(--color-face));
+}
+.mb .g2 {
+  --g: color-mix(in oklab, var(--color-mark-3) 50%, var(--color-mark-1));
+}
+.mb .g3 {
+  --g: var(--color-mark-2);
+}
+.mb .g4 {
+  --g: var(--color-mark-3);
+}
+.mb .g5 {
+  --g: color-mix(in oklab, var(--color-mark-2) 50%, var(--color-good));
+}
+.mb .g6 {
+  --g: var(--color-good);
+}
+.mb .g7 {
+  --g: var(--color-mark-1);
+}
+.mb .seat-0 {
+  --seat: var(--color-seat-0);
+}
+.mb .seat-1 {
+  --seat: var(--color-seat-1);
+}
+.mb .seat-2 {
+  --seat: var(--color-seat-2);
+}
+.mb .seat-3 {
+  --seat: var(--color-seat-3);
+}
+.mb .seat-4 {
+  --seat: var(--color-seat-4);
+}
+.mb .seat-5 {
+  --seat: var(--color-seat-5);
+}
+
+/* ---------------------------------------------------------------- the side: controls, card, ledger, log */
+.mb-side {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.mb-side h3 {
+  font-size: var(--text-md);
+  margin-bottom: var(--space-2xs);
+}
+.mb-panel,
+.mb-card,
+.mb-ledger,
+.mb-log,
+.mb-mine {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border: var(--panel-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  min-width: 0;
+}
+.mb-panel.mine {
+  border-color: var(--color-accent-deep);
+  box-shadow: var(--shadow-card);
+}
+.mb-prompt {
+  font-weight: 800;
+  font-size: var(--text-lg);
+}
+.mb-prompt.wait {
+  font-weight: 700;
+  font-size: var(--text-md);
+  color: var(--color-muted);
+}
+.mb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.mb-card {
+  position: relative;
+  overflow: hidden;
+  padding-top: 0;
+}
+.mb-card > .mb-band {
+  height: 10px;
+  margin: 0 calc(var(--space-md) * -1);
+  width: auto;
+}
+.mb-card:not(:has(> .mb-band)) {
+  padding-top: var(--space-md);
+}
+.mb-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.mb-card h3 small {
+  font-family: var(--font-figure);
+  color: var(--color-muted);
+}
+.mb-tolls {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.mb-tolls caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: var(--space-3xs);
+}
+.mb-tolls th,
+.mb-tolls td {
+  padding: var(--space-3xs) var(--space-xs) var(--space-3xs) 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  text-align: left;
+  font-weight: 500;
+}
+.mb-tolls td {
+  text-align: right;
+  font-family: var(--font-figure);
+}
+.mb-tolls tr.now th,
+.mb-tolls tr.now td {
+  font-weight: 800;
+  background: color-mix(in oklab, var(--color-accent) 30%, transparent);
+}
+.mb-tollnow {
+  font-weight: 700;
+}
+.mb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+.mb .mb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 32px;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+}
+.mb .mb-chip.static {
+  border: var(--panel-border);
+  background: var(--color-paper-2);
+}
+.mb .mb-chip.on {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.mb .mb-chip.mortgaged {
+  text-decoration: line-through;
+}
+.mb-chip small {
+  font-size: var(--text-xs);
+  opacity: 0.8;
+}
+.mb-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--g);
+  flex: none;
+}
+.mb-ledger ol {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2xs);
+}
+.mb-ledger li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-control);
+}
+.mb-ledger li.now {
+  background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+}
+.mb-ledger li.out {
+  opacity: 0.55;
+}
+.mb-who,
+.mb-cash {
+  display: grid;
+  min-width: 0;
+}
+.mb-who strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mb-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs) var(--space-2xs);
+}
+.mb-tag {
+  padding: 0 var(--space-2xs);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
+}
+.mb-flag {
+  font-weight: 800;
+  color: var(--color-bad);
+}
+.mb-who small,
+.mb-cash small {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+.mb-cash {
+  text-align: right;
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+}
+.mb-log ol {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2xs);
+  max-height: 16rem;
+  overflow-y: auto;
+  font-size: var(--text-sm);
+}
+.mb-log li:first-child {
+  font-weight: 700;
+}
+.mb-offer {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border-radius: var(--radius-control);
+  background: var(--color-paper-2);
+}
+.mb-offer-side {
+  display: grid;
+  gap: var(--space-3xs);
+}
+.mb-trade {
+  display: grid;
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+.mb-trade h4 {
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-2xs);
+}
+.mb-trade-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-sm);
+}
+.mb-cashrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.mb-cashrow input {
+  width: 8rem;
+  font-family: var(--font-figure);
+}
+
+@media (max-width: 560px) {
+  .mb-board {
+    gap: 1px;
+    padding: 1px;
+    border-radius: var(--radius-face);
+  }
+  .mb .mb-cell {
+    border-radius: 2px;
+  }
+  .mb-pips i {
+    width: 4px;
+    height: 4px;
+  }
+  .mb-pips i.hotel {
+    width: 9px;
+  }
+  .mb-mort {
+  margin-bottom: auto;
+    font-size: 0.42rem;
+  }
+  .mb-key {
+    display: none;
+  }
+  .mb-prompt {
+    font-size: var(--text-md);
+  }
+}
+
+/* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
+.mb :where(button, [tabindex], input):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.mb button:active:not(:disabled) {
+  translate: 0 1px;
+}
+.mb button:disabled {
+  cursor: not-allowed;
+}
