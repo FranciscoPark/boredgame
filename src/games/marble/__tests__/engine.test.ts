@@ -102,17 +102,23 @@ describe('moving', () => {
 });
 
 describe('cities', () => {
-  it('buys, then builds step by step up to a hotel', () => {
+  it('buys without building that turn, then builds step by step up to a hotel on the next visit', () => {
     let s = play(start(2), 0, { type: 'roll' }, dice(1, 3)); // NBO, price 100, house 50
     s = play(s, 0, { type: 'buy' });
     expect(s.lands[4]).toEqual({ owner: 0, level: 0, mortgaged: false });
     expect(s.cash[0]).toBe(1400);
+    expect(s.phase).toBe('done'); // no building on the turn you buy
+    expect(refuse(s, 0, { type: 'build' })).toBe('bad-action');
+    s = play({ ...s, pos: [0, 0] }, 0, { type: 'end' }); // back to Start (no salary: nobody passes it here)
+    s = play(s, 1, { type: 'roll' }, dice(1, 2));
+    while (s.phase !== 'done') s = play(s, 1, botMove(s, 1));
+    s = play(s, 1, { type: 'end' });
+    s = play(s, 0, { type: 'roll' }, dice(1, 3)); // back on NBO
     expect(s.phase).toBe('build');
     for (let i = 1; i <= 4; i++) s = play(s, 0, { type: 'build' });
     expect(s.lands[4]!.level).toBe(4);
-    expect(s.cash[0]).toBe(1200);
+    expect(s.cash[0]).toBe(1400 - 4 * 50);
     expect(s.phase).toBe('done'); // a hotel is the top step
-    expect(s.bankNet).toBe(-300);
   });
 
   it('refuses buying without the cash', () => {
@@ -441,6 +447,53 @@ describe('the rulebook example', () => {
     s = play(s, 0, { type: 'pay' });
     expect(s.cash).toEqual([22, 1788]);
     expect(s.phase).toBe('roll');
+  });
+});
+
+describe('the computer player', () => {
+  it('buys early, but keeps enough to survive the biggest toll on the board', () => {
+    const buyAt = (patch: Partial<State>, rival?: [number, number]) => {
+      let s = game(3, { pos: [13, 0, 0], phase: 'buy', ...patch }); // OSL, price 180
+      if (rival) s = own(own(s, 1, 30), 1, rival[0], rival[1]);
+      return botMove(s, 0);
+    };
+    expect(buyAt({ cash: [1500, 1500, 1500] })).toEqual({ type: 'buy' });
+    expect(buyAt({ cash: [300, 1500, 1500] })).toEqual({ type: 'buy' });
+    // A hotel on Hong Kong in a whole group (2080): with 700 in hand and nothing else it would never cover that.
+    expect(buyAt({ cash: [700, 1500, 1500] }, [31, 4])).toEqual({ type: 'skip' });
+  });
+
+  it('raises money the cheapest way: mortgages empty cities before selling buildings', () => {
+    let s = own(own(own(game(3, { cash: [20, 1500, 1500] }), 1, 4, 1), 0, 13, 2), 0, 9);
+    s = play(s, 0, { type: 'roll' }, dice(1, 3)); // owes 30 on NBO
+    expect(s.phase).toBe('debt');
+    expect(botMove(s, 0)).toEqual({ type: 'mortgage', space: 9 });
+  });
+
+  it('declares bankruptcy at once when selling everything cannot cover the debt', () => {
+    let s = own(own(game(3, { cash: [100, 1500, 1500], pos: [29, 0, 0] }), 1, 31, 4), 0, 1, 1);
+    s = play(s, 0, { type: 'roll' }, dice(1, 1)); // HKG hotel: 1040
+    expect(botMove(s, 0)).toEqual({ type: 'bankrupt' });
+  });
+
+  it('values a mortgaged city at its price less the loan, and never breaks up its own group', () => {
+    const s = own(own(own(start(2), 0, 1, 0, true), 0, 13), 1, 4);
+    // 60 cash for a mortgaged Hanoi (worth 60 - 33 = 27 to whoever takes it): fair for seat 1? It pays 60 for 27: decline.
+    const bad = play({ ...s, current: 0 }, 0, { type: 'offer', to: 1, give: [1], get: [], cash: -60 });
+    expect(botMove(bad, 1)).toEqual({ type: 'decline' });
+    const ok = play({ ...s, current: 0 }, 0, { type: 'offer', to: 1, give: [1], get: [], cash: -20 });
+    expect(botMove(ok, 1)).toEqual({ type: 'accept' });
+    const group = own(own(own(start(2), 1, 9), 1, 10), 1, 11);
+    const breakUp = play(group, 0, { type: 'offer', to: 1, give: [], get: [9], cash: 600 });
+    expect(botMove(breakUp, 1)).toEqual({ type: 'decline' });
+  });
+
+  it('flies from the airport to a good space, never onto a big toll', () => {
+    let s = game(3, { pos: [24, 0, 0], tour: [true, false, false] });
+    for (const c of CITIES) if (c !== 31) s = own(s, 1, c, 4);
+    const a = botMove(s, 0);
+    expect(a.type).toBe('fly');
+    if (a.type === 'fly') expect(s.lands[a.to]?.owner ?? -1).not.toBe(1);
   });
 });
 

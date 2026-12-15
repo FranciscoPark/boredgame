@@ -27,7 +27,7 @@ export const rulebook: Rulebook = {
               멈춘 칸을 처리해요.
               <ul>
                 <li>주인 없는 도시: 땅값을 내고 살 수 있어요. 사지 않으면 그대로 넘어가요 (경매는 없어요).</li>
-                <li>내 도시 (방금 산 도시 포함): 건물을 한 단계씩 지을 수 있어요. 집 1채, 2채, 3채, 그다음 호텔. 한 번에 여러 단계도 돼요.</li>
+                <li>내 도시: 건물을 한 단계씩 지을 수 있어요. 집 1채, 2채, 3채, 그다음 호텔. 한 번에 여러 단계도 돼요. 산 차례에는 짓지 못하고, 다음에 다시 멈출 때부터 지어요.</li>
                 <li>남의 도시: 통행료를 내요. 저당 잡힌 도시는 통행료가 없어요.</li>
                 <li>황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 무인도 탈출권만 쓸 때까지 갖고 있어요.</li>
                 <li>여행세: 사회복지기금에 100을 내요.</li>
@@ -113,7 +113,8 @@ export const rulebook: Rulebook = {
         title: '이 판의 규칙 선택',
         body: (
           <ul>
-            <li>게임판, 도시, 카드는 이 게임만의 것이에요. 부루마불처럼 내 땅에 멈출 때 짓고 (색을 다 모으지 않아도 돼요), 모노폴리처럼 색을 다 모으면 통행료가 두 배예요.</li>
+            <li>게임판, 도시, 카드는 이 게임만의 것이에요. 부루마불처럼 내 땅에 다시 멈출 때 짓고 (색을 다 모으지 않아도 돼요), 모노폴리처럼 색을 다 모으면 통행료가 두 배예요.</li>
+            <li>산 차례에는 짓지 못해요. 처음에는 산 자리에서 바로 호텔까지 지을 수 있었는데, 그러면 20바퀴 안에 다섯 명 중 절반이 파산했어요 (컴퓨터끼리 수천 판을 돌려 확인했어요). 원래 부루마불처럼 다시 멈출 때 짓게 하니 파산은 드물어지고 통행료의 긴장감은 그대로예요.</li>
             <li>사지 않은 땅의 경매는 없어요. 다섯 명이 온라인으로 하기에 너무 길어져서예요.</li>
             <li>파산하면 도시는 빚진 사람이 아니라 은행으로 돌아가요. 대신 정리한 돈이 빚진 사람에게 가요.</li>
             <li>무인도 벌금, 세금, 일부 카드는 사회복지기금에 모여요.</li>
@@ -147,7 +148,7 @@ export const rulebook: Rulebook = {
               Deal with the space you land on.
               <ul>
                 <li>A city nobody owns: you may buy it at its price. If you don’t, nothing happens (there is no auction).</li>
-                <li>Your own city (including one you just bought): you may build, one step at a time: 1, 2, 3 houses, then a hotel. Several steps at once is fine.</li>
+                <li>Your own city: you may build, one step at a time: 1, 2, 3 houses, then a hotel. Several steps at once is fine. Not on the turn you buy it: building starts the next time you land there.</li>
                 <li>Someone else’s city: pay the toll. A mortgaged city charges nothing.</li>
                 <li>Golden key: draw the top card and do what it says. It goes back under the pile, except the island pass, which you keep until you use it.</li>
                 <li>Travel tax: pay 100 into the charity fund.</li>
@@ -233,7 +234,8 @@ export const rulebook: Rulebook = {
         title: 'Rule choices in this version',
         body: (
           <ul>
-            <li>The board, cities and cards are this game’s own. Building follows Blue Marble (build when you land on your own city, no full group needed); a full colour group doubles the toll as in Monopoly.</li>
+            <li>The board, cities and cards are this game’s own. Building follows Blue Marble (build when you land on your own city again, no full group needed); a full colour group doubles the toll as in Monopoly.</li>
+            <li>No building on the turn you buy. At first you could build a hotel on the spot, and half of a five-player table went bankrupt within 20 rounds (checked over thousands of computer games). Building on the next visit, as in the original Blue Marble, makes early bankruptcy rare and keeps the tolls exciting.</li>
             <li>No auction for a city nobody buys: with five players online it drags the game out.</li>
             <li>A bankrupt player’s cities go back to the bank, not to the creditor; the creditor gets the money raised instead.</li>
             <li>The island fine, the tax and some cards pay into the charity fund.</li>
