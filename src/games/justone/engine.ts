@@ -25,7 +25,7 @@
 import { type GameEngine, type GameResult, cleanText, err, ok } from '../../core/engine.ts';
 import { type Random, pick, randomInt, shuffle } from '../../core/random.ts';
 import { fold, givesAway, near } from './engine/match.ts';
-import { type WordLang, WORDS, entryOf } from './engine/words.ts';
+import { type WordLang, WORDS, entryOf, wordsFor } from './engine/words.ts';
 
 export type { WordLang } from './engine/words.ts';
 
@@ -218,15 +218,11 @@ function botClues(s: State, seat: number, word: string, random: Random): string[
 
 /** The computer's guess from the clues it can see: the listed word whose associations match the most clues, or a pass. */
 function botGuess(s: State, random: Random): Action {
-  const clues = s.clues.filter((c) => !c.struck).map((c) => c.text);
-  let best: string[] = [];
-  let bestScore = 0;
-  for (const e of WORDS[s.lang]) {
-    if (s.won.includes(e.word) || s.history.some((h) => h.word === e.word)) continue;
-    const score = clues.filter((c) => e.clues.some((x) => near(x, c))).length;
-    if (score > bestScore) [best, bestScore] = [[e.word], score];
-    else if (score === bestScore && score > 0) best.push(e.word);
-  }
+  const used = new Set(s.history.map((h) => h.word));
+  const score = new Map<string, number>();
+  for (const c of s.clues) if (!c.struck) for (const w of wordsFor(s.lang, c.text)) if (!used.has(w)) score.set(w, (score.get(w) ?? 0) + 1);
+  const bestScore = Math.max(0, ...score.values());
+  const best = [...score].filter(([, n]) => n === bestScore).map(([w]) => w);
   // A wrong guess costs a second card, so guess only on a clear favourite.
   if (bestScore === 0 || (best.length > 1 && (bestScore < 2 || best.length > 2))) return { type: 'pass' };
   return { type: 'guess', text: pick(random, best) };
