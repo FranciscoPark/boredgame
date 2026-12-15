@@ -1,0 +1,63 @@
+/* Hallmark · shape: app screen · genre: playful · theme: the shared tokens (src/ui/styles.css: paper, arcade, rulebook) · game screen: high card (dev sample)
+ * signature: the row of played cards on the felt · states: choosing, picked (face down), revealed, scored, over
+ * contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H4 E4 S3 R5 V3 · weakest: S, a throwaway sample; it exists to show the folder layout, the kit cards and the token use */
+/* Hallmark · answered F17 · each .hc-seats li is one seat on the felt, its name, card and points stacked in an 88px column by design, the way seats sit around a table */
+/* Every rule is scoped under .hc (the game's prefix) and paints only with the shared tokens, so all three themes work. */
+.hc {
+  display: grid;
+  gap: var(--space-md);
+}
+.hc-trick {
+  font-weight: 700;
+}
+.hc-seats {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+}
+.hc-seats li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2xs);
+  min-width: 88px;
+}
+.hc-seats li.won .hc-name {
+  text-decoration: underline 3px var(--color-accent-deep);
+  text-underline-offset: 0.25em;
+}
+.hc-name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hc-empty {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 100px;
+  border: var(--rule-hair) dashed var(--color-rule-2);
+  border-radius: var(--radius-face);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+.hc-points {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.hc-result {
+  font-weight: 700;
+}
+
+/* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
+.hc :where(button, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.hc button:active:not(:disabled) {
+  translate: 0 1px;
+}
+.hc button:disabled {
+  cursor: not-allowed;
+}

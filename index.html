@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f3e8" />
+    <meta name="description" content="boredgame: board games for friends online. Pick a game, open a room, send the link and play together." />
+    <title>boredgame</title>
+    <!-- The look, before the first paint (no flash of another theme). Same key and ids as src/ui/theme.ts. -->
+    <script>
+      try {
+        // ?theme=<id> previews a look without saving it (design checks, screenshots).
+        var theme = new URLSearchParams(location.search).get('theme') || localStorage.getItem('boredgame.theme');
+        document.documentElement.dataset.theme = /^(paper|arcade|rulebook)$/.test(theme) ? theme : 'paper';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'paper';
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>boredgame needs JavaScript to run the game table.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

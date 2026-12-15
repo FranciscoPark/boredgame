@@ -1,0 +1,128 @@
+/**
+ * Browser checks: the shared shell (main page, rulebook, themes, languages) and then each game's own
+ * full-game check (src/games/<id>/e2e.mjs), against one real host.
+ *   npm run build && npm run e2e              every game that has an e2e.mjs
+ *   npm run build && npm run e2e -- <id>      the shell checks and that game only
+ * Expects Google Chrome installed. Screenshots go to ./screenshots/e2e-*.png
+ */
+import { existsSync, readdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { makeContext, startHost } from './e2e/lib.mjs';
+
+const only = process.argv[2];
+const PORT = Number(process.env.E2E_PORT) || 5188;
+const gamesDir = new URL('../src/games/', import.meta.url).pathname;
+const games = readdirSync(gamesDir).filter((id) => !id.startsWith('.') && existsSync(`${gamesDir}${id}/e2e.mjs`) && (!only || id === only));
+if (only && !games.length) {
+  console.error(`No src/games/${only}/e2e.mjs`);
+  process.exit(2);
+}
+
+const host = await startHost({ port: PORT });
+const t = await makeContext({ base: host.base, headless: process.env.HEADED !== '1' });
+process.on('unhandledRejection', async (e) => {
+  console.error(e);
+  await host.stop();
+  process.exit(1);
+});
+
+/* ---------------------------------------------------------------- the shell */
+{
+  const p = await t.player('Visitor');
+  const { page } = p;
+  await page.goto(t.base);
+  await page.waitForSelector('[data-testid="shelf"]');
+  const cards = await page.$$eval('[data-testid^="game-"]', (els) => els.map((e) => ({ id: e.dataset.testid.slice(5), status: e.dataset.status })));
+  t.check(cards.length === 7, `main page lists the seven games (got ${cards.map((c) => c.id).join(', ')})`);
+  t.check(
+    ['sixnimmt', 'nothanks', 'skull', 'justone', 'dalmuti', 'avalon', 'marble'].every((id, i) => cards[i]?.id === id),
+    'in the owner\'s order: 6 nimmt, No Thanks, Skull, Just One, Dalmuti, Avalon, the trading game',
+  );
+  const soon = await page.$$eval('[data-testid^="soon-"]', (els) => els.length);
+  t.check(soon === cards.filter((c) => c.status === 'soon').length, `games without a screen show "coming soon" (${soon})`);
+  t.check(!(await page.$('[data-testid="game-highcard"]')), 'the dev sample is not listed without ?dev=1');
+  const facts = await page.textContent('[data-testid="game-sixnimmt"]');
+  t.check(/2 to 10 players/.test(facts) && /min/.test(facts), 'a card shows player count and play time');
+
+  // Language and theme: switched on the main page, kept on this device.
+  await page.click('[data-testid="lang-ko"]');
+  await page.waitForFunction(() => document.documentElement.lang === 'ko');
+  t.check((await page.textContent('h1')).includes('오늘'), 'Korean main page');
+  for (const theme of ['arcade', 'rulebook', 'paper']) {
+    await page.click(`[data-testid="theme-${theme}"]`);
+    const applied = await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor]);
+    t.check(applied[0] === theme, `theme ${theme} applies`);
+  }
+  await page.click('[data-testid="theme-arcade"]');
+  await page.reload();
+  await page.waitForSelector('[data-testid="shelf"]');
+  t.check((await page.evaluate(() => document.documentElement.dataset.theme)) === 'arcade' && (await page.evaluate(() => document.documentElement.lang)) === 'ko', 'theme and language survive a reload');
+  const fonts = await page.evaluate(() => [...new Set([...document.querySelectorAll('h1, button, p')].map((e) => getComputedStyle(e).fontFamily.split(',')[0]))]);
+  t.check(fonts.some((f) => /Bungee/.test(f)) && fonts.some((f) => /Chivo/.test(f)), `arcade paints its own faces (${fonts.join(', ')})`);
+  await page.click('[data-testid="theme-paper"]');
+  await page.click('[data-testid="lang-en"]');
+
+  // A wrong code is caught before any connection; an unknown room says so.
+  await page.fill('[data-testid="home-code"]', '!!');
+  await page.click('[data-testid="home-join"]');
+  t.check(await page.isVisible('text=Enter the room code'), 'main page rejects a malformed code');
+  await page.fill('[data-testid="home-code"]', 'ZZZZZ');
+  await page.click('[data-testid="home-join"]');
+  await page.fill('[data-testid="name"]', 'Visitor');
+  await page.click('[data-testid="join-room"]');
+  await page.waitForSelector('[data-testid="fatal"]');
+  t.check((await page.textContent('[data-testid="fatal"]')).includes('No room with that code'), 'an unknown room code ends in a clear message');
+
+  // Every 'ready' game's rulebook opens from the main page with the required sections.
+  await page.goto(`${t.base}/?dev=1`);
+  const ready = await page.$$eval('[data-testid^="rules-"]', (els) => els.map((e) => e.dataset.testid.slice(6)));
+  for (const id of ready) {
+    await page.goto(`${t.base}/?dev=1`);
+    await page.click(`[data-testid="rules-${id}"]`);
+    await page.waitForSelector('[data-testid="rulebook"]');
+    const sections = await page.$$eval('[data-testid^="rules-"]', (els) => els.map((e) => e.dataset.testid.slice(6)));
+    t.check(['setup', 'turn', 'scoring', 'example', 'controls'].every((s) => sections.includes(s)), `${id}: rulebook from the main page has setup, turn, scoring, example and controls`);
+  }
+  // A game that is not ready cannot be opened by URL either.
+  await page.goto(`${t.base}/?game=sixnimmt`);
+  await page.waitForSelector('[data-testid="enter-soon"]');
+  t.check(!(await page.$('[data-testid="create-room"]')), 'a coming-soon game offers no room by URL');
+
+  // Back out of a room, pick the game again: the entry form shows, no second room opens by itself.
+  await page.goto(`${t.base}/?dev=1`);
+  await page.click('[data-testid="play-highcard"]');
+  await page.fill('[data-testid="name"]', 'Visitor');
+  await page.click('[data-testid="create-room"]');
+  await page.waitForSelector('[data-testid="lobby"]');
+  t.check(/[?&]room=[A-Z0-9]{5}/.test(page.url()) && /High card .* \| boredgame/.test(await page.title()), `the room has its own link and tab title (${await page.title()})`);
+  await page.goBack();
+  await page.waitForSelector('[data-testid="shelf"]');
+  await page.click('[data-testid="play-highcard"]');
+  await page.waitForSelector('[data-testid="enter"]');
+  await page.waitForTimeout(500);
+  t.check((await page.$('[data-testid="create-room"]')) && !(await page.$('[data-testid="lobby"]')), 'after Back, picking the game again asks first instead of opening another room');
+
+  t.check(p.errors.length === 0, `no page errors on the shell${p.errors.length ? `: ${p.errors.join(' | ')}` : ''}`);
+  await p.ctx.close();
+}
+
+/* ---------------------------------------------------------------- each game's own check */
+for (const id of games) {
+  console.log(`\n== ${id} ==`);
+  const mod = await import(pathToFileURL(`${gamesDir}${id}/e2e.mjs`).href);
+  try {
+    await mod.default(t, host);
+  } catch (e) {
+    t.check(false, `${id}: e2e threw ${e.stack ?? e}`);
+  }
+}
+
+await t.close();
+await host.stop();
+const failed = t.results.filter((r) => !r.ok);
+console.log(`\n${t.results.length - failed.length}/${t.results.length} checks passed.`);
+if (failed.length) {
+  for (const f of failed) console.log(`  FAIL ${f.msg}`);
+  process.exit(1);
+}
+process.exit(0);
