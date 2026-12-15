@@ -8,12 +8,14 @@ import { type Connection, Lobby, Table, type Toast } from './Online.tsx';
 import { useGameClient } from './Rulebook.tsx';
 
 /*
- * /?preview=<id>&screen=lobby|table|over[&steps=N][&players=N][&seed=x][&theme=…][&lang=…]
+ * /?preview=<id>&screen=lobby|table|over[&steps=N][&players=N][&seed=x][&theme=…][&lang=…][&watch=1]
  *
  * A game's screens without a server: the game's real engine runs in this tab
  * with you at seat 0 and computer players in the other seats. `steps` random
  * moves are made first (so the table is mid-game), `over` plays to the end.
  * Your moves go to the engine here, the computers answer, auto steps run.
+ * `watch=1` shows the room as a spectator sees it: the public view
+ * (engine.view(state, -1)), every seat played by the computer.
  * For building a screen quickly and for design checks (Hallmark's render tier)
  * in every theme. Nothing here is saved or sent anywhere.
  */
@@ -43,6 +45,8 @@ export function Preview({ id, screen, steps }: { id: string; screen: 'lobby' | '
 function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client: GameClient; screen: 'lobby' | 'table' | 'over'; steps: number }) {
   const q = new URLSearchParams(location.search);
   const n = Math.min(engine.maxPlayers, Math.max(engine.minPlayers, Number(q.get('players')) || Math.min(engine.maxPlayers, 4)));
+  const watch = q.get('watch') === '1';
+  const me = watch ? -1 : 0;
   const random = useMemo(() => seeded(q.get('seed') ?? 'preview'), []); // eslint-disable-line react-hooks/exhaustive-deps
   const ctx = useCallback((): Ctx => ({ random, now: Date.now() }), [random]);
   const options = engine.options.defaults;
@@ -62,18 +66,18 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
   useEffect(() => {
     if (state === null || engine.result(state)) return;
     const auto = engine.autoStep?.delay(state);
-    const botTurn = engine.pending(state).some((s) => s !== 0);
+    const botTurn = engine.pending(state).some((s) => s !== me);
     if (auto == null && !botTurn) return;
-    const id = window.setTimeout(() => setState((s: unknown) => advance(engine, s, ctx(), false)), auto ?? 500);
+    const id = window.setTimeout(() => setState((s: unknown) => advance(engine, s, ctx(), watch)), auto ?? 500);
     return () => window.clearTimeout(id);
-  }, [state, engine, ctx]);
+  }, [state, engine, ctx, me, watch]);
 
   const send = useCallback(
     (msg: ClientMsg) => {
       if (msg.t === 'chat') return setChat((c) => [...c, { id: c.length + 1, seat: 0, name: NAMES[0], text: msg.text, at: Date.now() }]);
       if (msg.t === 'start' || msg.t === 'rematch') return setState(engine.setup(NAMES.slice(0, n).map((name, i) => ({ name, isBot: i > 0 })), options, ctx()));
       if (msg.t === 'lobby') return setState(null);
-      if (msg.t !== 'act') return;
+      if (msg.t !== 'act' || watch) return;
       const s = stateRef.current;
       if (s === null) return;
       if (!engine.pending(s).includes(0)) return setError({ code: 'not-pending', message: 'not your move', at: Date.now() });
@@ -81,7 +85,7 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
       if (!out.ok) return setError({ code: 'illegal', params: { rule: out.error, ...(out.params ?? {}) }, message: out.error, at: Date.now() });
       setState(out.state);
     },
-    [engine, ctx, n, options],
+    [engine, ctx, n, options, watch],
   );
 
   const result = state === null ? null : engine.result(state);
@@ -100,16 +104,18 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
   const room: RoomView = {
     code: 'PREVW',
     gameId: engine.id,
-    you: 0,
-    myPin: '0000',
+    you: me,
+    spectator: watch,
+    myPin: watch ? '' : '0000',
     phase: state === null ? 'lobby' : result ? 'over' : 'playing',
     hostSeat: 0,
-    config: { players: n, fillBots: true, timer: 0, options: options as Record<string, unknown> },
+    config: { players: n, fillBots: true, timer: 0, options: options as Record<string, unknown>, spectatorChat: true },
     seats,
     startingPlayers: n,
     minPlayers: engine.minPlayers,
     maxPlayers: engine.maxPlayers,
-    game: state === null ? null : engine.view(state, 0),
+    game: state === null ? null : engine.view(state, me),
+    spectators: watch ? [{ name: 'Guest', you: true }] : [{ name: 'Guest', you: false }],
     result,
     tally: result ? result.standings.filter((s) => s.rank === 1).map((s) => ({ name: NAMES[s.seat], wins: 1 })) : [],
     gameNo: 1,

@@ -4,7 +4,7 @@ import type { GameClient } from './gameClient.ts';
 import { gameMeta, loadClient } from './games.ts';
 import { Icon } from './Icon.tsx';
 import { useI18n } from './i18n.ts';
-import { go } from './nav.ts';
+import { go, useTitle } from './nav.ts';
 import { TopBar } from './Home.tsx';
 import { Prefs } from './Prefs.tsx';
 
@@ -54,6 +54,7 @@ export function RulebookPage({ id }: { id: string }) {
   const { t, lang } = useI18n();
   const meta = gameMeta(id);
   const client = useGameClient(id);
+  useTitle(t('rules.title', { game: meta?.title[lang] ?? id }));
   return (
     <div className="page">
       <TopBar>

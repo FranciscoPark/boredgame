@@ -23,9 +23,10 @@ The shared base gives you, without any code of yours:
 | Turn timer | `server/room.ts` | Host option (off, 30, 60, 120 s per decision). When it runs out the computer moves with your `bot()` |
 | Simultaneous and turn order | `pending()` | Return one seat for turn order, several for simultaneous choices, all seats for "everyone continues". The shell shows who is choosing, with timers |
 | Hidden state | `view()` | The server sends each browser only `view(state, seat)`. Nothing else ever leaves the server |
+| Spectators | `server/room.ts`, shell | People can watch a room without a seat. They get `view(state, -1)` (public only), cannot act, are listed apart from the seats with a count, can chat unless the host turns spectator chat off, and can take a free seat in the lobby. Your screen must draw a spectator's view (section 4) |
 | Timed steps | `autoStep` | Reveal, then resolve one card at a time, with pauses, and no input |
 | Chat | shell | Room chat in the lobby and at the table, cleaned and rate-limited |
-| Results and rematch | shell | Your `result()` becomes the results table, a per-room win tally, "ready for another", and the host's Play again / Back to the lobby |
+| Results and rematch | shell | Your `result()` becomes the results table, a per-room win tally, "ready for another", and the host's Play again / Back to the lobby. A team or cooperative ending reads as such (`result().outcome`, section 3) |
 | Persistence | `server/store.ts` | Rooms are saved to disk and survive a host restart (your state must be plain JSON) |
 | Themes and languages | `src/ui/styles.css`, `src/ui/i18n.ts` | Three looks and two languages on every screen, if you paint only with the tokens and translate every word |
 | Rulebook page | shell | `/?rules=<id>` from the main page, and a drawer inside the game |
@@ -73,7 +74,7 @@ const engine: GameEngine<State, Action, View, Options> = {
   act(state, seat, action, ctx),      // ok(newState) or err('code'); `action` is untrusted JSON from the wire
   view(state, seat),                  // what `seat` may see; seat -1 = a spectator (public only)
   bot(state, seat, ctx),              // a legal action for a pending seat; never fails
-  result(state),                      // null while running; standings (rank 1 = winner, ties share a rank)
+  result(state),                      // null while running; standings (rank 1 = winner, ties share a rank), optional outcome
   autoStep?: { delay(state), run(state, ctx) },   // timed steps without input
   legalActions?(state, seat),         // every legal action (the simulation picks among them)
   check?(state),                      // invariants, for the simulation (cards conserved, scores add up…)
@@ -92,6 +93,11 @@ Rules your engine must keep:
 - **Use `autoStep` for pacing, not for rules.** The reveal of simultaneous picks, placing cards one by one, a pause to show who won the round. While `delay()` returns a number the room accepts no moves and runs no timers. Keep delays short (600 to 2000 ms); the e2e speeds them up.
 - **Rounds are inside your game.** A game of several rounds keeps the round number and scores in its state; between rounds, either continue automatically (an auto step) or wait for everyone with a "next round" action. `result()` is only for the end of the whole game.
 - **Player text** (clues, bids typed as words): run it through `cleanText(raw, max)` from `src/core/engine.ts`. Chat is the shell's; do not build another.
+- **`view(state, -1)` is a spectator.** It gets public information only: what every seat can see, nothing more (no hand, no role, no secret word, no choice before its reveal, no deck order). The simulation checks it at every step: every value in the spectator view must also be in each seat's view, so a card only its holder sees fails it. Make the spectator view the same as the view of a seat that holds nothing (an empty hand, `myRole: null`, `giver: false`), not a special shape.
+- **A team or cooperative ending.** When one side wins together, or everyone plays against the game, give `result()` an `outcome` so the results do not read like a shared individual win ("Shared win: A, B, C"):
+  - `{ kind: 'team', title: 'av.win.good', detail?: 'av.why.merlin-safe', params? }`: one side won. Its members are the rank-1 seats; the results show the title (a key of your `text`), "Won together: names", and the detail.
+  - `{ kind: 'coop', title: 'justone.outcome', detail?: 'justone.rating.9', params: { score, total } }`: everyone together. The results show the title and the detail (a score and its rating), and the room's win tally does not count the game.
+  Avalon (team) and Just One (coop) are the examples.
 
 ## 4. The screen contract
 
@@ -111,23 +117,34 @@ export default defineGame<View, Options>({
 |---|---|
 | `view` | your `engine.view(state, me)`: all you may draw |
 | `room` | the room around the game: `room.seats` (names, `pending`, `msLeft`, `connected`, `botControl`), `room.phase` (`'playing'` or `'over'`), `room.config.options`, `room.result` |
-| `me` | the viewer's seat |
-| `act(action)` | send a move; the server answers with a new view, or an error toast the shell shows in the player's language |
+| `me` | the viewer's seat; **-1 for a spectator** (`room.spectator` is true) |
+| `act(action)` | send a move; the server answers with a new view, or an error toast the shell shows in the player's language (a spectator's `act` sends nothing) |
 | `t(key, params)` | translate: your `text` first, then the shell's (`lobby.you`, …) |
 | `lang` | `'ko'` or `'en'` |
 
 The shell already draws the top bar, the seat list with "choosing" chips, countdowns and away badges, the status line ("Your move." / "Waiting for…"), the chat, the rulebook drawer, the results table and the rematch buttons. Do not draw those again. Draw the table: the shared area (`<Felt>`), your hand (`<Hand>` of `<Card>`), and the controls for the current decision, with a clear prompt when it is this player's decision.
 
+### Spectators: draw the table without a seat
+
+A spectator's screen gets `me = -1` and `view = engine.view(state, -1)`. The shell already tells them they are watching, lists the spectators and hides the PIN, ready and rematch buttons. Your screen must:
+
+- **Draw no "my" area.** No hand, no "your discs", no "my cities", no role panel, no controls for the current decision. Guard them with `me >= 0` (and `me < view.names.length`), not with "is it my turn": a spectator is never pending, but `view.turn === me` style checks with `me = -1` must not pick up a seat.
+- **Never mark a seat as "you".** `i === me` is never true for -1; do not index arrays with `me` (`view.cash[me]` is `undefined`).
+- **Say what is going on, in the third person.** The prompt a waiting player reads ("Waiting for Mina to choose") fits a spectator; a line meant for one seat ("Pick a card to give") must not show.
+- **Show what everyone can see**: the table, the scores, the record, the last move, and at the end whatever the game reveals.
+
+Look at it before you open the pull request: `/?preview=<id>&screen=table&steps=8&watch=1` (and `screen=over`) shows the room as a spectator sees it, every seat played by the computer.
+
 **Kit.** `src/ui/kit.tsx` has `Card` (face up or down, selectable, disabled while waiting, corner marks), `Hand` and `Felt`. They follow every theme. Use them for cards; build your own pieces (rows, boards, tokens, dice) in `styles.css` on the same tokens.
 
-**Words.** No sentence in your code: every visible string goes through `t()` with keys in both `text.ko` and `text.en` (a test checks the two have the same keys). Korean uses the same polite 해요체 as the shell. `{name}` placeholders; a `<key>_one` variant is used when `count` is 1 (English plurals). Prefix keys with your game id (`sixnimmt.row`, …) except `err.<code>` and the score label.
+**Words.** No sentence in your code: every visible string goes through `t()` with keys in both `text.ko` and `text.en` (a test checks the two have the same keys). Korean is the default language (a first visit is in Korean whatever the browser says; English only once the player picks it, or with `?lang=en`), so write the Korean first and make it as good as the English. Korean uses the same polite 해요체 as the shell. `{name}` placeholders; a `<key>_one` variant is used when `count` is 1 (English plurals). Prefix keys with your game id (`sixnimmt.row`, …) except `err.<code>` and the score label.
 
 ### Themes: paint with the tokens only
 
 There are three looks: **Paper** (cream card stock, rounded, pear yellow action), **Arcade** (dark aubergine, ember and acid, hard offset shadows, square) and **Rulebook** (slate and a printed sheet, hairline rules, square corners, one magenta). The player switches between them on the main page and in the game menu; the choice is kept on their device. Every screen gets all three for free **only if it never names a colour or a font**:
 
 - Colours: only `var(--color-…)` tokens from `src/ui/styles.css`. Never a hex, `rgb()`, `oklch()` literal, `white`, `black` or a named colour in your CSS or inline styles. For a tint use `color-mix(in oklab, var(--color-accent) 20%, transparent)`.
-- Fonts: `var(--font-display)`, `var(--font-body)`, `var(--font-figure)` (figures, codes). Never a `font-family` name.
+- Fonts: `var(--font-display)`, `var(--font-body)`, `var(--font-figure)` (figures, codes). Never a `font-family` name. Set every number that carries information (money, scores, card values, counts) in `--font-figure`: each theme picks a face whose digits read at table sizes (Arcade's is a pixel face with open, distinct numerals). Do not set figures in `--font-display` at small sizes.
 - Shape and depth: `--radius-card`, `--radius-control`, `--radius-face`, `--rule-hair`, `--rule-bar`, `--shadow-card`, `--shadow-face`, `--panel-border`, textures `--texture`, `--table-texture`, `--back-texture`.
 - Spacing: `--space-3xs` … `--space-3xl` for every padding, margin and gap.
 - Tokens by role: `--color-paper`/`-2`/`-3` (grounds), `--color-card` (raised surface), `--color-ink`/`-2`, `--color-muted`, `--color-rule`/`-2`, `--color-accent` + `--color-accent-ink` (the one primary action, the current selection), `--color-accent-deep`, `--color-link`, `--color-loud` + `--color-loud-ink` (one loud moment), `--color-good`/`--color-bad` (+ `-ink`), `--color-focus`, the table `--color-table`/`-2`/`--color-table-ink`, card faces `--color-face`/`--color-face-ink`/`--color-face-edge`, card backs `--color-back`/`--color-back-2`/`--color-back-ink`, three value marks `--color-mark-1..3` (for example penalty levels), and eight player colours `--color-seat-0..7` with `--color-seat-ink` on them.
@@ -155,9 +172,9 @@ npm run simulate -- <id> 2000     # random-play simulation from the command line
 npm run build && npm run e2e -- <id>    # the shell checks and your full browser game (needs Google Chrome)
 ```
 
-**Engine unit tests** (`__tests__/engine.test.ts`): the deck or board (counts and values), setup for the smallest and largest table, every rule including the edge cases (ties, the last card, a forced choice, the end condition), illegal moves refused with the right code, `result()` ranking and ties, `options.sanitize`, and privacy (other seats' views do not contain the secret).
+**Engine unit tests** (`__tests__/engine.test.ts`): the deck or board (counts and values), setup for the smallest and largest table, every rule including the edge cases (ties, the last card, a forced choice, the end condition), illegal moves refused with the right code, `result()` ranking and ties, `options.sanitize`, and privacy (other seats' views and the spectator view, `view(state, -1)`, do not contain the secret).
 
-**Simulation** (`__tests__/sim.test.ts`): `simulate(engine, { games: 500 })` must return no errors and finish every game. It plays full games at every player count with random legal moves and your `bot()`, and checks after every step: no exception, never stuck, legal moves accepted, junk and out-of-turn moves refused, no state mutation, every view builds, the state survives JSON, your `check()` holds, the result ranks every seat. Give the engine `legalActions` and `check` so the simulation can find more. Run `npm run simulate -- <id> 5000` once before you open the pull request.
+**Simulation** (`__tests__/sim.test.ts`): `simulate(engine, { games: 500 })` must return no errors and finish every game. It plays full games at every player count with random legal moves and your `bot()`, and checks after every step: no exception, never stuck, legal moves accepted, junk and out-of-turn moves refused, no state mutation, every view builds, the spectator view shows nothing a seat cannot see, the state survives JSON, your `check()` holds, the result ranks every seat. Give the engine `legalActions` and `check` so the simulation can find more. Run `npm run simulate -- <id> 5000` once before you open the pull request.
 
 **Browser e2e** (`e2e.mjs`): a full game with at least three browser players (separate browser contexts) plus computer players if the game allows, using the helpers in `scripts/e2e/lib.mjs` (`t.player`, `t.openRoom`, `t.joinByLink`, `t.joinByCode`, `t.lastRoom`, `t.check`, `t.shot`). It must: open the room from the main page; play to the results through the real UI (clicking cards and buttons, not sending messages); check on the WebSocket frames that no browser received another player's secret; drop one player mid-game and see the game continue (away badge, the computer moves for them after `BOREDGAME_AWAY_SEC`, which the e2e host sets to 3) and the player come back to the same seat; check the results; and end with no page errors. Copy `src/games/highcard/e2e.mjs`.
 
@@ -169,7 +186,7 @@ Every game screen must pass the same Hallmark check the shell passed, in all thr
 # static tier: tokens, focus states, copy
 node ~/.claude/skills/hallmark/scripts/sloplint.mjs src/ui/styles.css src/games/<id> --genre playful --scope app
 # render tier, one run per screen and theme (needs puppeteer-core; HALLMARK_PUPPETEER may point at an install outside the repo)
-for th in paper arcade rulebook; do for sc in "screen=lobby" "screen=table&steps=8" "screen=over"; do
+for th in paper arcade rulebook; do for sc in "screen=lobby" "screen=table&steps=8" "screen=over" "screen=table&steps=8&watch=1"; do
   node ~/.claude/skills/hallmark/scripts/sloplint.mjs src/ui/styles.css src/games/<id> --genre playful --scope app --render \
     --url "http://localhost:5190/?preview=<id>&$sc&theme=$th&lang=ko"
 done; done
@@ -184,7 +201,7 @@ Open the pull request as a **draft**. Before you mark it ready:
 1. **Play it.** Run `npm run host`, open three or more browser windows (one private), and play a whole game yourself, including a disconnect and a rematch. Also play it in the preview at the smallest and largest player count.
 2. **Read your diff** from top to bottom as a reviewer would.
 3. **Check the rulebook against the behaviour**, rule by rule, in both languages.
-4. **Look at every theme** (Paper, Arcade, Rulebook) in both languages, on a desktop width and a phone width (390 px).
+4. **Look at every theme** (Paper, Arcade, Rulebook) in both languages, on a desktop width and a phone width (390 px), and as a spectator (`&watch=1`).
 5. **Write down the improvement points** you found (confusing prompt, rule mismatch, ugly state, slow step, missing test…), fix them, and rerun `npm test`, the simulation, the e2e and the design check.
 6. **List the points and what you changed** in the pull request description. Only then mark it ready.
 
@@ -192,7 +209,7 @@ Open the pull request as a **draft**. Before you mark it ready:
 
 - [ ] `meta.ts` says `ready` with the right player count and play time
 - [ ] the engine enforces every rule; the rules were confirmed against a reliable source; variants are written down
-- [ ] a player only ever receives what they may see (unit test and e2e frame check)
+- [ ] a player only ever receives what they may see (unit test and e2e frame check); a spectator only the public view, and the screen draws it without a "my" area
 - [ ] `npm run build` and `npm test` pass; the simulation passes 500 games in the test and 5000 from the command line
 - [ ] `npm run e2e -- <id>` passes: a full multi-browser game with a disconnect
 - [ ] the rulebook has every required section in Korean and English, in your own words, with an example and the controls

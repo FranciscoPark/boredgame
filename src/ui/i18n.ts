@@ -18,6 +18,7 @@ export type Params = Record<string, string | number | null | undefined>;
 export type Dict = Record<string, string | undefined>;
 export type GameText = Record<Lang, Dict>;
 
+/** The switcher's order: Korean first, English second. */
 export const LANGS: { id: Lang; label: string }[] = [
   { id: 'ko', label: '한국어' },
   { id: 'en', label: 'English' },
@@ -25,27 +26,36 @@ export const LANGS: { id: Lang; label: string }[] = [
 
 const DICTS: Record<Lang, Dict> = { en, ko };
 const LANG_KEY = 'boredgame.lang';
+/** Korean first: a first visit is in Korean whatever the browser says; English only once the player picks it. */
+export const DEFAULT_LANG: Lang = 'ko';
+
+const isLang = (v: unknown): v is Lang => v === 'ko' || v === 'en';
+
+/** ?lang= in the address (a shared link, a design check) wins for this tab; then the choice saved on this device; else Korean. */
+export function detectLang(search: string, saved: string | null): Lang {
+  const q = new URLSearchParams(search).get('lang');
+  if (isLang(q)) return q;
+  return isLang(saved) ? saved : DEFAULT_LANG;
+}
 
 function detect(): Lang {
+  let saved: string | null = null;
   try {
-    const saved = localStorage.getItem(LANG_KEY);
-    if (saved === 'en' || saved === 'ko') return saved;
+    saved = localStorage.getItem(LANG_KEY);
   } catch {
     /* blocked storage */
   }
-  const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null;
-  if (q === 'en' || q === 'ko') return q;
-  const nav = typeof navigator !== 'undefined' ? (navigator.languages?.[0] ?? navigator.language ?? '') : '';
-  return nav.toLowerCase().startsWith('ko') ? 'ko' : 'en';
+  return detectLang(typeof location !== 'undefined' ? location.search : '', saved);
 }
 
-let current: Lang = typeof window === 'undefined' ? 'en' : detect();
+let current: Lang = typeof window === 'undefined' ? DEFAULT_LANG : detect();
 const listeners = new Set<() => void>();
 
 export function getLang(): Lang {
   return current;
 }
 
+/** The player picked a language: remembered on this device, and a ?lang= in the address no longer overrides it. */
 export function setLang(lang: Lang) {
   if (lang === current) return;
   current = lang;
@@ -53,6 +63,12 @@ export function setLang(lang: Lang) {
     localStorage.setItem(LANG_KEY, lang);
   } catch {
     /* blocked storage */
+  }
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('lang')) {
+    const q = new URLSearchParams(location.search);
+    q.delete('lang');
+    const s = q.toString();
+    history.replaceState(history.state, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`);
   }
   if (typeof document !== 'undefined') document.documentElement.lang = lang;
   for (const l of listeners) l();
@@ -67,9 +83,10 @@ function lookup(groups: Dict[][], key: string, count: unknown): string | undefin
   return undefined;
 }
 
-/** Look a key up in `lang` (the game's dictionary first, English as the fallback), fill in `{params}`. */
+/** Look a key up in `lang` (the game's dictionary first, then the other language as the fallback), fill in `{params}`. */
 export function translate(lang: Lang, key: string, params?: Params, game?: GameText): string {
-  const chain = game ? [[game[lang], DICTS[lang]], [game.en, en]] : [[DICTS[lang]], [en]];
+  const other: Lang = lang === 'ko' ? 'en' : 'ko';
+  const chain = game ? [[game[lang], DICTS[lang]], [game[other], DICTS[other]]] : [[DICTS[lang]], [DICTS[other]]];
   let text = lookup(chain, key, params?.count);
   if (text === undefined) return key;
   if (params) text = text.replace(/\{([^{}\s]+)\}/g, (m, name) => (params[name] === undefined || params[name] === null ? m : String(params[name])));

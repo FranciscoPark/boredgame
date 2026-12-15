@@ -2,13 +2,10 @@ import { useState, type FormEvent } from 'react';
 import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Card, Felt } from '../../ui/kit.tsx';
-import { CARDS, MAX_CLUE, MAX_GUESS, type Options, type Played, type View, type ViewClue, type WordLang } from './engine.ts';
+import { CARDS, MAX_CLUE, MAX_GUESS, ratingKey, type Options, type Played, type View, type ViewClue, type WordLang } from './engine.ts';
 import { rulebook } from './rulebook.tsx';
 import './styles.css';
 
-/** The rating band for a final score (the real game's table, in our words). */
-const ratingKey = (score: number) =>
-  `justone.rating.${score >= 13 ? 13 : score >= 12 ? 12 : score >= 11 ? 11 : score >= 9 ? 9 : score >= 7 ? 7 : score >= 4 ? 4 : 0}`;
 
 function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const name = (i: number) => view.names[i] ?? '?';
@@ -441,6 +438,7 @@ export default defineGame<View, Options>({
       'justone.words.en': 'English',
       'justone.wordsHelp': 'The language of the mystery words.',
       'justone.score': 'Cards won',
+      'justone.outcome': 'Team score: {score} of {total}',
       'justone.rating.13': 'A perfect 13. Can you do it twice?',
       'justone.rating.12': 'Twelve! Barely a word slipped by.',
       'justone.rating.11': 'Eleven. A score to brag about.',
@@ -524,6 +522,7 @@ export default defineGame<View, Options>({
       'justone.words.en': 'English',
       'justone.wordsHelp': '제시어의 언어예요.',
       'justone.score': '맞힌 카드',
+      'justone.outcome': '팀 점수: {total}장 중 {score}장',
       'justone.rating.13': '13장 모두! 한 번 더 할 수 있을까요?',
       'justone.rating.12': '12장! 거의 다 맞혔어요.',
       'justone.rating.11': '11장. 자랑할 만한 점수예요.',

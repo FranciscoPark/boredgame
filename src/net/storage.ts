@@ -26,6 +26,15 @@ export const seatToken = {
   clear: (code: string) => set(seatKey(code), null),
 };
 
+const watchKey = (code: string) => `boredgame.watch.${code.toUpperCase()}`;
+
+/** Per-room spectator token, kept apart from the seat token: coming back as a spectator never takes a seat, and the other way round. */
+export const watchToken = {
+  load: (code: string) => get(watchKey(code)),
+  save: (code: string, token: string) => set(watchKey(code), token),
+  clear: (code: string) => set(watchKey(code), null),
+};
+
 export const savedName = {
   load: () => get('boredgame.name'),
   save: (name: string) => set('boredgame.name', name),

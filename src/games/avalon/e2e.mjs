@@ -158,6 +158,10 @@ export default async function avalon(t) {
   const winners = result.standings.filter((s) => s.rank === 1).map((s) => s.seat);
   const side = (r) => (['assassin', 'morgana', 'mordred', 'oberon', 'minion'].includes(r) ? 'evil' : 'good');
   t.check(winners.length > 0 && winners.every((s) => side(roles[s]) === final.winner), `the winning side (${final.winner}, ${final.reason}) shares first place`);
+  const head = await ana.page.textContent('[data-testid="results-head"]');
+  const team = await ana.page.textContent('[data-testid="results-team"]');
+  const winnerNames = winners.map((s) => t.lastRoom(ana).seats[s].name);
+  t.check(head.trim() === (final.winner === 'good' ? 'Good wins!' : 'Evil wins!') && winnerNames.every((n) => team.includes(n)) && (await ana.page.isVisible('[data-testid="results-detail"]')), `the results read as a team win with its members and how (${head.trim()} ${team.trim()})`);
   const note = await ana.page.textContent('[data-testid="standing-0"]');
   t.check(/Merlin|Percival|servant|Assassin|Morgana|Minion/.test(note), `the results show each role (${note.trim()})`);
   await t.shot(ana, 'avalon-results');

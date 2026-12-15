@@ -8,19 +8,19 @@ boredgame is a bundle of board games for friends to play together in the browser
 
 ## Games
 
-Seven games, built one at a time in this order. Each opens on the main page once it has its rules engine (on the server), its screen, its rulebook and its tests.
+All seven games open from the main page. Each has its rules engine (on the server), its screen, its rulebook (Korean and English) and its tests.
 
-| Game | Players | Status |
+| Game | Players | Time |
 |---|---|---|
-| 6 nimmt! | 2 to 10 | coming soon |
-| No Thanks! | 3 to 7 | coming soon |
-| Skull | 3 to 6 | coming soon |
-| Just One | 3 to 7 | coming soon |
-| The Great Dalmuti | 4 to 8 | coming soon |
-| Avalon | 5 to 10 | coming soon |
-| A world-trading board game in the style of 부루마불 | 2 to 6 | coming soon |
+| 6 nimmt! | 2 to 10 | 20 to 45 min |
+| No Thanks! | 3 to 7 | 15 to 20 min |
+| Skull | 3 to 6 | 15 to 30 min |
+| Just One | 3 to 7 | 20 to 25 min |
+| The Great Dalmuti | 4 to 8 | 30 to 60 min |
+| Avalon | 5 to 10 | 30 to 45 min |
+| World trader (a trading game in the style of 부루마불) | 2 to 6 | 30 to 90 min |
 
-Right now there is the shared base every game uses (server, rooms, lobby, table, chat, results, themes). A developer sample, **High card**, shows the base working; open `/?dev=1` to list it on the main page.
+A developer sample, **High card**, shows the shared base (server, rooms, lobby, table, chat, spectators, results, themes) working; open `/?dev=1` to list it on the main page.
 
 ## Quick start
 
@@ -55,7 +55,19 @@ npm run host
 
 The server runs every game: it shuffles and deals, holds every hand, and checks every move with the game's rules engine before accepting it. A browser only receives what its player may see. Other hands, the deck order, secret roles and choices not yet revealed never reach a browser.
 
-## Themes
+### Watching
+
+You can watch a room without taking a seat: open the invite link and press **Watch without a seat**, or press **Watch this game** when the room is full or its game has started.
+
+- A spectator sees what everyone sees. Hands, secret roles, secret words and choices not yet revealed never reach a spectator's browser either.
+- Spectators cannot play, and are listed apart from the seats as **Watching (count)**.
+- They can chat; the host can turn that off at any time with **Spectators can chat** in the lobby settings or the game menu.
+- With a free seat in the lobby, **Take a seat** joins the next game.
+- A refresh brings a spectator back as a spectator. The browser keeps the spectator token apart from seat tokens, so watching never takes over someone's seat.
+
+## Language and themes
+
+Korean is the default language: a first-time visitor gets Korean whatever their browser's language. Pick English at the top of the main page or in the game menu and the device remembers it; `?lang=en` in the address opens that tab in English.
 
 Three looks, switched at the top of the main page or in the game menu; the choice is kept on the device.
 
@@ -64,7 +76,7 @@ Three looks, switched at the top of the main page or in the game menu; the choic
 | Grained cream paper, card-stock buttons that press down, round corners, pear yellow | A late-night cabinet: dark aubergine screen, ember and acid, hard offset shadows | A printed rulebook: slate stock, two rule weights, square corners, one magenta |
 | ![Paper](docs/screenshots/paper-lobby-en.jpg) | ![Arcade](docs/screenshots/arcade-lobby-en.jpg) | ![Rulebook](docs/screenshots/rulebook-table-en.jpg) |
 
-Every screen paints only with the shared design tokens (`src/ui/styles.css`), so a new game gets all three themes. The fonts are SIL OFL faces installed from npm and served by the host, so the look is the same on a LAN without internet.
+Every screen paints only with the shared design tokens (`src/ui/styles.css`), so a new game gets all three themes. Arcade sets its figures (money, scores, card values, counts) in Jersey 10, a pixel face with clear digits. The fonts are SIL OFL faces installed from npm and served by the host, so the look is the same on a LAN without internet.
 
 ## Development
 
@@ -90,11 +102,11 @@ A game's folder is its registration: the server finds `src/games/*/engine.ts` an
 | `npm run build` | Type-check the engines, the app and the server, and bundle the app into `dist/` |
 | `npm test` | Unit and integration tests (Vitest): the shared contract, the simulation tool, the room server, the game folders, each game's rules and simulation |
 | `npm run simulate -- <id> [games]` | Plays that game to the end many times with random legal moves, looking for stuck states, rule violations and state mutation |
-| `npm run e2e [-- <id>]` | After `npm run build`: checks the main page, themes, languages and rulebooks in Google Chrome, then plays each game to the end with several browsers |
+| `npm run e2e [-- <id>]` | After `npm run build`: checks the main page, themes, languages, rulebooks and spectators in Google Chrome, then plays each game to the end with several browsers |
 | `node scripts/screens.mjs` | Screenshots of the main page, lobby, table, results and rulebook in all three themes (`SHOT_LANG=en`) |
 | `npm run dev` | A hot-reloading client; run `PORT=5174 npm run serve` in another terminal for rooms |
 
-`/?preview=<id>&screen=lobby|table|over` runs the game's real engine in the browser against computer players, with no server (`steps=`, `players=`, `seed=`, `theme=`, `lang=`). For building screens and for the design check.
+`/?preview=<id>&screen=lobby|table|over` runs the game's real engine in the browser against computer players, with no server (`steps=`, `players=`, `seed=`, `theme=`, `lang=`, and `watch=1` for a spectator's view). For building screens and for the design check.
 
 Host settings: `PORT`, `BOREDGAME_DATA_DIR` (`off` keeps rooms in memory), `BOREDGAME_AWAY_SEC` (wait for an away player, default 20), `BOREDGAME_BOT_DELAY_MS`, `BOREDGAME_STEP_SCALE`, `BOREDGAME_SEED` (fixed shuffles for tests).
 
@@ -102,7 +114,7 @@ Host settings: `PORT`, `BOREDGAME_DATA_DIR` (`off` keeps rooms in memory), `BORE
 
 - One host process keeps its rooms in its own memory and on its own disk.
 - One address may open 20 rooms an hour.
-- Watching without a seat (spectators) is not built yet; Tilewise has it.
+- A room keeps at most 30 spectators.
 - The browser checks are written for desktop Google Chrome.
 
 ## Contributing

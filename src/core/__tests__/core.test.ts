@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type GameEngine, cleanText, err, ok, rankByScore } from '../engine.ts';
 import { seeded, shuffle } from '../random.ts';
-import { simulate } from '../simulate.ts';
+import { simulate, spectatorLeak } from '../simulate.ts';
 import highcard from '../../games/highcard/engine.ts';
 
 describe('random', () => {
@@ -87,5 +87,40 @@ describe('simulate', () => {
     expect(r.errors[0]).toMatch(/cards went missing/);
     const t = simulate({ ...highcard, view: () => { throw new Error('boom'); } }, { games: 1 });
     expect(t.errors[0]).toMatch(/threw Error: boom/);
+  });
+});
+
+describe('spectator privacy check', () => {
+  it('passes a spectator view made of what every seat sees', () => {
+    const seats = [
+      { hand: [3, 9], table: [20, 30], scores: [1, 2] },
+      { hand: [5, 7], table: [20, 30], scores: [1, 2] },
+    ];
+    expect(spectatorLeak({ hand: [], table: [20, 30], scores: [1, 2], me: -1, pick: null }, seats)).toBeNull();
+  });
+  it('catches a value only some seats see (a hand card, a secret word)', () => {
+    const seats = [
+      { hand: [3, 9], word: 'apple' },
+      { hand: [5, 7], word: null },
+    ];
+    expect(spectatorLeak({ hand: [3] }, seats)).toBe('3');
+    expect(spectatorLeak({ word: 'apple' }, seats)).toBe('"apple"');
+  });
+  it('is part of the simulation: a leaky engine fails it', () => {
+    const leaky: GameEngine<{ hands: number[][]; done: boolean }> = {
+      id: 'leaky',
+      minPlayers: 2,
+      maxPlayers: 2,
+      options: { defaults: {}, sanitize: () => ({}) },
+      setup: () => ({ hands: [[1], [2]], done: false }),
+      pending: (s) => (s.done ? [] : [0]),
+      act: (s, seat, a) => (seat === 0 && a === 'end' ? ok({ ...s, done: true }) : err('no')),
+      // The bug: a spectator gets seat 0's hand.
+      view: (s, seat) => ({ hand: s.hands[seat < 0 ? 0 : seat] }),
+      bot: () => 'end',
+      result: (s) => (s.done ? { standings: [{ seat: 0, rank: 1 }, { seat: 1, rank: 2 }] } : null),
+    };
+    const report = simulate(leaky, { games: 1 });
+    expect(report.errors.join('\n')).toMatch(/spectator view shows 1/);
   });
 });

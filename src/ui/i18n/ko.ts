@@ -46,6 +46,8 @@ export const ko: Record<keyof typeof en, string> = {
   'enter.errName': '친구들이 알아볼 이름을 입력해 주세요.',
   'enter.errCode': '받은 방 코드를 입력해 주세요 (영문과 숫자 4~8자).',
   'enter.errPin': '자리 PIN은 숫자 4자리예요.',
+  'enter.watchBtn': '자리 없이 구경하기',
+  'enter.watchHint': '모두가 보는 테이블을 그대로 봐요. 남의 손패는 안 보이고, 채팅은 할 수 있어요. 게임 전 대기실에서 빈자리에 앉을 수 있어요.',
 
   'online.connecting': '연결하는 중…',
   'online.cannotReach': '호스트에 연결할 수 없어요. 다시 시도하는 중…',
@@ -62,6 +64,7 @@ export const ko: Record<keyof typeof en, string> = {
   'online.takeSeatHere': '이 창에서 내 자리 쓰기',
   'online.enterPin': '자리 PIN 입력하기',
   'online.noClient': '이 버전에서는 이 게임을 보여줄 수 없어요. 호스트에게 업데이트를 부탁하세요.',
+  'online.watch': '이 게임 구경하기',
 
   'lobby.room': '방',
   'lobby.invite': '초대 링크',
@@ -87,6 +90,7 @@ export const ko: Record<keyof typeof en, string> = {
   'lobby.waitHost': '{name} 님이 시작하길 기다리는 중…',
   'lobby.theHost': '방장',
   'lobby.leave': '방 나가기',
+  'lobby.spectatorChat': '구경꾼도 채팅할 수 있어요',
 
   'menu.title': '메뉴',
   'menu.pin': '내 자리 PIN',
@@ -94,11 +98,15 @@ export const ko: Record<keyof typeof en, string> = {
   'menu.copyLink': '방 링크 복사',
   'menu.leave': '테이블 떠나기',
   'menu.leaveHint': '자리는 그대로 남아요. 방 링크로 돌아올 수 있어요.',
+  'menu.stopWatching': '구경 그만하기',
+  'menu.stopWatchingHint': '방 링크로 다시 구경하거나 자리에 앉을 수 있어요.',
 
   'chat.title': '채팅',
   'chat.empty': '아직 메시지가 없어요.',
   'chat.say': '한마디 하기',
   'chat.send': '보내기',
+  'chat.spectatorTag': '구경',
+  'chat.spectatorsOff': '방장이 구경꾼 채팅을 껐어요',
 
   'seat.thinking': '고르는 중',
   'seat.computerPlays': '컴퓨터가 대신 플레이',
@@ -112,9 +120,16 @@ export const ko: Record<keyof typeof en, string> = {
   'status.waiting': '{names} 님을 기다리는 중.',
   'status.busy': '잠시만요…',
   'status.over': '게임이 끝났어요.',
+  'spectators.title': '구경하는 사람 ({count})',
+  'watch.title': '구경하는 중이에요.',
+  'watch.lobbyFree': '빈자리가 있어요. 앉으면 다음 게임에 참여해요.',
+  'watch.lobbyFull': '자리가 모두 찼어요. 채팅하며 다음 게임을 구경할 수 있어요.',
+  'watch.playing': '모두가 보는 것만 보여요. 손패나 비밀은 보이지 않아요. 게임 사이 대기실에서 빈자리에 앉을 수 있어요.',
+  'watch.sit': '자리에 앉기',
 
   'results.winner': '{name} 님 승리!',
   'results.tie': '공동 우승: {names}',
+  'results.team': '함께 이긴 사람: {names}',
   'results.place': '순위',
   'results.player': '플레이어',
   'results.score': '점수',
@@ -148,4 +163,7 @@ export const ko: Record<keyof typeof en, string> = {
   'err.rate-create': '이 주소에서 방을 너무 많이 만들었어요. 나중에 다시 시도하세요.',
   'err.rate-chat': '조금 천천히 보내 주세요.',
   'err.not-over': '아직 게임이 끝나지 않았어요.',
+  'err.spectator': '구경꾼은 구경하고 채팅만 할 수 있어요.',
+  'err.spectator-chat': '방장이 구경꾼 채팅을 껐어요.',
+  'err.spectators-full': '이 방은 이미 {max}명이 구경하고 있어요.',
 };

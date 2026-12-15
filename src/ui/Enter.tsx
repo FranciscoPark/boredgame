@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { gameMeta, hasClient } from './games.ts';
 import { Icon } from './Icon.tsx';
 import { type MessageKey, useI18n } from './i18n.ts';
-import { go } from './nav.ts';
+import { go, useTitle } from './nav.ts';
 import { TopBar } from './Home.tsx';
 import { Prefs } from './Prefs.tsx';
 
-export type OnlineIntent = { kind: 'create'; name: string; game: string } | { kind: 'join'; code: string; name: string; pin?: string };
+/** `watch`: come in as a spectator (no seat, public view only). */
+export type OnlineIntent = { kind: 'create'; name: string; game: string } | { kind: 'join'; code: string; name: string; pin?: string; watch?: boolean };
 
 /**
  * The way into a room. From a game card: a name, then open a new room (or
@@ -21,6 +22,7 @@ export function Enter({ gameId, code: initialCode, pinNeeded, initialName, onEnt
   const [error, setError] = useState<MessageKey | null>(null);
   const game = gameId ? gameMeta(gameId) : undefined;
   const invited = !!initialCode;
+  useTitle(game ? game.title[lang] : initialCode ? t('enter.joinTitle', { code: initialCode }) : null);
   if (gameId && (!game || game.status === 'soon' || !hasClient(gameId))) {
     return (
       <div className="page">
@@ -42,11 +44,12 @@ export function Enter({ gameId, code: initialCode, pinNeeded, initialName, onEnt
     if (!n) setError('enter.errName');
     return n || null;
   };
-  const join = () => {
+  const join = (watch = false) => {
     const n = nameOk();
     const c = code.trim().toUpperCase();
     if (!n) return;
     if (!/^[A-Z0-9]{4,8}$/.test(c)) return setError('enter.errCode');
+    if (watch) return onEnter({ kind: 'join', code: c, name: n, watch: true });
     const p = pin.trim();
     if (p && !/^\d{4}$/.test(p)) return setError('enter.errPin');
     onEnter({ kind: 'join', code: c, name: n, pin: p || undefined });
@@ -99,6 +102,14 @@ export function Enter({ gameId, code: initialCode, pinNeeded, initialName, onEnt
             {invited ? t('enter.joinBtn') : t('enter.createBtn')}
           </button>
           {!invited && <small className="hint">{t('enter.createHint')}</small>}
+          {invited && !pinNeeded && (
+            <>
+              <button type="button" className="ghost-btn" data-testid="watch-room" onClick={() => join(true)}>
+                <Icon name="eye" /> {t('enter.watchBtn')}
+              </button>
+              <small className="hint">{t('enter.watchHint')}</small>
+            </>
+          )}
         </form>
 
         {!invited && (

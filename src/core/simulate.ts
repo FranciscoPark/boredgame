@@ -10,6 +10,7 @@
  *  - keeps its own invariants (engine.check);
  *  - produces a view for every seat and for a spectator, and a state that
  *    survives a JSON round trip (rooms are saved to disk);
+ *  - shows a spectator (seat -1) nothing that any seat cannot see (see spectatorLeak);
  *  - ends with a result that ranks every seat exactly once.
  *
  * Used by each game's sim test (src/games/<id>/__tests__/sim.test.ts) and by
@@ -147,14 +148,44 @@ export function simulate(engine: GameEngine, opts: SimOptions = {}): SimReport {
   return report;
 }
 
-/** Per-step checks: views, JSON round trip, the engine's own invariants. A problem or null. */
+/** Per-step checks: views, JSON round trip, spectator privacy, the engine's own invariants. A problem or null. */
 function inspect(engine: GameEngine, state: unknown, n: number): string | null {
   const json = JSON.stringify(state);
   if (JSON.stringify(JSON.parse(json)) !== json) return 'state does not survive a JSON round trip';
+  const views: unknown[] = [];
   for (let seat = -1; seat < n; seat++) {
     const v = engine.view(state, seat);
     if (v === undefined) return `view for seat ${seat} is undefined`;
     JSON.stringify(v);
+    views.push(v);
   }
+  const leak = spectatorLeak(views[0], views.slice(1));
+  if (leak) return `the spectator view shows ${leak}, which not every seat can see`;
   return engine.check?.(state) ?? null;
+}
+
+/** Every primitive value in a view (numbers, strings, booleans, null), as JSON text. */
+function leaves(v: unknown, out = new Set<string>()): Set<string> {
+  if (v === null || typeof v !== 'object') out.add(JSON.stringify(v) ?? 'undefined');
+  else for (const x of Object.values(v)) leaves(x, out);
+  return out;
+}
+
+/** Values a spectator view may hold that a seat's own view need not: "no seat" and "nothing". */
+const SPECTATOR_OWN = new Set(['-1', 'null', 'undefined']);
+
+/**
+ * A spectator gets public information only. Public means every seat can see it, so every value
+ * in the spectator view must also appear in each seat's view; a card only its holder sees, a role,
+ * a secret word or the deck order shows up as a value some seat's view lacks. Returns the first
+ * such value, or null. (A value that happens to equal a public one, like a score, is not caught:
+ * each game's own privacy tests stay the precise check.)
+ */
+export function spectatorLeak(spectator: unknown, seatViews: unknown[]): string | null {
+  const seats = seatViews.map((v) => leaves(v));
+  for (const value of leaves(spectator)) {
+    if (SPECTATOR_OWN.has(value)) continue;
+    if (!seats.every((s) => s.has(value))) return value;
+  }
+  return null;
 }

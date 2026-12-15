@@ -47,9 +47,13 @@ export async function makeContext({ base, lang = 'en', headless = true }) {
   };
   const contexts = [];
 
-  /** A player: its own browser context (separate storage) and page, recording every WebSocket frame it receives. */
-  async function player(name, { viewport = { width: 1280, height: 800 }, theme } = {}) {
-    const ctx = await browser.newContext({ viewport, locale: lang === 'ko' ? 'ko-KR' : 'en-US' });
+  /**
+   * A player: its own browser context (separate storage) and page, recording every WebSocket frame it receives.
+   * The game checks read English, so a player starts with English picked on its device; `fresh: true` is a
+   * first-time visitor instead (nothing saved, an English-speaking browser), who gets the default language.
+   */
+  async function player(name, { viewport = { width: 1280, height: 800 }, theme, fresh = false } = {}) {
+    const ctx = await browser.newContext({ viewport, locale: fresh || lang !== 'ko' ? 'en-US' : 'ko-KR' });
     contexts.push(ctx);
     await ctx.addInitScript(
       ([l, th]) => {
@@ -57,11 +61,11 @@ export async function makeContext({ base, lang = 'en', headless = true }) {
         window.__BOREDGAME_NET__ = { pingEvery: 2000, pongWithin: 2000, maxBackoff: 800 };
         if (!sessionStorage.getItem('e2e-init')) {
           sessionStorage.setItem('e2e-init', '1');
-          localStorage.setItem('boredgame.lang', l);
+          if (l) localStorage.setItem('boredgame.lang', l);
           if (th) localStorage.setItem('boredgame.theme', th);
         }
       },
-      [lang, theme ?? null],
+      [fresh ? null : lang, theme ?? null],
     );
     const p = { name, ctx, frames: [], errors: [] };
     p.attach = (page) => {

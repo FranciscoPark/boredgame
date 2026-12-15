@@ -271,6 +271,7 @@ describe('just one: a card', () => {
     expect(s.phase).toBe('done');
     expect(engine.pending(s)).toEqual([]);
     expect(engine.result(s)!.standings).toEqual([0, 1, 2, 3].map((seat) => ({ seat, rank: 1, score: 0 })));
+    expect(engine.result(s)!.outcome).toEqual({ kind: 'coop', title: 'justone.outcome', detail: 'justone.rating.0', params: { score: 0, total: 13 } });
   });
 
   it('a wrong last guess with no card won costs nothing more', () => {
