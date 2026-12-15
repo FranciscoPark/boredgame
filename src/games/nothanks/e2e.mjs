@@ -1,0 +1,146 @@
+/**
+ * No Thanks!, full game in the browser: three friends on separate devices plus two computer players
+ * (five seats, the owner's usual table), chip counts checked on the wire, passes and takes through the
+ * real buttons, a player who drops mid-game (the computer decides for them once their wait runs out)
+ * and comes back to the same seat, the rulebook drawer, the results with every total explained, and a rematch.
+ * Run with: npm run build && npm run e2e -- nothanks
+ */
+const DECIDE = '[data-testid="nt-decide"]';
+
+export default async function nothanks(t) {
+  const [ana, bo, cy] = await Promise.all(['Ana', 'Bo', 'Cy'].map((n) => t.player(n)));
+  const code = await t.openRoom(ana, 'nothanks');
+  t.check(/^[A-Z0-9]{5}$/.test(code), `room ${code} opened from the main page`);
+  await t.joinByLink(bo, code);
+  await t.joinByCode(cy, code);
+  await ana.page.waitForFunction(() => document.querySelectorAll('[data-testid^="seat-"].human').length === 3);
+  t.check(true, 'two friends joined (link and main-page code)');
+
+  await ana.page.click('[data-testid="lobby-count-5"]');
+  await t.setBox(ana.page, '[data-testid="lobby-bots"]', true);
+  await ana.page.click('[data-testid="nothanks-chips-open"]');
+  await bo.page.waitForSelector('[data-testid="nothanks-chips-open"][aria-checked="true"]');
+  await ana.page.click('[data-testid="nothanks-chips-hidden"]');
+  await bo.page.waitForSelector('[data-testid="nothanks-chips-hidden"][aria-checked="true"]');
+  t.check(true, 'the host option for chip counts reaches the other players (left on hidden)');
+  t.check(!(await bo.page.$('[data-testid="nothanks-chips-open"]:not([disabled])')), 'only the host can change it');
+  await ana.page.click('[data-testid="lobby-start"]');
+  for (const p of [ana, bo, cy]) await p.page.waitForSelector('[data-testid="nt"]');
+  t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computers)');
+
+  const first = t.lastRoom(ana).game;
+  t.check(first.myChips === 11 && first.chips === null && first.deckLeft === 23 && first.card >= 3 && first.card <= 35, 'five players: 11 chips each, 23 cards face down, one card on offer');
+
+  const seatOf = (p) => t.lastRoom(p).you;
+  const open = (p) => p.page && !p.page.isClosed();
+  /** Whoever is asked decides with the real buttons: take a cheap card or a fat pile, otherwise say no thanks. */
+  const decide = async (players) => {
+    for (const p of players) {
+      if (!open(p) || !(await p.page.$(DECIDE))) continue;
+      const g = t.lastRoom(p).game;
+      const take = g.myChips === 0 || g.pot * 3 >= g.card || g.card <= 8;
+      await p.page.click(`[data-testid="nt-${take ? 'take' : 'pass'}"]`).catch(() => {});
+      await p.page.waitForTimeout(80);
+    }
+  };
+
+  // A pass is public, the chip count behind it is not.
+  let passed = false;
+  for (let i = 0; i < 80 && !passed; i++) {
+    for (const p of [ana, bo, cy]) {
+      if (passed || !(await p.page.$('[data-testid="nt-pass"]:not([disabled])'))) continue;
+      const pot = t.lastRoom(p).game.pot;
+      const others = [ana, bo, cy].filter((o) => o !== p);
+      await p.page.click('[data-testid="nt-pass"]');
+      await others[0].page.waitForFunction((n) => Number(document.querySelector('[data-testid="nt-pot"]')?.textContent) >= n, pot + 1);
+      const v = t.lastRoom(others[0]).game;
+      t.check(v.last?.kind === 'pass' && v.last.seat === seatOf(p) && v.chips === null, `${p.name} said no thanks: the others see the chip go on the card, not how many ${p.name} has left`);
+      t.check((await others[0].page.textContent(`[data-testid="nt-chips-${seatOf(p)}"]`)).trim() === '?', 'other chip counts show as a question mark');
+      passed = true;
+    }
+    if (!passed) await ana.page.waitForTimeout(150);
+  }
+  t.check(passed, 'a friend said no thanks through the button');
+  await t.shot(ana, 'nothanks-table');
+
+  // Cy drops mid-game. The others keep deciding; when it is Cy's call the computer decides after the away wait.
+  const cySeat = seatOf(cy);
+  const cyChipsBefore = t.lastRoom(cy).game.myChips;
+  await cy.page.close();
+  await ana.page.waitForSelector(`[data-testid="away-${cySeat}"]`);
+  t.check(true, 'the table shows Cy as away');
+  let sawCountdown = false;
+  let cyMoved = false;
+  const until = Date.now() + 60000;
+  while (!cyMoved && Date.now() < until && !(await ana.page.$('[data-testid="results"]'))) {
+    await decide([ana, bo]);
+    if (!sawCountdown && (await ana.page.$(`[data-testid="countdown-${cySeat}"]`))) sawCountdown = true;
+    const g = t.lastRoom(ana).game;
+    if (g.last?.seat === cySeat) cyMoved = true;
+    await ana.page.waitForTimeout(150);
+  }
+  t.check(sawCountdown, 'a countdown runs while the game waits for the away player');
+  t.check(cyMoved, 'the computer decided for Cy when the wait ran out; the game went on');
+
+  // Cy comes back on the same device: same seat, same hidden chips (kept by the server, not the page).
+  cy.attach(await cy.ctx.newPage());
+  await cy.page.goto(`${t.base}/?room=${code}`);
+  await cy.page.waitForSelector('[data-testid="nt"]');
+  await ana.page.waitForSelector(`[data-testid="away-${cySeat}"]`, { state: 'detached' });
+  const back = t.lastRoom(cy);
+  t.check(back.you === cySeat && typeof back.game.myChips === 'number', `Cy is back in seat ${cySeat} with their own chip count (${cyChipsBefore} before, ${back.game.myChips} now)`);
+
+  // Rules from inside the game.
+  await bo.page.click('[data-testid="open-rules"]');
+  await bo.page.waitForSelector('[data-testid="drawer-rules"] [data-testid="rules-controls"]');
+  t.check(true, 'the rulebook opens inside the game');
+  await bo.page.click('[data-testid="drawer-close"]');
+
+  // Play out the rest.
+  const players = [ana, bo, cy];
+  const end = Date.now() + 180000;
+  while (!(await ana.page.$('[data-testid="results"]')) && Date.now() < end) {
+    await decide(players);
+    await ana.page.waitForTimeout(120);
+  }
+  t.check(await ana.page.isVisible('[data-testid="results"]'), 'the game reaches the results');
+  for (const p of [bo, cy]) await p.page.waitForSelector('[data-testid="results"]');
+
+  // Privacy over the whole game: until the end, no browser ever received anyone's chips or the cards set aside.
+  let leaked = false;
+  for (const p of [ana, bo, cy]) {
+    for (const f of p.frames) {
+      const m = JSON.parse(f);
+      if (m.t !== 'room' || !m.room.game || m.room.phase !== 'playing') continue;
+      const g = m.room.game;
+      if (g.chips !== null || g.removed !== null || g.scores !== null || 'deck' in g) leaked = true;
+    }
+  }
+  t.check(!leaked, 'during play no browser received other chip counts, the deck or the cards set aside');
+
+  const over = t.lastRoom(ana);
+  const g = over.game;
+  t.check(g.cards.flat().length === 24 && g.removed.length === 9 && g.deckLeft === 0, '24 cards were taken and the 9 set aside are shown');
+  t.check(g.chips.reduce((a, b) => a + b, 0) === 55, 'all 55 chips are back in hands');
+  const standings = over.result.standings;
+  t.check(standings.length === 5 && standings[0].rank === 1, 'everyone is ranked, a winner first');
+  t.check(
+    standings.every((s) => s.score === g.scores[s.seat]) && standings.every((s, i) => i === 0 || standings[i - 1].score <= s.score),
+    'totals match the table and the lowest total ranks first',
+  );
+  const note = await ana.page.textContent(`[data-testid="standing-${standings[0].seat}"]`);
+  t.check(/cards -?\d+, chips \d+/.test(note), `the results explain each total (${note.trim()})`);
+  const heading = await ana.page.textContent('#results-head');
+  t.check(/wins!|Shared win/.test(heading), `results heading: ${heading}`);
+  await t.shot(ana, 'nothanks-results');
+
+  // Rematch: same seats, a new deal.
+  await bo.page.click('[data-testid="ready"]');
+  await ana.page.waitForSelector('[data-testid="table-seat-1"] .chip.good');
+  await ana.page.click('[data-testid="rematch"]');
+  await bo.page.waitForSelector('[data-testid="nt"][data-phase="play"]');
+  t.check(t.lastRoom(bo).gameNo === 2 && t.lastRoom(bo).game.myChips === 11, 'the host started a rematch: fresh chips for everyone');
+
+  const errors = [ana, bo, cy].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
+  t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+}
