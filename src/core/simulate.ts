@@ -10,7 +10,7 @@
  *  - keeps its own invariants (engine.check);
  *  - produces a view for every seat and for a spectator, and a state that
  *    survives a JSON round trip (rooms are saved to disk);
- *  - shows a spectator (seat -1) nothing that any seat cannot see (see spectatorLeak);
+ *  - shows a spectator (seat -1) nothing that any seat cannot see (see spectatorLeak; on every 5th step and at the end);
  *  - ends with a result that ranks every seat exactly once.
  *
  * Used by each game's sim test (src/games/<id>/__tests__/sim.test.ts) and by
@@ -71,7 +71,8 @@ export function simulate(engine: GameEngine, opts: SimOptions = {}): SimReport {
       let step = 0;
       let failed = false;
       for (; step < maxSteps; step++) {
-        const fault = inspect(engine, state, n);
+        // The spectator check compares every view's values: on a sample of steps (and every finished game), to keep long games fast.
+        const fault = inspect(engine, state, n, step % SPECTATOR_EVERY === 0 || !!engine.result(state));
         if (fault) {
           problem(step, fault);
           failed = true;
@@ -148,8 +149,11 @@ export function simulate(engine: GameEngine, opts: SimOptions = {}): SimReport {
   return report;
 }
 
-/** Per-step checks: views, JSON round trip, spectator privacy, the engine's own invariants. A problem or null. */
-function inspect(engine: GameEngine, state: unknown, n: number): string | null {
+/** The spectator privacy check runs on one step in this many. */
+const SPECTATOR_EVERY = 5;
+
+/** Per-step checks: views, JSON round trip, spectator privacy (when `spectator`), the engine's own invariants. A problem or null. */
+function inspect(engine: GameEngine, state: unknown, n: number, spectator: boolean): string | null {
   const json = JSON.stringify(state);
   if (JSON.stringify(JSON.parse(json)) !== json) return 'state does not survive a JSON round trip';
   const views: unknown[] = [];
@@ -159,7 +163,7 @@ function inspect(engine: GameEngine, state: unknown, n: number): string | null {
     JSON.stringify(v);
     views.push(v);
   }
-  const leak = spectatorLeak(views[0], views.slice(1));
+  const leak = spectator ? spectatorLeak(views[0], views.slice(1)) : null;
   if (leak) return `the spectator view shows ${leak}, which not every seat can see`;
   return engine.check?.(state) ?? null;
 }

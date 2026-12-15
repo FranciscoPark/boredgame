@@ -127,7 +127,13 @@ export default async function avalon(t) {
   const final = t.lastRoom(ana).game;
   const roles = final.roles;
   t.check(Array.isArray(roles) && roles.length === 5, 'every role is revealed at the end');
-  t.check(final.history.length > 0 && !final.history[0].approved, 'the first proposal was rejected and is in the record');
+  // Ana and Bo reject the first proposal through the buttons. Cy's seat can still be the computer's for that vote (handed over
+  // just before), so the proposal may pass 3 to 2: the record must show the two rejections and the outcome the votes give.
+  const first = final.history[0];
+  t.check(
+    !!first && first.votes[0] === false && first.votes[1] === false && first.approved === first.votes.filter(Boolean).length * 2 > first.votes.length,
+    `the first proposal is in the record with Ana and Bo rejecting it (${first ? `${first.votes.filter(Boolean).length} for, ${first.approved ? 'approved' : 'rejected'}` : 'missing'})`,
+  );
   const played = final.quests.filter(Boolean).length;
   t.check(played < 3 || final.lady.checks.length >= 1, `the Lady of the Lake was used after quest 2 (${final.lady.checks.length} looks, ${played} quests)`);
   t.check(await ana.page.isVisible('[data-testid="av-prop-0-1"]'), 'the record lists the first proposal of quest 1');
