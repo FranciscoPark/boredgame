@@ -1,0 +1,487 @@
+/* Hallmark · shape: app screen · genre: playful · theme: the shared tokens (src/ui/styles.css: paper, arcade, rulebook) · game screen: The Resistance: Avalon
+ * signature: the quest track and the round table of seat tiles that carry each player's marks and vote · states: night (read your role), propose, vote, vote shown, quest, quest shown, lady of the lake, assassination, over
+ * contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, a social deduction game is talk, not pieces; the screen's job is the step, the marks and the record, so it stays a calm board with one loud prompt */
+/* Hallmark · answered F19 · in the rulebook look the 400, 500, 600 and 700 weights are the shell's own (body 400, buttons 500, --head-weight 600 on headings, 700 on seat names and the status line); this screen uses only 700, the theme's --body-weight and --head-weight, so it adds no weight of its own */
+/* Weights: 700 for emphasis, as the shell's seat names and status line, and the theme's --body-weight for plain text, so no look gains a fourth weight. */
+/* Every rule is scoped under .av (the game's prefix) and paints only with the shared tokens, so all three themes work. */
+.av {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.av :where(b, strong, h2, h3) {
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- quest track */
+.av-track {
+  display: grid;
+  gap: var(--space-sm);
+}
+.av-quests {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.av-quest {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-3xs);
+  padding: var(--space-xs) var(--space-2xs);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  color: var(--color-ink);
+  text-align: center;
+  min-width: 0;
+}
+.av-quest-n {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+.av-quest-size {
+  font-family: var(--font-figure);
+  font-size: var(--text-2xl);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.av-quest-sub {
+  font-size: var(--text-xs);
+  line-height: 1.25;
+}
+.av-quest.now {
+  border-color: var(--color-accent-deep);
+  box-shadow: inset 0 0 0 var(--rule-bar) var(--color-accent-deep);
+}
+.av-quest.ok {
+  background: var(--color-good-soft);
+  border-color: var(--color-good-soft);
+  color: var(--color-good-ink);
+}
+.av-quest.no {
+  background: var(--color-bad);
+  border-color: var(--color-bad);
+  color: var(--color-bad-ink);
+}
+.av-quest.ok .av-quest-n,
+.av-quest.no .av-quest-n {
+  color: inherit;
+}
+.av-rejects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  font-size: var(--text-sm);
+}
+.av-rejects-label {
+  font-weight: 700;
+}
+.av-pips {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  gap: var(--space-2xs);
+}
+.av-pips li {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  border: var(--rule-bar) solid var(--color-rule-2);
+}
+.av-pips li.last {
+  border-color: var(--color-bad);
+}
+.av-pips li.used {
+  background: var(--color-muted);
+  border-color: var(--color-muted);
+}
+.av-pips li.now {
+  background: var(--color-accent);
+  border-color: var(--color-accent-deep);
+}
+.av-warn {
+  color: var(--color-bad);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- prompt */
+.av-prompt {
+  display: grid;
+  gap: var(--space-2xs);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  color: var(--color-ink);
+  border: var(--panel-border);
+}
+.av-prompt.mine {
+  background: color-mix(in oklab, var(--color-accent) 22%, var(--color-card));
+  border-color: var(--color-accent-deep);
+  border-left: calc(var(--rule-bar) * 3) solid var(--color-accent-deep);
+}
+.av-prompt.over.good {
+  background: var(--color-good-soft);
+  color: var(--color-good-ink);
+  border-color: var(--color-good-soft);
+}
+.av-prompt.over.evil {
+  background: var(--color-bad);
+  color: var(--color-bad-ink);
+  border-color: var(--color-bad);
+}
+.av-head {
+  font-family: var(--font-display);
+  font-weight: var(--head-weight);
+  font-size: var(--text-lg);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.av-sub {
+  font-size: var(--text-sm);
+}
+
+/* ---------------------------------------------------------------- the round table */
+.av-seats {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-xs);
+}
+.av-seat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: var(--space-2xs) var(--space-xs);
+  width: 100%;
+  height: 100%;
+  min-height: 64px;
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background-color: var(--color-card);
+  background-image: none;
+  color: var(--color-ink);
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+  font-weight: var(--body-weight);
+}
+button.av-seat {
+  border: var(--rule-bar) dashed var(--color-rule-2);
+  box-shadow: none;
+}
+button.av-seat:hover:not(:disabled) {
+  box-shadow: none;
+  border-color: var(--color-accent-deep);
+}
+.av-seat.team {
+  border: var(--rule-bar) solid var(--color-accent-deep);
+}
+.av-seat.chosen,
+button.av-seat.chosen {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: var(--rule-bar) solid var(--color-accent-deep);
+}
+.av-seat.target {
+  border: var(--rule-bar) solid var(--color-bad);
+}
+.av-dot {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--color-seat-0);
+  color: var(--color-seat-ink);
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+.av-dot[data-seat='1'] {
+  background: var(--color-seat-1);
+}
+.av-dot[data-seat='2'] {
+  background: var(--color-seat-2);
+}
+.av-dot[data-seat='3'] {
+  background: var(--color-seat-3);
+}
+.av-dot[data-seat='4'] {
+  background: var(--color-seat-4);
+}
+.av-dot[data-seat='5'] {
+  background: var(--color-seat-5);
+}
+.av-dot[data-seat='6'] {
+  background: var(--color-seat-6);
+}
+.av-dot[data-seat='7'] {
+  background: var(--color-seat-7);
+}
+.av-seat-name {
+  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.av-you {
+  font-weight: var(--body-weight);
+}
+.av-tags {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+}
+.av-tag {
+  display: inline-block;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-pill);
+  border: var(--rule-hair) solid currentColor;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.av-tag.note {
+  border-style: dashed;
+}
+.av-tag.team {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-color: var(--color-accent-deep);
+}
+.av-tag.good {
+  background: var(--color-good-soft);
+  color: var(--color-good-ink);
+  border-color: var(--color-good-soft);
+}
+.av-tag.bad {
+  background: var(--color-bad);
+  color: var(--color-bad-ink);
+  border-color: var(--color-bad);
+}
+.av-vote {
+  grid-column: 2;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.av-vote.wait {
+  font-weight: var(--body-weight);
+  opacity: 0.75;
+}
+.av-vote.yes,
+.av-vote.no {
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+}
+.av-vote.yes {
+  background: var(--color-good-soft);
+  color: var(--color-good-ink);
+}
+.av-vote.no {
+  background: var(--color-bad);
+  color: var(--color-bad-ink);
+}
+
+/* ---------------------------------------------------------------- quest cards and actions */
+.av-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.av-qcard {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 100px;
+  border-radius: var(--radius-face);
+  box-shadow: var(--shadow-face);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  animation: av-flip var(--dur-short) var(--ease-out) both;
+}
+.av-qcard.ok {
+  background: var(--color-good-soft);
+  color: var(--color-good-ink);
+}
+.av-qcard.no {
+  background: var(--color-bad);
+  color: var(--color-bad-ink);
+}
+@keyframes av-flip {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.av-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.av-actions .hint {
+  color: inherit;
+  opacity: 0.85;
+}
+.av-actions button.av-yes:not(:disabled) {
+  box-shadow: var(--btn-shadow), inset 0 calc(-1 * var(--rule-bar) * 2) 0 var(--color-good);
+}
+.av-actions button.av-no:not(:disabled) {
+  box-shadow: var(--btn-shadow), inset 0 calc(-1 * var(--rule-bar) * 2) 0 var(--color-bad);
+}
+
+/* ---------------------------------------------------------------- your role */
+.av-role {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  color: var(--color-ink);
+  border: var(--panel-border);
+  border-left: calc(var(--rule-bar) * 3) solid var(--color-rule-2);
+}
+.av-role.good {
+  border-left-color: var(--color-good);
+}
+.av-role.evil {
+  border-left-color: var(--color-bad);
+}
+.av-role-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.av-role-title {
+  font-size: var(--text-xl);
+  text-wrap: balance;
+}
+.av-role-head button {
+  margin-left: auto;
+}
+.av-side {
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.av-side.good {
+  background: var(--color-good-soft);
+  color: var(--color-good-ink);
+}
+.av-side.evil {
+  background: var(--color-bad);
+  color: var(--color-bad-ink);
+}
+.av-role-what {
+  max-width: 68ch;
+}
+.av-know {
+  padding-left: var(--space-lg);
+  display: grid;
+  gap: var(--space-3xs);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- record */
+.av-history {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  border: var(--panel-border);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+.av-history h2 {
+  font-size: var(--text-lg);
+  text-wrap: balance;
+}
+.av-hq {
+  display: grid;
+  gap: var(--space-2xs);
+}
+.av-hq h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-md);
+}
+.av-props {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2xs);
+}
+.av-props li {
+  padding: var(--space-2xs) var(--space-sm);
+  border-left: var(--rule-bar) solid var(--color-rule-2);
+  font-size: var(--text-sm);
+}
+.av-props li.approved {
+  border-left-color: var(--color-good);
+}
+.av-props li.rejected {
+  border-left-color: var(--color-bad);
+}
+.av-prop-votes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  color: var(--color-muted);
+}
+.av-options .check-row {
+  align-items: start;
+}
+
+/* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
+.av :where(button, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.av button:active:not(:disabled) {
+  translate: 0 1px;
+}
+.av button:disabled {
+  cursor: not-allowed;
+}
+
+/* The shared sheet already collapses motion; the quest cards simply appear. */
+@media (prefers-reduced-motion: reduce) {
+  .av-qcard {
+    animation: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .av-quests {
+    gap: var(--space-3xs);
+  }
+  .av-quest {
+    padding: var(--space-2xs) var(--space-3xs);
+  }
+  .av-quest-size {
+    font-size: var(--text-xl);
+  }
+  .av-seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .av-actions button.big {
+    flex: 1 1 auto;
+  }
+}
