@@ -45,7 +45,8 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const challenger = v.bidder;
   const minBid = Math.max(1, v.bid + 1);
   const [bid, setBid] = useState(minBid);
-  useEffect(() => setBid((b) => Math.min(v.total, Math.max(minBid, b))), [minBid, v.total]);
+  // Each new decision starts from the lowest legal bid.
+  useEffect(() => setBid(minBid), [minBid, v.round]);
   const canBid = pendingMe && (v.phase === 'place' || v.phase === 'bid') && minBid <= v.total;
   const flipping = pendingMe && v.phase === 'flip';
   const shownOf = (i: number) => v.shown.filter((x) => x.seat === i).map((x) => x.disc);
@@ -85,7 +86,9 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
       ? last.success
         ? t('skull.last.won', { name: v.names[last.challenger], n: last.bid })
         : last.eliminated
-          ? t('skull.last.out', { name: v.names[last.challenger], owner: v.names[last.skullOwner] })
+          ? last.skullOwner === last.challenger
+            ? t('skull.last.ownOut', { name: v.names[last.challenger] })
+            : t('skull.last.out', { name: v.names[last.challenger], owner: v.names[last.skullOwner] })
           : last.skullOwner === last.challenger
             ? t('skull.last.own', { name: v.names[last.challenger] })
             : t('skull.last.lost', { name: v.names[last.challenger], owner: v.names[last.skullOwner] })
@@ -261,20 +264,21 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
             </div>
           )}
 
-          {pendingMe && v.phase === 'choose-start' && (
-            <div className="sk-actions">
-              {v.names.map((name, i) =>
-                isOut(i) ? null : (
-                  <button key={i} onClick={() => act({ type: 'start', seat: i })} data-testid={`sk-start-${i}`}>
-                    {name}
-                  </button>
-                ),
-              )}
-            </div>
-          )}
         </section>
       )}
       {mine && playing && isOut(me) && <p className="hint">{t('skull.youOut')}</p>}
+      {/* Knocked out by your own skull: you still choose who starts, so this sits outside your (now empty) discs. */}
+      {pendingMe && v.phase === 'choose-start' && (
+        <div className="sk-actions" role="group" aria-label={t('skull.p.start')}>
+          {v.names.map((name, i) =>
+            isOut(i) ? null : (
+              <button key={i} onClick={() => act({ type: 'start', seat: i })} data-testid={`sk-start-${i}`}>
+                {name}
+              </button>
+            ),
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -27,7 +27,7 @@ export const rulebook: Rulebook = {
               <b>놓기</b>: 시작하는 사람부터 자리 순서대로, 자기 차례에 원판을 하나 더 놓거나 입찰을 시작해요. 손에 원판이 없으면 입찰을 시작해야 해요.
             </li>
             <li>
-              <b>입찰</b>: 입찰은 &quot;해골 없이 이만큼 뒤집을 수 있다&quot;는 숫자예요. 1부터 모든 매트에 놓인 원판 수까지 부를 수 있어요. 입찰이 시작되면 아무도 원판을 더 놓지 못해요. 자리 순서대로 더 높게 부르거나 패스해요. 패스한 사람은 이번 라운드 입찰에 다시 끼지 못해요.
+              <b>입찰</b>: 입찰은 “해골 없이 이만큼 뒤집을 수 있다”는 숫자예요. 1부터 모든 매트에 놓인 원판 수까지 부를 수 있어요. 입찰이 시작되면 아무도 원판을 더 놓지 못해요. 자리 순서대로 더 높게 부르거나 패스해요. 패스한 사람은 이번 라운드 입찰에 다시 끼지 못해요.
             </li>
             <li>입찰은 한 사람만 남거나, 누군가 놓인 원판 수 전부를 부르면 끝나요. 최고 입찰자가 도전자가 돼요.</li>
             <li>
@@ -74,7 +74,7 @@ export const rulebook: Rulebook = {
         body: (
           <ul>
             <li>매트 위쪽의 안내 문장이 지금 누가 무엇을 해야 하는지 알려 줘요. 내 차례이면 강조돼요.</li>
-            <li>가운데에 모두의 매트가 있어요. 엎인 원판은 뒷면으로, 뒤집힌 원판은 꽃이나 해골로 보여요. 내 매트에서는 내 원판의 앞면이 흐리게 보여요(나만 보여요). 매트 아래의 점은 도전 성공 수, 숫자는 그 사람이 가진 원판 수예요.</li>
+            <li>가운데에 모두의 매트가 있어요. 엎인 원판은 뒷면으로, 뒤집힌 원판은 꽃이나 해골로 보여요. 내 매트에서는 내 원판의 앞면이 점선 테두리와 함께 보여요(나만 보여요). 매트 아래의 점은 도전 성공 수, 숫자는 그 사람이 가진 원판 수예요.</li>
             <li>
               화면 아래 <b>내 손</b>에 아직 놓지 않은 원판이 있어요. 놓을 차례에는 <b>꽃 놓기</b>/<b>해골 놓기</b>를 눌러요.
             </li>
@@ -82,7 +82,7 @@ export const rulebook: Rulebook = {
               입찰할 때는 <b>−</b>/<b>+</b>로 숫자를 고르고 <b>입찰</b>(또는 <b>올리기</b>)을 눌러요. <b>패스</b>는 이번 라운드 입찰에서 빠지는 거예요.
             </li>
             <li>내 원판은 자동으로 뒤집혀요. 그다음 다른 사람의 매트를 누르면 맨 위 원판이 뒤집혀요.</li>
-            <li>내 해골을 뒤집었다면 <b>꽃 버리기</b>/<b>해골 버리기</b>로 잃을 원판을 골라요.</li>
+            <li>내 해골을 뒤집었다면 <b>꽃 버리기</b>/<b>해골 버리기</b>로 잃을 원판을 골라요. 그래서 탈락했다면 다음 라운드를 시작할 사람의 이름을 눌러요.</li>
             <li>왼쪽 자리 목록에서 누구를 기다리는지와 남은 시간을 볼 수 있어요. 시간이 다 되거나 연결이 끊겨 오래 돌아오지 않으면 컴퓨터가 대신 한 수를 둬요.</li>
           </ul>
         ),
@@ -110,7 +110,7 @@ export const rulebook: Rulebook = {
         title: 'Setup',
         body: (
           <>
-            <p>For 3 to 6 players. Everyone gets four discs: three flowers and one skull. Only you know which of your discs is which. The first round's starting player is chosen at random.</p>
+            <p>For 3 to 6 players. Everyone gets four discs: three flowers and one skull. Only you know which of your discs is which. The first round’s starting player is chosen at random.</p>
             <p>Each player has a mat in front of them. Discs go on the mat face down, in a pile.</p>
           </>
         ),
@@ -127,7 +127,7 @@ export const rulebook: Rulebook = {
               <b>Placing</b>: from the starting player, in seat order, each player on their turn either adds one more disc or starts the bidding. A player with no disc left in hand must start the bidding.
             </li>
             <li>
-              <b>Bidding</b>: a bid says &quot;I can turn over this many discs without a skull&quot;. It is any number from 1 up to the discs on all mats. Once bidding starts, nobody places any more. In seat order each player raises or passes; a player who passes is out of the bidding for the rest of the round.
+              <b>Bidding</b>: a bid says “I can turn over this many discs without a skull”. It is any number from 1 up to the discs on all mats. Once bidding starts, nobody places any more. In seat order each player raises or passes; a player who passes is out of the bidding for the rest of the round.
             </li>
             <li>Bidding ends when only one bidder is left, or when someone bids every disc on the table. The highest bidder is the challenger.</li>
             <li>
@@ -145,13 +145,13 @@ export const rulebook: Rulebook = {
               <b>Success</b>: turning over as many flowers as the bid wins the challenge. A second successful challenge wins the game on the spot.
             </li>
             <li>
-              <b>Someone else's skull</b>: its owner takes one of the challenger's discs at random, without looking, and it leaves the game. Only the challenger learns which disc it was.
+              <b>Someone else’s skull</b>: its owner takes one of the challenger’s discs at random, without looking, and it leaves the game. Only the challenger learns which disc it was.
             </li>
             <li>
               <b>Your own skull</b>: you choose which of your discs to lose. Nobody else learns which.
             </li>
             <li>A player who loses their last disc is out. The last player with discs wins.</li>
-            <li>After a round every disc goes back to its owner and the challenger starts the next round. If the challenger is out, the skull's owner starts; if they knocked themselves out with their own skull, they choose who starts.</li>
+            <li>After a round every disc goes back to its owner and the challenger starts the next round. If the challenger is out, the skull’s owner starts; if they knocked themselves out with their own skull, they choose who starts.</li>
             <li>The results list the winner, then players still in (more challenges won first, then more discs), then players who are out (the last one out first).</li>
           </ul>
         ),
@@ -162,9 +162,9 @@ export const rulebook: Rulebook = {
         body: (
           <>
             <p>
-              Five players (Ana, Bo, Cy, Di, Ed) have placed their opening discs. Ana adds one more, so there are 6 discs on the table: 2 on Ana's mat, 1 on each of the others. Bo opens the bidding at 2. Cy passes, Di raises to 3, Ed and Ana pass, and Bo passes too. Di is the challenger and must turn over 3 discs.
+              Five players (Ana, Bo, Cy, Di, Ed) have placed their opening discs. Ana adds one more, so there are 6 discs on the table: 2 on Ana’s mat, 1 on each of the others. Bo opens the bidding at 2. Cy passes, Di raises to 3, Ed and Ana pass, and Bo passes too. Di is the challenger and must turn over 3 discs.
             </p>
-            <p>Di first turns over their own single disc: a flower. Two to go. Bo bid 2, so Di guesses Bo placed a flower and turns Bo's disc over: a flower. Last, Di turns over Ana's top disc: a skull. Failure! Ana takes one of Di's four discs at random and discards it, and Di starts the next round with three discs.</p>
+            <p>Di first turns over their own single disc: a flower. Two to go. Bo bid 2, so Di guesses Bo placed a flower and turns Bo’s disc over: a flower. Last, Di turns over Ana’s top disc: a skull. Failure! Ana takes one of Di’s four discs at random and discards it, and Di starts the next round with three discs.</p>
           </>
         ),
       },
@@ -179,10 +179,10 @@ export const rulebook: Rulebook = {
               <b>In your hand</b>, at the bottom, are the discs you have not placed. On your turn press <b>Place a flower</b> or <b>Place your skull</b>.
             </li>
             <li>
-              To bid, set the number with <b>−</b> and <b>+</b> and press <b>Bid</b> (or <b>Raise</b>). <b>Pass</b> drops you out of this round's bidding.
+              To bid, set the number with <b>−</b> and <b>+</b> and press <b>Bid</b> (or <b>Raise</b>). <b>Pass</b> drops you out of this round’s bidding.
             </li>
-            <li>Your own discs turn over by themselves. Then tap another player's mat to turn over its top disc.</li>
-            <li>If you hit your own skull, choose your loss with <b>Lose a flower</b> or <b>Lose your skull</b>.</li>
+            <li>Your own discs turn over by themselves. Then tap another player’s mat to turn over its top disc.</li>
+            <li>If you hit your own skull, choose your loss with <b>Lose a flower</b> or <b>Lose your skull</b>. If that knocks you out, press the name of the player who starts the next round.</li>
             <li>The seat list shows who the game is waiting for and the time left. If time runs out, or you are disconnected for a while, the computer makes that one move for you.</li>
           </ul>
         ),
@@ -195,7 +195,7 @@ export const rulebook: Rulebook = {
             <li>Mats are the places on screen; instead of flipping a mat over, dots count successful challenges.</li>
             <li>Everyone chooses the opening disc at the same time; the table shows who has placed, never what.</li>
             <li>The challenger turns over their own pile from the top and stops once the bid is reached.</li>
-            <li>The disc lost to someone else's skull is picked at random by the server, the same as its owner drawing one blind.</li>
+            <li>The disc lost to someone else’s skull is picked at random by the server, the same as its owner drawing one blind.</li>
             <li>The host can set the successful challenges needed to win to 1, 2 (the real game) or 3.</li>
           </ul>
         ),
