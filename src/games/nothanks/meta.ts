@@ -3,7 +3,7 @@ import type { GameMeta } from '../../core/meta.ts';
 const meta: GameMeta = {
   id: 'nothanks',
   order: 2,
-  status: 'soon',
+  status: 'ready',
   title: { ko: '마이너스 경매', en: 'No Thanks!' },
   blurb: {
     ko: '벌점 카드를 칩으로 피하거나 가져가요. 이어지는 숫자는 가장 낮은 것만 세요.',
