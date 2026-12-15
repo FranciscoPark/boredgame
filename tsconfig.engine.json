@@ -1,0 +1,19 @@
+{
+  "//": "Game rules engines and the shared framework must stay DOM-free (they run on the server): compile them with no DOM lib so any DOM reference fails the build.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "types": []
+  },
+  "include": ["src/core", "src/games/*/engine.ts", "src/games/*/meta.ts", "src/games/*/engine/**/*.ts"],
+  "exclude": ["src/**/__tests__"]
+}

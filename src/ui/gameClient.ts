@@ -1,0 +1,66 @@
+import type { ComponentType, ReactNode } from 'react';
+import type { GameResult } from '../core/engine.ts';
+import type { Lang } from '../core/meta.ts';
+import type { RoomView } from '../core/protocol.ts';
+import type { GameText, T } from './i18n.ts';
+
+/*
+ * The client half of a game (src/games/<id>/client.tsx, default export).
+ * The room shell (Online.tsx) draws everything around it: the top bar, the
+ * seats with their timers and away badges, the chat, the rulebook drawer,
+ * the results and rematch. The game draws its table and controls only.
+ */
+
+export interface GameScreenProps<V = any> {
+  /** engine.view(state, me): only what this seat may see. */
+  view: V;
+  /** The room around the game: seats (names, pending, timers), config, phase, result. */
+  room: RoomView;
+  /** The viewer's seat. */
+  me: number;
+  /** Send a move; the server checks it and answers with a new view or an error toast. */
+  act: (action: unknown) => void;
+  /** Translate: the game's dictionary first, then the shell's. */
+  t: T;
+  lang: Lang;
+}
+
+export interface GameOptionsProps<O = any> {
+  options: O;
+  /** Only the host may change options. */
+  disabled: boolean;
+  /** Send a partial update; the server sanitizes it with engine.options.sanitize. */
+  set: (patch: Partial<O>) => void;
+  t: T;
+  players: number;
+}
+
+export interface RulebookSection {
+  /** Required ids: 'setup', 'turn', 'scoring', 'example', 'controls'. Others are allowed. */
+  id: string;
+  title: string;
+  body: ReactNode;
+}
+
+export interface RulebookPage {
+  /** One or two sentences: the goal of the game. */
+  summary: string;
+  sections: RulebookSection[];
+}
+
+export type Rulebook = Record<Lang, RulebookPage>;
+
+export const REQUIRED_SECTIONS = ['setup', 'turn', 'scoring', 'example', 'controls'] as const;
+
+export interface GameClient<V = any, O = any> {
+  Screen: ComponentType<GameScreenProps<V>>;
+  rulebook: Rulebook;
+  /** Lobby controls for the game's own options (engine.options). */
+  Options?: ComponentType<GameOptionsProps<O>>;
+  /** The game's words: 'err.<code>' for every engine error code, option labels, the result's scoreLabel, and its own UI text. */
+  text: GameText;
+  /** Optional line under a seat's name on the results screen (e.g. the role someone had). */
+  resultNote?: (result: GameResult, seat: number, t: T) => string | null;
+}
+
+export const defineGame = <V, O = any>(client: GameClient<V, O>) => client;

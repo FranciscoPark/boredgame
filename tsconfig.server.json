@@ -1,0 +1,20 @@
+{
+  "//": "The Node host: server/ plus the DOM-free core and game engines it loads. Run directly by Node's type stripping.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "types": ["node"]
+  },
+  "include": ["server", "src/core", "src/games/*/engine.ts", "src/games/*/meta.ts", "src/games/*/engine/**/*.ts", "scripts/simulate.ts"],
+  "exclude": ["server/__tests__", "src/**/__tests__"]
+}
