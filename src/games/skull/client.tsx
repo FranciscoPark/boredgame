@@ -1,0 +1,311 @@
+import { useEffect, useState } from 'react';
+import type { T } from '../../ui/i18n.ts';
+import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
+import { Felt } from '../../ui/kit.tsx';
+import { type Disc, type Options, type View, WIN_OPTIONS } from './engine.ts';
+import { rulebook } from './rulebook.tsx';
+import { text } from './text.ts';
+import './styles.css';
+
+/** A drawn flower or skull: simple shapes of our own, painted with currentColor. */
+function Glyph({ disc }: { disc: Disc }) {
+  return disc === 'rose' ? (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="sk-glyph">
+      {[0, 72, 144, 216, 288].map((a) => (
+        <ellipse key={a} cx="12" cy="7" rx="3.6" ry="4.6" transform={`rotate(${a} 12 12)`} />
+      ))}
+      <circle cx="12" cy="12" r="3" className="sk-heart" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="sk-glyph">
+      <path d="M12 3c-4.7 0-8 3.2-8 7.4 0 2.6 1.3 4.4 3 5.4V19a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3.2c1.7-1 3-2.8 3-5.4C20 6.2 16.7 3 12 3Z" />
+      <circle cx="8.8" cy="11" r="2" className="sk-heart" />
+      <circle cx="15.2" cy="11" r="2" className="sk-heart" />
+      <path d="M11 15.2h2l-1-2Z" className="sk-heart" />
+    </svg>
+  );
+}
+
+/** One disc: face down (a back), or face up with its glyph. */
+function DiscChip({ disc, label, small, mine }: { disc: Disc | null; label: string; small?: boolean; mine?: boolean }) {
+  return (
+    <span className={`sk-disc ${disc ? `up ${disc}` : 'down'} ${small ? 'small' : ''} ${mine ? 'mine' : ''}`} role="img" aria-label={label}>
+      {disc && <Glyph disc={disc} />}
+    </span>
+  );
+}
+
+const discName = (t: T, d: Disc) => t(d === 'rose' ? 'skull.rose' : 'skull.skull');
+
+function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
+  const v = view;
+  const playing = room.phase === 'playing';
+  const pendingMe = playing && me >= 0 && !!room.seats[me]?.pending;
+  const isOut = (i: number) => v.out.includes(i);
+  const challenger = v.bidder;
+  const minBid = Math.max(1, v.bid + 1);
+  const [bid, setBid] = useState(minBid);
+  // Each new decision starts from the lowest legal bid.
+  useEffect(() => setBid(minBid), [minBid, v.round]);
+  const canBid = pendingMe && (v.phase === 'place' || v.phase === 'bid') && minBid <= v.total;
+  const flipping = pendingMe && v.phase === 'flip';
+  const shownOf = (i: number) => v.shown.filter((x) => x.seat === i).map((x) => x.disc);
+  const skullHit = v.shown.find((x) => x.disc === 'skull');
+  const mine = v.mine;
+
+  // The one-line prompt for whoever must decide now; else what the table is doing.
+  let prompt: string;
+  if (v.phase === 'done') prompt = t('skull.over', { name: v.names[v.winner] });
+  else if (v.phase === 'success') prompt = t('skull.success', { name: v.names[challenger], n: v.bid });
+  else if (v.phase === 'fail') prompt = t('skull.fail', { name: v.names[challenger], owner: v.names[skullHit?.seat ?? 0] });
+  else if (pendingMe)
+    prompt =
+      v.phase === 'open'
+        ? t('skull.p.open')
+        : v.phase === 'place'
+          ? mine && (mine.handRoses > 0 || mine.handSkull)
+            ? t('skull.p.place')
+            : t('skull.p.mustBid')
+          : v.phase === 'bid'
+            ? t('skull.p.bid', { n: v.bid, name: v.names[challenger] })
+            : v.phase === 'flip'
+              ? t('skull.p.flip', { left: v.bid - v.shown.length })
+              : v.phase === 'lose'
+                ? t('skull.p.lose')
+                : t('skull.p.start');
+  else if (v.phase === 'open') prompt = mine && mine.stack.length ? t('skull.w.open') : t('skull.w.openWatch');
+  else if (v.phase === 'flip') prompt = t('skull.w.flip', { name: v.names[challenger], n: v.bid, done: v.shown.length });
+  else if (v.phase === 'lose') prompt = t('skull.w.lose', { name: v.names[challenger] });
+  else if (v.phase === 'choose-start') prompt = t('skull.w.start', { name: v.names[challenger] });
+  else if (v.phase === 'bid') prompt = t('skull.w.bid', { n: v.bid, name: v.names[challenger] });
+  else prompt = t('skull.w.place', { name: v.names[v.turn] });
+
+  const last = v.last;
+  const lastLine =
+    last && v.phase === 'open'
+      ? last.success
+        ? t('skull.last.won', { name: v.names[last.challenger], n: last.bid })
+        : last.eliminated
+          ? last.skullOwner === last.challenger
+            ? t('skull.last.ownOut', { name: v.names[last.challenger] })
+            : t('skull.last.out', { name: v.names[last.challenger], owner: v.names[last.skullOwner] })
+          : last.skullOwner === last.challenger
+            ? t('skull.last.own', { name: v.names[last.challenger] })
+            : t('skull.last.lost', { name: v.names[last.challenger], owner: v.names[last.skullOwner] })
+      : null;
+
+  return (
+    <div className="sk" data-testid="sk" data-phase={v.phase} data-round={v.round}>
+      <div className="sk-head">
+        <p className="sk-round">{t('skull.round', { n: v.round })}</p>
+        <p className="sk-meta">
+          <span data-testid="sk-total">{t('skull.total', { count: v.total })}</span>
+          {v.bid > 0 && (
+            <span className="sk-bid" data-testid="sk-bid">
+              {t('skull.highBid', { n: v.bid, name: v.names[challenger] })}
+            </span>
+          )}
+          <span>{t('skull.goal', { count: v.wins })}</span>
+        </p>
+      </div>
+
+      <p className={`sk-prompt ${pendingMe ? 'you' : ''} ${v.phase === 'fail' ? 'bad' : v.phase === 'success' ? 'good' : ''}`} data-testid="sk-prompt" aria-live="polite">
+        {prompt}
+      </p>
+      {lastLine && (
+        <p className="hint" data-testid="sk-last">
+          {lastLine}
+          {mine?.lost && last && !last.success && last.challenger === me && ` ${t('skull.youLost', { disc: discName(t, mine.lost) })}`}
+        </p>
+      )}
+
+      <Felt label={t('skull.table')}>
+        <ul className="sk-mats">
+          {v.names.map((name, i) => {
+            const size = v.stackSizes[i];
+            const up = shownOf(i);
+            const down = size - v.flipped[i];
+            const target = flipping && i !== me && down > 0;
+            const own = i === me && mine;
+            const discs: { disc: Disc | null; mine?: boolean }[] = [];
+            // Bottom first: hidden discs (your own show their face to you), then the flipped ones on top.
+            for (let k = 0; k < down; k++) discs.push(own ? { disc: mine.stack[k], mine: true } : { disc: null });
+            for (const d of [...up].reverse()) discs.push({ disc: d });
+            const status = isOut(i)
+              ? t('skull.out')
+              : v.phase === 'open'
+                ? size > 0
+                  ? t('skull.placed')
+                  : t('skull.placing')
+                : v.passed[i] && (v.phase === 'bid' || v.phase === 'flip')
+                  ? t('skull.passed')
+                  : v.bids[i] !== null
+                    ? t('skull.bidOf', { n: v.bids[i]! })
+                    : null;
+            const body = (
+              <>
+                <span className="sk-mat-top">
+                  <span className={`sk-seat c${i % 8}`} aria-hidden="true" />
+                  <span className="sk-name">
+                    {name}
+                    {i === me && <small> ({t('lobby.you')})</small>}
+                  </span>
+                </span>
+                <span className="sk-pile" data-testid={`sk-pile-${i}`} data-size={size}>
+                  {discs.length ? (
+                    discs.map((d, k) => (
+                      <DiscChip key={k} disc={d.disc} mine={d.mine} label={d.disc ? discName(t, d.disc) + (d.mine ? ` (${t('skull.hidden')})` : '') : t('skull.faceDown')} />
+                    ))
+                  ) : (
+                    <span className="sk-empty">{isOut(i) ? '' : t('skull.noDiscs')}</span>
+                  )}
+                </span>
+                <span className="sk-mat-foot">
+                  <span className="sk-points" aria-label={t('skull.pointsOf', { count: v.points[i] })}>
+                    {Array.from({ length: v.wins }, (_, k) => (
+                      <span key={k} className={`sk-pip ${k < v.points[i] ? 'on' : ''}`} />
+                    ))}
+                  </span>
+                  <span className="sk-own" data-testid={`sk-owned-${i}`}>
+                    {t('skull.owns', { count: v.discs[i] })}
+                  </span>
+                </span>
+                {status && <span className={`sk-status ${isOut(i) ? 'out' : ''}`}>{status}</span>}
+              </>
+            );
+            const cls = `sk-mat ${i === challenger && ['flip', 'success', 'fail', 'lose'].includes(v.phase) ? 'challenger' : ''} ${i === v.turn && playing && (v.phase === 'place' || v.phase === 'bid') ? 'turn' : ''} ${isOut(i) ? 'is-out' : ''} ${skullHit?.seat === i ? 'hit' : ''}`;
+            return (
+              <li key={i} className={cls} data-testid={`sk-mat-${i}`}>
+                {target ? (
+                  <button className="sk-mat-btn" onClick={() => act({ type: 'flip', seat: i })} data-testid={`sk-flip-${i}`} aria-label={t('skull.flipOf', { name })}>
+                    {body}
+                    <span className="sk-flip-cue">{t('skull.flipCue')}</span>
+                  </button>
+                ) : (
+                  <div className="sk-mat-box">{body}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {v.shown.length > 0 && (
+          <div className="sk-shown" data-testid="sk-shown">
+            <span className="sk-shown-label">{t('skull.flipped', { done: v.shown.length, n: v.bid })}</span>
+            <span className="sk-shown-row">
+              {v.shown.map((x, k) => (
+                <DiscChip key={k} disc={x.disc} small label={`${v.names[x.seat]}: ${discName(t, x.disc)}`} />
+              ))}
+            </span>
+          </div>
+        )}
+      </Felt>
+
+      {mine && playing && !isOut(me) && (
+        <section className="sk-me" aria-label={t('skull.yourDiscs')}>
+          <div className="sk-hand" data-testid="sk-hand">
+            <span className="sk-hand-label">{t('skull.inHand')}</span>
+            {mine.handRoses + (mine.handSkull ? 1 : 0) === 0 && <span className="hint">{t('skull.handEmpty')}</span>}
+            {Array.from({ length: mine.handRoses }, (_, k) => (
+              <DiscChip key={`r${k}`} disc="rose" label={t('skull.rose')} />
+            ))}
+            {mine.handSkull && <DiscChip disc="skull" label={t('skull.skull')} />}
+          </div>
+
+          {pendingMe && (v.phase === 'open' || v.phase === 'place') && (mine.handRoses > 0 || mine.handSkull) && (
+            <div className="sk-actions">
+              <button className="sk-place" disabled={mine.handRoses < 1} onClick={() => act({ type: 'place', disc: 'rose' })} data-testid="sk-place-rose">
+                <DiscChip disc="rose" small label="" /> {t('skull.placeRose')}
+              </button>
+              <button className="sk-place" disabled={!mine.handSkull} onClick={() => act({ type: 'place', disc: 'skull' })} data-testid="sk-place-skull">
+                <DiscChip disc="skull" small label="" /> {t('skull.placeSkull')}
+              </button>
+            </div>
+          )}
+
+          {canBid && (
+            <div className="sk-actions sk-bidbar">
+              <div className="sk-stepper" role="group" aria-label={t('skull.bidLabel')}>
+                <button className="sk-step" onClick={() => setBid((b) => Math.max(minBid, b - 1))} disabled={bid <= minBid} aria-label={t('skull.less')} data-testid="sk-less">
+                  −
+                </button>
+                <output className="sk-bidnum" data-testid="sk-bidnum" aria-live="polite">
+                  {bid}
+                </output>
+                <button className="sk-step" onClick={() => setBid((b) => Math.min(v.total, b + 1))} disabled={bid >= v.total} aria-label={t('skull.more')} data-testid="sk-more">
+                  +
+                </button>
+              </div>
+              <button className="primary" onClick={() => act({ type: 'bid', n: bid })} data-testid="sk-bid-go">
+                {v.phase === 'place' ? t('skull.startBid', { n: bid }) : t('skull.raise', { n: bid })}
+              </button>
+              {v.phase === 'bid' && (
+                <button onClick={() => act({ type: 'pass' })} data-testid="sk-pass">
+                  {t('skull.pass')}
+                </button>
+              )}
+            </div>
+          )}
+          {pendingMe && v.phase === 'bid' && !canBid && (
+            <div className="sk-actions">
+              <button onClick={() => act({ type: 'pass' })} data-testid="sk-pass">
+                {t('skull.pass')}
+              </button>
+            </div>
+          )}
+
+          {pendingMe && v.phase === 'lose' && (
+            <div className="sk-actions">
+              <button disabled={mine.roses < 1} onClick={() => act({ type: 'discard', disc: 'rose' })} data-testid="sk-lose-rose">
+                <DiscChip disc="rose" small label="" /> {t('skull.loseRose')}
+              </button>
+              <button disabled={!mine.skull} onClick={() => act({ type: 'discard', disc: 'skull' })} data-testid="sk-lose-skull">
+                <DiscChip disc="skull" small label="" /> {t('skull.loseSkull')}
+              </button>
+            </div>
+          )}
+
+        </section>
+      )}
+      {mine && playing && isOut(me) && <p className="hint">{t('skull.youOut')}</p>}
+      {/* Knocked out by your own skull: you still choose who starts, so this sits outside your (now empty) discs. */}
+      {pendingMe && v.phase === 'choose-start' && (
+        <div className="sk-actions" role="group" aria-label={t('skull.p.start')}>
+          {v.names.map((name, i) =>
+            isOut(i) ? null : (
+              <button key={i} onClick={() => act({ type: 'start', seat: i })} data-testid={`sk-start-${i}`}>
+                {name}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
+  return (
+    <fieldset className="field" disabled={disabled}>
+      <legend>{t('skull.winsOption')}</legend>
+      <div className="seg" role="radiogroup">
+        {WIN_OPTIONS.map((w) => (
+          <button key={w} role="radio" aria-checked={options.wins === w} className={options.wins === w ? 'on' : ''} disabled={disabled} data-testid={`sk-wins-${w}`} onClick={() => set({ wins: w })}>
+            {w}
+          </button>
+        ))}
+      </div>
+      <small className="hint">{t('skull.winsHint')}</small>
+    </fieldset>
+  );
+}
+
+export default defineGame<View, Options>({
+  Screen,
+  Options: OptionsForm,
+  rulebook,
+  text,
+  resultNote: (result, seat, t) => {
+    const note = result.standings.find((s) => s.seat === seat)?.note;
+    return note ? t(`skull.note.${note}`) : null;
+  },
+});
