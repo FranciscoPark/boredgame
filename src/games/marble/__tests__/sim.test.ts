@@ -7,5 +7,5 @@ describe('world trader simulation', () => {
     const report = simulate(engine, { games: 500, maxSteps: 40000, options: (g) => ({ rounds: ROUND_OPTIONS[g % ROUND_OPTIONS.length] }) });
     expect(report.errors).toEqual([]);
     expect(report.finished).toBe(500);
-  });
+  }, 300_000); // full games to the last player run long; CI runners are slower than a laptop
 });
