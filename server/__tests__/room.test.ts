@@ -75,7 +75,7 @@ describe('rooms', () => {
     expect(host.view.gameId).toBe('highcard');
     expect(host.view.hostSeat).toBe(0);
     expect(all[2].view.seats.map((s) => s.name)).toEqual(['Ana', 'P2', 'P3', '']);
-    const lost = new Client(m).do({ t: 'create', name: 'X', game: 'sixnimmt' });
+    const lost = new Client(m).do({ t: 'create', name: 'X', game: 'nosuchgame' });
     expect(lost.lastError()?.code).toBe('no-game');
     const wrong = new Client(m).do({ t: 'join', room: 'ZZZZZ', name: 'X' });
     expect(wrong.lastError()?.code).toBe('no-room');
