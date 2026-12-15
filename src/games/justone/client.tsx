@@ -7,7 +7,7 @@ import { rulebook } from './rulebook.tsx';
 import './styles.css';
 
 /** The rating band for a final score (the real game's table, in our words). */
-export const ratingKey = (score: number) =>
+const ratingKey = (score: number) =>
   `justone.rating.${score >= 13 ? 13 : score >= 12 ? 12 : score >= 11 ? 11 : score >= 9 ? 9 : score >= 7 ? 7 : score >= 4 ? 4 : 0}`;
 
 function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
@@ -63,7 +63,12 @@ function Track({ view, t }: { view: View; t: T }) {
     <div className="jo-track">
       <p className="jo-count" data-testid="jo-count">
         {view.phase === 'done' ? t('justone.final', { won: view.won.length }) : t('justone.cardOf', { n: view.cardNo, of: CARDS })}
-        <span className="hint"> · {t('justone.wonCount', { count: view.won.length })} · {t('justone.pileLeft', { count: view.pileLeft })}</span>
+        {view.phase !== 'done' && (
+          <span className="hint">
+            {' '}
+            · {t('justone.wonCount', { count: view.won.length })} · {t('justone.pileLeft', { count: view.pileLeft })}
+          </span>
+        )}
       </p>
       <ol className="jo-pips" aria-hidden="true">
         {pips.map((p, i) => (
@@ -275,10 +280,11 @@ function Judge({ view, me, act, t, name }: Part) {
       {view.giver && view.guessClose !== null && <p className="hint jo-on-table">{view.guessClose ? t('justone.close') : t('justone.notClose')}</p>}
       {view.giver && (voted === null || voted === undefined) && (
         <div className="jo-actions">
-          <button className="primary" onClick={() => act({ type: 'vote', right: true })} data-testid="jo-vote-yes">
+          {/* The automatic check's answer is the highlighted one; the judges can still pick the other. */}
+          <button className={view.guessClose ? 'primary' : ''} onClick={() => act({ type: 'vote', right: true })} data-testid="jo-vote-yes">
             {t('justone.voteRight')}
           </button>
-          <button onClick={() => act({ type: 'vote', right: false })} data-testid="jo-vote-no">
+          <button className={view.guessClose ? '' : 'primary'} onClick={() => act({ type: 'vote', right: false })} data-testid="jo-vote-no">
             {t('justone.voteWrong')}
           </button>
         </div>
@@ -363,7 +369,6 @@ export default defineGame<View, Options>({
   Screen,
   Options: OptionsForm,
   rulebook,
-  resultNote: (result, seat, t) => (result.standings[0]?.seat === seat ? t(ratingKey(result.standings[0].score ?? 0)) : null),
   text: {
     en: {
       'justone.table': 'The card in play',
@@ -393,7 +398,7 @@ export default defineGame<View, Options>({
       'justone.reviewWaitYou': 'Close your eyes: the others are comparing clues and striking matches.',
       'justone.reviewWaitSpectator': 'The clue givers are comparing clues.',
       'justone.reviewYou': 'Compare the clues before {name} sees them. Matches are struck for you; strike or restore any clue, then confirm.',
-      'justone.reviewDone': 'You confirmed. Waiting for the other clue givers.',
+      'justone.reviewDone': 'Waiting for the other clue givers to check the clues.',
       'justone.autoSame': 'matches another clue',
       'justone.autoWord': 'too close to the word',
       'justone.strike': 'Strike',
@@ -478,7 +483,7 @@ export default defineGame<View, Options>({
       'justone.reviewWaitYou': '눈을 감아요. 다른 사람들이 힌트를 비교해서 겹친 것을 지우는 중이에요.',
       'justone.reviewWaitSpectator': '힌트를 쓴 사람들이 힌트를 비교하는 중이에요.',
       'justone.reviewYou': '{name} 님이 보기 전에 힌트를 비교해요. 겹친 힌트는 미리 지워 뒀어요. 지우거나 되살린 뒤 확인을 눌러요.',
-      'justone.reviewDone': '확인했어요. 다른 사람을 기다리는 중이에요.',
+      'justone.reviewDone': '다른 사람들이 힌트를 확인하는 중이에요.',
       'justone.autoSame': '다른 힌트와 겹침',
       'justone.autoWord': '제시어와 너무 비슷함',
       'justone.strike': '지우기',

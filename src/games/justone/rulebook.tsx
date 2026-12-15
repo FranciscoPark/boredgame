@@ -33,7 +33,7 @@ export const rulebook: Rulebook = {
               <b>답하기.</b> 맞히는 사람은 남은 힌트만 보고 답을 한 번 쓰거나 넘겨요. 지워진 힌트는 “지워짐”으로만 보여요. 힌트가 하나도 남지 않으면 답하지 않고 카드를 버려요.
             </li>
             <li>
-              <b>판정.</b> 답이 제시어와 글자까지 같으면(대소문자, 띄어쓰기 무시) 바로 정답이에요. 아니면 힌트를 쓴 사람들이 “맞아요/틀려요”로 판정해요. 다수결이고, 동점이면 화면의 자동 검사(복수형, 조사, 오타 정도의 차이면 정답)를 따라요.
+              <b>판정.</b> 답이 제시어와 글자까지 같으면(대소문자, 띄어쓰기, 문장부호는 무시) 바로 정답이에요. 아니면 힌트를 쓴 사람들이 “맞아요/틀려요”로 판정해요. 다수결이고, 동점이면 화면의 자동 검사(복수형, 조사, 오타 정도의 차이면 정답)를 따라요.
             </li>
           </ol>
         ),
@@ -70,7 +70,7 @@ export const rulebook: Rulebook = {
             <li>맞히는 차례면 번호 카드 1~5 중 하나를 눌러요. 힌트를 쓰는 사람에게는 가운데에 제시어 카드가 보여요.</li>
             <li>힌트 칸에 한 단어를 쓰고 “힌트 내기”를 눌러요(띄어쓰기는 들어가지 않아요). 모르는 단어면 “모르는 단어예요”를 눌러요.</li>
             <li>비교 단계에서는 힌트마다 “지우기/되살리기” 버튼이 있고, 다 봤으면 아래의 확인 버튼을 눌러요.</li>
-            <li>맞히는 사람은 답 칸에 쓰고 “답하기”, 또는 “넘기기”를 눌러요. 판정할 때는 “맞아요/틀려요”를 눌러요.</li>
+            <li>맞히는 사람은 답 칸에 쓰고 “답하기”, 또는 “넘기기”를 눌러요. 판정할 때는 “맞아요/틀려요”를 눌러요. 자동 검사가 고른 쪽이 강조되어 있지만, 다른 쪽을 눌러도 돼요.</li>
             <li>카드가 끝나면 잠깐 결과가 나오고, 다음 카드 동안 “지난 카드”에 남아 있어요. 지금까지의 카드는 아래 목록에서 펼쳐 볼 수 있어요.</li>
             <li>왼쪽 자리 목록에서 누구를 기다리는지와 남은 시간을 볼 수 있어요. 시간이 다 되거나 자리를 비우면 컴퓨터가 대신해요. 컴퓨터는 단어마다 준비된 연상어로 힌트를 쓰고, 비교에서는 자동 표시를 그대로 확인해요.</li>
           </ul>
@@ -121,7 +121,7 @@ export const rulebook: Rulebook = {
               <b>Guess.</b> The guesser sees only the clues left (struck ones show as “cancelled”) and makes one guess, or passes. If no clue is left there is no guess and the card is lost.
             </li>
             <li>
-              <b>Judge.</b> A guess spelled exactly like the word (ignoring case and spaces) is right at once. Anything else goes to the clue givers, who press Right or Wrong. The majority decides; on a tie the automatic check decides (right if it is the word with only a plural, ending or typo of difference).
+              <b>Judge.</b> A guess spelled exactly like the word (ignoring case, spaces and punctuation) is right at once. Anything else goes to the clue givers, who press Right or Wrong. The majority decides; on a tie the automatic check decides (right if it is the word with only a plural, ending or typo of difference).
             </li>
           </ol>
         ),
@@ -158,7 +158,7 @@ export const rulebook: Rulebook = {
             <li>When you are the guesser, tap one of the number cards 1 to 5. Clue givers see the mystery word card in the middle.</li>
             <li>Type one word in the clue box and press “Write clue” (spaces are not accepted). If you don’t know the word, press “I don’t know this word”.</li>
             <li>While comparing, each clue has a Strike or Restore button; when you are happy, press the confirm button below them.</li>
-            <li>The guesser types in the guess box and presses Guess, or presses Pass. Judges press Right or Wrong.</li>
+            <li>The guesser types in the guess box and presses Guess, or presses Pass. Judges press Right or Wrong; the one the automatic check suggests is highlighted, but you can press either.</li>
             <li>After each card the outcome shows for a moment, then stays under “Last card” during the next one. Open the list below to see every card played.</li>
             <li>The seat list on the side shows who the game is waiting for and the time left. If time runs out or you are away, the computer plays for you: it writes a clue from a list of associations for each word and confirms the automatic marks when comparing.</li>
           </ul>

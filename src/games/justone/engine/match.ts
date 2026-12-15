@@ -86,7 +86,7 @@ export function givesAway(clue: string, word: string): boolean {
   if (near(clue, word)) return true;
   const c = fold(clue);
   const w = fold(word);
-  const min = HANGUL.test(w) ? 2 : 3;
-  const shorter = c.length < w.length ? c : w;
-  return shorter.length >= min && (c.includes(w) || w.includes(c));
+  // In Korean a single syllable is already a word (뇌 in 두뇌); a clue hidden inside the word needs two.
+  const ko = HANGUL.test(w);
+  return (c.includes(w) && w.length >= (ko ? 1 : 3)) || (w.includes(c) && c.length >= (ko ? 2 : 3));
 }

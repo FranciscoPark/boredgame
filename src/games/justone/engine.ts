@@ -196,13 +196,23 @@ function wordOf(s: State): string | null {
   return s.card && s.num !== null ? s.card[s.num - 1] : null;
 }
 
-/** Clues the computer writes for `word`: from the word's associations, none giving the word away. */
-function botClues(s: State, word: string, random: Random): string[] {
-  const options = shuffle(random, entryOf(s.lang, word)?.clues ?? []);
+/**
+ * Clues the computer writes for `word`, from the word's associations. Computer
+ * givers take a different association by seat, so two of them do not cancel
+ * each other (a team convention, no hidden information); a giver past the end
+ * of the list writes a plain filler word rather than repeat one.
+ */
+const FILLER: Record<WordLang, string[]> = {
+  ko: ['느낌', '생각', '기억', '모양', '소리', '추억', '장소', '사람'],
+  en: ['thing', 'idea', 'feeling', 'shape', 'sound', 'memory', 'place', 'person'],
+};
+function botClues(s: State, seat: number, word: string, random: Random): string[] {
+  const list = entryOf(s.lang, word)?.clues ?? [];
+  const from = Math.max(0, givers(s).indexOf(seat)) * s.perGiver;
+  const fill = FILLER[s.lang];
+  const mine = Array.from({ length: s.perGiver }, (_, k) => from + k).map((i) => (i < list.length ? list[i] : fill[(i - list.length) % fill.length]));
   const out: string[] = [];
-  for (const c of options) if (out.length < s.perGiver && !givesAway(c, word) && !out.some((o) => near(o, c))) out.push(c);
-  const spare = s.lang === 'ko' ? ['느낌', '생각', '기억'] : ['thing', 'idea', 'feeling'];
-  for (const c of spare) if (out.length < s.perGiver && !out.some((o) => near(o, c))) out.push(c);
+  for (const c of [...mine, ...shuffle(random, [...list, ...fill])]) if (out.length < s.perGiver && !givesAway(c, word) && !out.some((o) => near(o, c))) out.push(c);
   return out;
 }
 
@@ -387,14 +397,14 @@ const engine: GameEngine<State, Action, View, Options> = {
     };
   },
 
-  bot(s, _seat, ctx) {
+  bot(s, seat, ctx) {
     switch (s.phase) {
       case 'pick': {
         const free = [1, 2, 3, 4, 5].filter((n) => !s.refused.includes(n));
         return { type: 'pick', num: pick(ctx.random, free) };
       }
       case 'clue':
-        return { type: 'clue', words: botClues(s, wordOf(s)!, ctx.random) };
+        return { type: 'clue', words: botClues(s, seat, wordOf(s)!, ctx.random) };
       case 'review':
         return { type: 'confirm' };
       case 'guess':

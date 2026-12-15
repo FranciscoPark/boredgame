@@ -67,6 +67,8 @@ describe('just one: words and matching', () => {
     expect(givesAway('flower', 'sunflower')).toBe(true);
     expect(givesAway('바닷가', '바다')).toBe(false);
     expect(givesAway('바다새', '바다')).toBe(true);
+    expect(givesAway('두뇌', '뇌')).toBe(true);
+    expect(givesAway('바', '바다')).toBe(false);
     expect(givesAway('yellow', 'banana')).toBe(false);
   });
 

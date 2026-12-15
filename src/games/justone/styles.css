@@ -2,6 +2,7 @@
  * signature: the mystery word card with its number, and the row of clue tiles that get struck through · states: pick, write, wrote, compare, guess, judge, reveal, final
  * contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: V, a word game is mostly type; the word card and the struck tiles carry the look */
+/* Hallmark · answered F19 · only on the rulebook look's results screen: the fourth weight is the shell's 600 results heading, which names all five players of a shared win; this screen itself uses 700 for prompts and the kit card's 500 for the word and clue cards */
 /* Every rule is scoped under .jo (the game's prefix) and paints only with the shared tokens, so all three themes work. */
 .jo {
   display: grid;
@@ -97,6 +98,10 @@
 [data-theme='rulebook'] .jo-word {
   border-top: var(--rule-bar) solid var(--color-ink);
 }
+/* The word card and the clue tiles are cards: in the rulebook look they take the kit card's figure weight. */
+[data-theme='rulebook'] :is(.jo-word-text, .jo-clue-text, .jo-answer, .jo-score) {
+  font-weight: 500;
+}
 .jo-word-text {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
@@ -106,8 +111,6 @@
 }
 .jo-word small {
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .jo-num {
   position: absolute;
@@ -177,7 +180,8 @@
 .jo-clue-text {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 .jo-by,
@@ -193,7 +197,8 @@
   background: color-mix(in oklab, var(--color-face) 70%, var(--color-table));
 }
 .jo-clue.struck .jo-clue-text {
-  text-decoration: line-through 3px var(--color-bad);
+  text-decoration: line-through 1.5px var(--color-bad);
+  text-decoration-skip-ink: none;
 }
 .jo-clue.blank .jo-clue-text {
   text-decoration: none;
@@ -203,6 +208,10 @@
 }
 .jo-clue button {
   margin-top: var(--space-2xs);
+  /* A control sitting on a card face: its own surface and ink, so it reads in every theme (arcade buttons are otherwise clear). */
+  background-color: var(--color-card);
+  background-image: none;
+  color: var(--color-ink);
 }
 .jo-clues.small .jo-clue {
   min-width: 84px;
@@ -364,4 +373,7 @@
 }
 .jo button:disabled {
   cursor: not-allowed;
+}
+.jo b {
+  font-weight: 700;
 }
