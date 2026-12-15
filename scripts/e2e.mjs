@@ -41,8 +41,8 @@ process.on('unhandledRejection', async (e) => {
   const soon = await page.$$eval('[data-testid^="soon-"]', (els) => els.length);
   t.check(soon === cards.filter((c) => c.status === 'soon').length, `games without a screen show "coming soon" (${soon})`);
   t.check(!(await page.$('[data-testid="game-highcard"]')), 'the dev sample is not listed without ?dev=1');
-  const facts = await page.textContent('[data-testid="game-sixnimmt"]');
-  t.check(/2 to 10 players/.test(facts) && /min/.test(facts), 'a card shows player count and play time');
+  const facts = await page.textContent(`[data-testid="game-${cards[0].id}"]`);
+  t.check(/\d+( to \d+)? players/.test(facts) && /\d+( to \d+)? min/.test(facts), 'a card shows player count and play time');
 
   // Language and theme: switched on the main page, kept on this device.
   await page.click('[data-testid="lang-ko"]');
@@ -83,10 +83,17 @@ process.on('unhandledRejection', async (e) => {
     const sections = await page.$$eval('[data-testid^="rules-"]', (els) => els.map((e) => e.dataset.testid.slice(6)));
     t.check(['setup', 'turn', 'scoring', 'example', 'controls'].every((s) => sections.includes(s)), `${id}: rulebook from the main page has setup, turn, scoring, example and controls`);
   }
-  // A game that is not ready cannot be opened by URL either.
-  await page.goto(`${t.base}/?game=sixnimmt`);
+  // A game that is not ready cannot be opened by URL either (checked while any game is still coming soon).
+  const soonGame = cards.find((c) => c.status === 'soon');
+  if (soonGame) {
+    await page.goto(`${t.base}/?game=${soonGame.id}`);
+    await page.waitForSelector('[data-testid="enter-soon"]');
+    t.check(!(await page.$('[data-testid="create-room"]')), `a coming-soon game (${soonGame.id}) offers no room by URL`);
+  } else console.log('SKIP coming-soon URL check: every game is ready');
+  // An unknown game id is never offered a room either.
+  await page.goto(`${t.base}/?game=nosuchgame`);
   await page.waitForSelector('[data-testid="enter-soon"]');
-  t.check(!(await page.$('[data-testid="create-room"]')), 'a coming-soon game offers no room by URL');
+  t.check(!(await page.$('[data-testid="create-room"]')), 'an unknown game offers no room by URL');
 
   // Back out of a room, pick the game again: the entry form shows, no second room opens by itself.
   await page.goto(`${t.base}/?dev=1`);
