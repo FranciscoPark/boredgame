@@ -402,6 +402,8 @@ function OptionsForm({ options, disabled, set, t, players }: GameOptionsProps<Op
 }
 
 export default defineGame<View, Options>({
+  // The engine draws the first leader; the leader then passes round the table.
+  firstPlayer: (v) => v.leader,
   Screen,
   Options: OptionsForm,
   rulebook,

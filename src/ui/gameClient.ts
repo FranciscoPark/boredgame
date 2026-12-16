@@ -74,6 +74,12 @@ export interface GameClient<V = any, O = any> {
    * one at every start and seats everyone in it.
    */
   playOrder?: (view: V) => number[] | null;
+  /**
+   * Who starts, for a game whose engine picks it at setup while everyone first acts at once
+   * (Avalon's first leader, Just One's first guesser). The "new play order" notice names them and
+   * lists the table from them. Without it the notice goes by the one seat the game waits for, if any.
+   */
+  firstPlayer?: (view: V) => number | null;
 }
 
 export const defineGame = <V, O = any>(client: GameClient<V, O>) => client;

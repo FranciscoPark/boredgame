@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ChatLine, ClientMsg, PongMsg, RoomView, SeatView, ServerMsg } from '../core/protocol.ts';
 import { CHAT_MAX, TIMER_OPTIONS } from '../core/protocol.ts';
 import { roomLink, seatToken, socketUrl, watchToken } from '../net/storage.ts';
@@ -393,7 +393,8 @@ export const ORDER_NOTICE_MS = 10000;
 function useFreshStart(room: RoomView): boolean {
   const seen = useRef<number | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
-  useEffect(() => {
+  // Before paint, so the notice is there in the same frame as the new game.
+  useLayoutEffect(() => {
     if (seen.current !== null && room.gameNo > seen.current) setFresh(room.gameNo);
     seen.current = room.gameNo;
   }, [room.gameNo]);
@@ -418,15 +419,16 @@ function playOrder(room: RoomView, client: GameClient): number[] {
  */
 function OrderNotice({ room, client, t }: { room: RoomView; client: GameClient; t: T }) {
   const first = useRef<number | null | undefined>(undefined);
-  const own = room.game !== null ? client.playOrder?.(room.game) : null;
+  const order = playOrder(room, client);
   // Decided once, as soon as the game waits for someone (an opening reveal waits for nobody).
   if (first.current === undefined) {
     const pending = room.seats.filter((s) => s.pending);
-    if (own?.length) first.current = own[0];
+    const named = room.game !== null ? client.firstPlayer?.(room.game) : null;
+    if (typeof named === 'number' && room.seats[named]) first.current = named;
+    else if (client.playOrder && room.game !== null && client.playOrder(room.game)?.length === room.seats.length) first.current = order[0];
     else if (pending.length === 1) first.current = pending[0].seat;
     else if (pending.length > 1) first.current = null;
   }
-  const order = playOrder(room, client);
   const at = first.current != null ? Math.max(0, order.indexOf(first.current)) : 0;
   const round = [...order.slice(at), ...order.slice(0, at)];
   const starter = first.current != null ? room.seats[first.current] : null;
