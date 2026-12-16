@@ -1,0 +1,125 @@
+/* ---- "your turn" cue (TurnCue.tsx), after Tilewise's turn banner and shake ----
+ * Everything here floats above the page and lets taps through. Nothing that can be tapped moves:
+ * the shake is a frame drawn around the window (an overlay) and the status line (text only).
+ * Painted with the theme tokens only, so every look gets it. */
+.turn-cue {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  pointer-events: none;
+  /* The frame is bigger than the window so its shake never shows a gap or makes the page scroll. */
+  overflow: hidden;
+}
+.turn-cue-frame {
+  position: absolute;
+  inset: -14px;
+  box-shadow:
+    inset 0 0 0 20px color-mix(in oklab, var(--color-accent) 85%, transparent),
+    inset 0 0 60px 28px color-mix(in oklab, var(--color-accent) 45%, transparent);
+  animation:
+    turn-cue-shake 0.6s ease,
+    turn-cue-fade 1.45s ease forwards;
+}
+.turn-banner {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  translate: -50% -50%;
+  max-width: calc(100% - 32px);
+  padding: var(--space-sm) var(--space-xl);
+  border-radius: var(--radius-card);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  text-transform: var(--display-case);
+  letter-spacing: var(--tracking-display);
+  font-size: clamp(1.6rem, 6vw, 2.6rem);
+  white-space: nowrap;
+  color: var(--color-accent-ink);
+  background: var(--color-accent);
+  box-shadow:
+    0 6px 0 0 var(--color-accent-deep),
+    0 18px 48px -8px color-mix(in oklab, var(--color-ink) 45%, transparent);
+  animation: turn-banner 1.45s ease forwards;
+}
+@keyframes turn-banner {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  20% {
+    transform: scale(1) rotate(-3deg);
+  }
+  26% {
+    transform: rotate(3deg);
+  }
+  32% {
+    transform: rotate(-2deg);
+  }
+  38% {
+    transform: rotate(0);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.96);
+  }
+}
+@keyframes turn-cue-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15% {
+    transform: translateX(-8px);
+  }
+  30% {
+    transform: translateX(7px);
+  }
+  45% {
+    transform: translateX(-5px);
+  }
+  60% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes turn-cue-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The status line: shakes with the frame, and stays marked for the whole turn (no layout change). */
+.status-line.mine {
+  justify-self: start;
+  color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-accent) 40%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-accent) 40%, transparent);
+  border-radius: 4px;
+}
+.status-line.cue {
+  animation: turn-cue-shake 0.6s ease;
+}
+
+/* Reduced motion: no shake, no pop. The frame and the banner show still for the same 1.5 s
+ * (TurnCue.tsx removes them), and the marked status line stays for the turn. */
+@media (prefers-reduced-motion: reduce) {
+  .turn-cue-frame,
+  .turn-banner,
+  .status-line.cue {
+    animation: none !important;
+  }
+}

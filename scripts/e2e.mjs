@@ -9,6 +9,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { makeContext, startHost } from './e2e/lib.mjs';
 import spectators from './e2e/spectator.mjs';
+import turnCue from './e2e/turncue.mjs';
 
 const only = process.argv[2];
 const PORT = Number(process.env.E2E_PORT) || 5188;
@@ -143,6 +144,9 @@ process.on('unhandledRejection', async (e) => {
 
 /* ---------------------------------------------------------------- spectators (shell, on the dev sample) */
 await spectators(t).catch((e) => t.check(false, `spectators: e2e threw ${e.stack ?? e}`));
+
+/* ---------------------------------------------------------------- the your-turn cue (shell, on No Thanks) */
+await turnCue(t).catch((e) => t.check(false, `your-turn cue: e2e threw ${e.stack ?? e}`));
 
 /* ---------------------------------------------------------------- each game's own check */
 for (const id of games) {

@@ -11,6 +11,7 @@ import { type GameText, type T, hasKey, useI18n } from './i18n.ts';
 import { go, useTitle } from './nav.ts';
 import { LanguageSwitch, Prefs, ThemeSwitch } from './Prefs.tsx';
 import { RulebookBody, useGameClient } from './Rulebook.tsx';
+import { type TurnCue, TurnCueLayer, useTurnCue } from './TurnCue.tsx';
 
 /* ================================================================== connection */
 
@@ -346,6 +347,7 @@ export function Online({
 function RoomScreen({ conn, room, onLeave }: { conn: Connection; room: RoomView; onLeave: () => void }) {
   const { t } = useI18n();
   const client = useGameClient(room.gameId);
+  const cue = useTurnCue(room, client && client !== 'missing' ? client.turnOwner : undefined, t);
   if (client === 'missing') {
     return (
       <div className="page">
@@ -372,7 +374,12 @@ function RoomScreen({ conn, room, onLeave }: { conn: Connection; room: RoomView;
     );
   }
   if (room.phase === 'lobby') return <Lobby conn={conn} room={room} client={client} onLeave={onLeave} />;
-  return <Table conn={conn} room={room} client={client} onLeave={onLeave} />;
+  return (
+    <>
+      <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} />
+      <TurnCueLayer cue={cue} t={t} />
+    </>
+  );
 }
 
 /* ================================================================== bits */
@@ -687,7 +694,7 @@ function SpectatorChatBox({ room, send, disabled }: { room: RoomView; send: (m: 
 
 /* ================================================================== table */
 
-export function Table({ conn, room, client, onLeave }: { conn: Connection; room: RoomView; client: GameClient; onLeave: () => void }) {
+export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; room: RoomView; client: GameClient; onLeave: () => void; cue?: TurnCue }) {
   const { t, lang } = useI18n(client.text);
   const send = conn.send;
   const meta = gameMeta(room.gameId);
@@ -699,10 +706,11 @@ export function Table({ conn, room, client, onLeave }: { conn: Connection; room:
   const isHost = room.hostSeat === room.you;
   const Screen = client.Screen;
   const waitingOn = room.seats.filter((s) => s.pending);
+  const myMove = room.phase === 'playing' && waitingOn.some((s) => s.seat === room.you);
   const unread = useUnread(room, chatOpen);
 
   return (
-    <div className="table-page" data-testid="table" data-phase={room.phase}>
+    <div className="table-page" data-testid="table" data-phase={room.phase} data-turn-cues={cue?.count ?? 0}>
       <header className="topbar">
         <a
           className="wordmark"
@@ -751,10 +759,10 @@ export function Table({ conn, room, client, onLeave }: { conn: Connection; room:
 
       <main className="table-main">
         {room.phase === 'over' && room.result && <Results room={room} client={client} send={send} t={t} />}
-        <p className="status-line" role="status" data-testid="status">
+        <p className={`status-line ${myMove ? 'mine' : ''} ${cue?.id ? 'cue' : ''}`} role="status" data-testid="status">
           {room.phase === 'over'
             ? t('status.over')
-            : waitingOn.some((s) => s.seat === room.you)
+            : myMove
               ? t('status.you')
               : waitingOn.length
                 ? t('status.waiting', { names: waitingOn.map((s) => s.name).join(', ') })

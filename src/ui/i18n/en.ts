@@ -114,6 +114,7 @@ export const en = {
   'seat.awayTitle': 'Away: the computer moves for them when this runs out',
   'seat.timerTitle': 'Time left for this move',
 
+  'cue.yourTurn': 'Your turn!',
   'status.you': 'Your move.',
   'status.waiting': 'Waiting for {names}.',
   'status.busy': 'Hold on…',
