@@ -20,18 +20,49 @@
   font-family: var(--font-figure);
   font-variant-numeric: tabular-nums;
 }
+/* The board is as large as the window allows: as tall as the room below the top bar (so a 1280 × 720
+ * laptop shows it whole), as wide as the column, centred. On a wide screen the round and the fund sit
+ * above the side panel, beside the board, so the board can use that height too. */
+.mb {
+  --mb-fit: max(320px, 100dvh - 150px);
+}
 .mb-wrap {
   display: grid;
-  grid-template-columns: minmax(0, 620px) minmax(260px, 1fr);
+  grid-template-columns: minmax(0, var(--mb-fit)) minmax(260px, 340px);
+  justify-content: center;
   gap: var(--space-lg);
   align-items: start;
+}
+@media (min-width: 1181px) {
+  .mb {
+    grid-template-columns: minmax(0, var(--mb-fit)) minmax(260px, 340px);
+    justify-content: center;
+    column-gap: var(--space-lg);
+    align-items: start;
+  }
+  .mb-wrap {
+    display: contents;
+  }
+  .mb-top {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .mb-board {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .mb-side {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }
 @media (max-width: 1180px) {
   .mb-wrap {
     grid-template-columns: minmax(0, 1fr);
   }
   .mb-board {
-    max-width: 620px;
+    max-width: var(--mb-fit);
+    justify-self: center;
   }
 }
 
@@ -57,7 +88,6 @@
   border-top: var(--rule-bar) solid var(--color-ink);
 }
 .mb .mb-cell {
-  --pawn: clamp(11px, 3.1cqi, 18px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -65,7 +95,7 @@
   gap: 1px;
   min-width: 0;
   min-height: 0;
-  padding: 0 0 calc(var(--pawn) + 2px);
+  padding: 0 0 2px;
   overflow: hidden;
   border: var(--rule-hair) solid var(--color-face-edge);
   border-radius: calc(var(--radius-face) / 2);
@@ -159,16 +189,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.mb-pawns {
-  position: absolute;
-  inset: auto 1px 1px;
-  height: var(--pawn);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1px;
-  pointer-events: none;
-}
 .mb-pawn {
   display: inline-grid;
   place-items: center;
@@ -183,10 +203,6 @@
   font-size: clamp(0.6875rem, 1.8cqi, 0.75rem);
   font-weight: 800;
   line-height: 1;
-}
-.mb-pawn.now {
-  outline: 2px solid var(--color-face-ink);
-  outline-offset: 1px;
 }
 .mb-ledger .mb-pawn {
   width: 22px;

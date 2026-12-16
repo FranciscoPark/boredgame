@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { T } from '../../../ui/i18n.ts';
+import { ROLL_MS, tumbleFaces } from './walk.ts';
+import { Tokens, useRollClock } from './Tokens.tsx';
 import { type Land, type View, tollNow } from '../engine.ts';
 import { BOARD, MAX_LEVEL, SPACES } from '../engine/board.ts';
 import { CityFlag, countryName } from './Flag.tsx';
@@ -25,19 +27,42 @@ export function spaceName(i: number, t: T): string {
 /** Two dice with pips: the board's centrepiece. */
 export function Dice({ dice, t }: { dice: number[] | null; t: T }) {
   const pips: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-  const faces = dice ?? [0, 0];
+  // When anyone rolls, both dice tumble through varied faces (display only), then settle on the server's roll.
+  const roll = useRollClock();
+  // The tumble frame showing, for the roll it belongs to (a new roll starts again at its first frame).
+  const [shownFrame, setFrame] = useState({ n: -1, k: -1 });
+  const frame = shownFrame.n === roll.n ? shownFrame.k : -1;
+  const final = dice ? dice.join('') : '';
+  const tumble = useMemo(() => (dice ? [tumbleFaces(dice[0], TUMBLE.length), tumbleFaces(dice[1], TUMBLE.length)] : null), [roll.n, final]);
+  useEffect(() => {
+    const left = roll.until - performance.now();
+    if (left <= 0) return setFrame({ n: roll.n, k: -1 });
+    const timers = TUMBLE.map((at, k) => setTimeout(() => setFrame({ n: roll.n, k }), at * ROLL_MS - (ROLL_MS - left)));
+    timers.push(setTimeout(() => setFrame({ n: roll.n, k: -1 }), left + 10));
+    return () => timers.forEach(clearTimeout);
+  }, [roll]);
+  // Read the clock while rendering too, so a new roll never flashes its result before it tumbles.
+  const rolling = tumble !== null && performance.now() < roll.until;
+  const faces = rolling ? [tumble[0][Math.max(0, frame)], tumble[1][Math.max(0, frame)]] : (dice ?? [0, 0]);
   return (
-    <div className={`mb-dice ${dice ? '' : 'idle'} ${dice && dice[0] === dice[1] ? 'double' : ''}`} role="img" aria-label={dice ? t('marble.dice', { a: dice[0], b: dice[1] }) : t('marble.noDice')} data-testid="mb-dice" data-dice={dice ? dice.join('') : ''}>
+    <div className={`mb-dice ${dice ? '' : 'idle'} ${rolling ? 'rolling' : ''} ${!rolling && dice && dice[0] === dice[1] ? 'double' : ''}`} role="img" aria-label={dice ? t('marble.dice', { a: dice[0], b: dice[1] }) : t('marble.noDice')} data-testid="mb-dice" data-dice={final} data-rolling={rolling ? '1' : undefined}>
       {faces.map((f, k) => (
-        <span key={`${k}-${f}`} className="mb-die">
+        <span key={`${k}-${roll.n}`} className="mb-die">
           {Array.from({ length: 9 }, (_, p) => (
             <i key={p} className={(pips[f] ?? []).includes(p) ? 'on' : ''} />
           ))}
         </span>
       ))}
+      {dice && (
+        <b className="mb-sum" aria-hidden="true" data-testid="mb-sum">
+          = {dice[0] + dice[1]}
+        </b>
+      )}
     </div>
   );
 }
+/** When each tumbling face shows, as a share of ROLL_MS: quick at first, slowing down before the dice settle. */
+const TUMBLE = [0, 0.085, 0.18, 0.28, 0.39, 0.52, 0.68, 0.85];
 
 function Pips({ land, t }: { land: Land; t: T }) {
   if (land.mortgaged) return <span className="mb-mort">{t('marble.mortgaged')}</span>;
@@ -93,18 +118,10 @@ export function Board({ view, t, lang, selected, target, onSelect, children, ove
             ) : (
               <span className="mb-code mb-word">{t(`marble.short.${sp.kind}`)}</span>
             )}
-            {here.length > 0 && (
-              <span className="mb-pawns">
-                {here.map((s) => (
-                  <i key={s} className={`mb-pawn seat-${s} ${s === view.current ? 'now' : ''}`} data-testid={`mb-pawn-${s}`}>
-                    {s + 1}
-                  </i>
-                ))}
-              </span>
-            )}
           </button>
         );
       })}
+      <Tokens view={view} t={t} />
       <div className="mb-center">{children}</div>
       {overlay}
     </div>

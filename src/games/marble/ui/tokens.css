@@ -1,0 +1,187 @@
+/* Pawns, the moving pawn and the rolling dice (ui/Tokens.tsx, ui/walk.ts, Dice in ui/Board.tsx).
+ * Painted only with the shared theme tokens, so every theme (and any later one) keeps its look.
+ * Sizes follow the board (cqi: the board is a size container), so pawns grow and shrink with it. */
+
+/* ---------------------------------------------------------------- pawns */
+.mb .mb-tok {
+  /* 17px on a phone-width board, 34px on a large one (was 11–18px). */
+  --tok: clamp(17px, 4.6cqi, 34px);
+  /* Two abreast fit one space (a space is about 9.8cqi wide), three in a corner. */
+  --step: min(var(--tok) + 2px, 9.8cqi - var(--tok));
+  --step3: min(var(--tok) + 3px, (13.2cqi - var(--tok)) / 2);
+  --depth: calc(var(--tok) * 0.8);
+  --gap: 2px;
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  place-self: center;
+  width: var(--tok);
+  height: var(--tok);
+  border-radius: var(--radius-pill);
+  /* Ink edge plus a face-coloured halo: reads on the light spaces and on the darker table in every theme. */
+  border: 2px solid var(--color-face-ink);
+  background: var(--seat);
+  color: var(--color-seat-ink);
+  box-shadow:
+    0 0 0 2px var(--color-face),
+    0 2px 5px color-mix(in oklab, var(--color-ink) 45%, transparent);
+  font-family: var(--font-figure);
+  font-size: max(0.6875rem, calc(var(--tok) * 0.5));
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+/* Each pawn stands just inside the ring against its space's inner edge; more pawns fan out in rows toward the middle. */
+.mb .mb-tok.side-b {
+  align-self: start;
+  translate: calc(var(--c) * var(--step)) calc(-100% - var(--gap) - var(--r) * var(--depth));
+}
+.mb .mb-tok.side-t {
+  align-self: end;
+  translate: calc(var(--c) * var(--step)) calc(100% + var(--gap) + var(--r) * var(--depth));
+}
+.mb .mb-tok.side-l {
+  justify-self: end;
+  translate: calc(100% + var(--gap) + var(--r) * var(--depth)) calc(var(--c) * var(--step));
+}
+.mb .mb-tok.side-r {
+  justify-self: start;
+  translate: calc(-100% - var(--gap) - var(--r) * var(--depth)) calc(var(--c) * var(--step));
+}
+/* Corners hold only a word (moved to the top below), so their pawns stand inside, three abreast. */
+.mb .mb-tok.corner {
+  align-self: end;
+  justify-self: center;
+  translate: calc(var(--c) * var(--step3)) calc(-3px - var(--r) * var(--depth));
+}
+.mb .mb-cell.corner .mb-word {
+  margin: 8% 0 auto;
+}
+/* Yours: an accent ring, and always in front (no extra size, so a crowded space still shows every number). */
+.mb .mb-tok.mine {
+  z-index: 5;
+  box-shadow:
+    0 0 0 2px var(--color-face),
+    0 0 0 3.5px var(--color-accent-deep),
+    0 2px 6px color-mix(in oklab, var(--color-ink) 50%, transparent);
+}
+/* Whose turn it is: a ring that breathes in the seat's colour. */
+.mb .mb-tok.now {
+  z-index: 4;
+}
+.mb .mb-tok.mine.now {
+  z-index: 5;
+}
+.mb .mb-tok.now::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--seat);
+  animation: mb-tok-turn 1.6s ease-out infinite;
+}
+.mb .mb-tok.moving {
+  z-index: 6;
+}
+.mb .mb-tok.moving::after {
+  animation: none;
+  opacity: 0;
+}
+@keyframes mb-tok-turn {
+  from {
+    opacity: 0.9;
+    scale: 0.85;
+  }
+  to {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+
+/* Start glows when a pawn reaches or passes it and the salary is paid. */
+.mb .mb-salary {
+  z-index: 2;
+  border-radius: calc(var(--radius-face) / 2);
+  box-shadow:
+    inset 0 0 0 3px var(--color-good),
+    0 0 14px 2px color-mix(in oklab, var(--color-good) 60%, transparent);
+  background: color-mix(in oklab, var(--color-good) 22%, transparent);
+  pointer-events: none;
+  animation: mb-salary 1s ease-out forwards;
+}
+@keyframes mb-salary {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* What happened on arrival (the last log line, the golden key) waits until the pawn is there. */
+.mb .mb-last,
+.mb .mb-key {
+  transition: opacity 0.2s ease-out;
+}
+.mb .mb-board[data-moving] .mb-last,
+.mb .mb-board[data-moving] .mb-key {
+  opacity: 0;
+  transition: none;
+}
+
+/* ---------------------------------------------------------------- dice */
+.mb .mb-dice {
+  align-items: center;
+}
+.mb .mb-dice.rolling .mb-die {
+  animation: mb-tumble 650ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.mb .mb-dice.rolling .mb-die + .mb-die {
+  animation-name: mb-tumble-2;
+}
+@keyframes mb-tumble {
+  0% {
+    transform: translateY(-22%) rotate(-250deg) scale(0.8);
+  }
+  55% {
+    transform: translateY(6%) rotate(-40deg) scale(1.04);
+  }
+  80% {
+    transform: translateY(-3%) rotate(8deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes mb-tumble-2 {
+  0% {
+    transform: translateY(-14%) rotate(290deg) scale(0.8);
+  }
+  60% {
+    transform: translateY(5%) rotate(30deg) scale(1.04);
+  }
+  85% {
+    transform: translateY(-2%) rotate(-6deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* The sum, big beside the dice; hidden while they tumble so it never shows before the result. */
+.mb .mb-sum {
+  min-width: 2.6ch;
+  font-family: var(--font-figure);
+  font-size: clamp(1.125rem, 4.6cqi, 2.25rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.mb .mb-dice.rolling .mb-sum {
+  visibility: hidden;
+}
+.mb .mb-dice.double .mb-sum {
+  color: var(--color-accent-deep);
+}
