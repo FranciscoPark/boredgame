@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allBots, versusGreedy } from './arena.ts';
+import { allBots, trader, versusGreedy } from './arena.ts';
 
 /**
  * The computer player is measured, not just legal: full games between
@@ -20,6 +20,14 @@ describe('world trader computer players', () => {
       const x = versusGreedy(n, 20, 150);
       expect(x.botBankrupt20, `${n} players`).toBeLessThanOrEqual(0.12);
       expect(x.greedyWins, `${n} players`).toBeGreaterThanOrEqual(x.fair * 0.5);
+      expect(x.greedyWins, `${n} players`).toBeLessThanOrEqual(Math.min(0.6, x.fair * 1.6));
+    }
+  });
+
+  it('cannot be farmed through trades, even by a player who knows exactly what they accept', () => {
+    for (let n = 2; n <= 6; n++) {
+      const x = versusGreedy(n, 20, 150, undefined, trader);
+      expect(x.botBankrupt20, `${n} players`).toBeLessThanOrEqual(0.12);
       expect(x.greedyWins, `${n} players`).toBeLessThanOrEqual(Math.min(0.6, x.fair * 1.6));
     }
   });

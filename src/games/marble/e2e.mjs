@@ -29,7 +29,7 @@ async function step(p, { end = true } = {}) {
   }
   if (await click('mb-roll')) return true;
   if (await click('mb-buy')) return true;
-  // Build once through the screen, then keep cities empty so they can be traded.
+  // Build once through the screen, then keep cities empty so one can be mortgaged and traded.
   if (!p.built && (await click('mb-build'))) return (p.built = true);
   if (await click('mb-skip')) return true;
   if (end && (await click('mb-end'))) return true;
@@ -96,12 +96,17 @@ export default async function marble(t) {
       }
       await ana.page.click('[data-testid="mb-trade"]');
       await ana.page.click('[data-testid="mb-partner-1"]');
+      const owned = g.lands.flatMap((l, i) => (l && l.owner === 0 ? [i] : []));
+      const chips = await ana.page.$$eval('[data-testid^="mb-give-"]', (els) => els.map((e) => Number(e.dataset.testid.slice(8))));
+      t.check(owned.every((c) => chips.includes(c)) && chips.length === owned.length, `the offer form lists every city Ana owns, built ones too (${owned.map((c) => `${c}:${g.lands[c].level}`).join(' ')})`);
       await ana.page.click(`[data-testid="mb-give-${mine}"]`);
       await ana.page.click('[data-testid="mb-theypay"]');
       await ana.page.fill('[data-testid="mb-cash-input"]', '20');
       await ana.page.click('[data-testid="mb-send"]');
       await bo.page.waitForSelector('[data-testid="mb-accept"]');
       t.check(true, 'Bo sees the offer with Accept and Decline');
+      const terms = await bo.page.$eval(`[data-testid="mb-offer"] [data-testid="mb-terms-${mine}"]`, (e) => [e.dataset.level, e.textContent]);
+      t.check(terms[0] === '0' && /\D0$/.test(terms[1].trim()), `the offer shows the city's building level and toll (${terms[1]})`);
       await bo.page.click('[data-testid="mb-accept"]');
       await ana.page.waitForFunction((c) => document.querySelector(`[data-testid="mb-cell-${c}"]`)?.dataset.owner === '1', mine);
       const after = t.lastRoom(ana).game;

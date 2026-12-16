@@ -23,7 +23,8 @@
  *    (passing Start pays the salary).
  *  - Money: sell building steps back to the bank for half, mortgage an empty
  *    city for half its price, lift a mortgage for the loan + 10 %. Trade
- *    empty cities and cash with other players on your turn.
+ *    cities and cash with other players on your turn: a city keeps its
+ *    buildings (same level) and its mortgage when it changes hands.
  *  - Owing more than you have: raise money, then pay. If even selling
  *    everything cannot cover it you are bankrupt: everything is sold to the
  *    bank, the creditor gets what that raises, your cities return to the bank.
@@ -526,7 +527,6 @@ function offerError(s: State, o: Offer): string | null {
     for (const c of list) {
       if (!isInt(c) || !isCity(c)) return 'bad-action';
       if (s.lands[c]!.owner !== who) return 'not-owner';
-      if (s.lands[c]!.level > 0) return 'has-buildings';
     }
   }
   if (o.give.length + o.get.length === 0) return 'empty-offer';
@@ -799,10 +799,10 @@ const engine: GameEngine<State, Action, View, Options> = {
     };
     const sampleOffer = () => {
       if (s.trades >= TRADES_PER_TURN) return;
-      const mine = owned(s, seat).filter((c) => s.lands[c]!.level === 0);
+      const mine = owned(s, seat);
       for (const o of alive(s)) {
         if (o === seat) continue;
-        const theirs = owned(s, o).filter((c) => s.lands[c]!.level === 0);
+        const theirs = owned(s, o);
         if (mine.length && theirs.length) return void out.push({ type: 'offer', to: o, give: [mine[0]], get: [theirs[0]], cash: 0 });
         if (mine.length) return void out.push({ type: 'offer', to: o, give: [mine[0]], get: [], cash: -Math.min(s.cash[o], BOARD[mine[0]].price!) });
         if (theirs.length && s.cash[seat] > 0) return void out.push({ type: 'offer', to: o, give: [], get: [theirs[0]], cash: Math.min(s.cash[seat], BOARD[theirs[0]].price!) });
@@ -967,8 +967,36 @@ function groupPull(s: State, seat: number, c: number): number {
   return 0;
 }
 
-/** A city's value in a trade: its price, less the loan still on it. */
-const tradeValue = (s: State, c: number) => BOARD[c].price! - (s.lands[c]!.mortgaged ? redeemCost(c) : 0);
+/** A city's value in a trade: its price, less the loan still on it, plus what its buildings cost. */
+export const tradeValue = (s: State, c: number) => BOARD[c].price! - (s.lands[c]!.mortgaged ? redeemCost(c) : 0) + s.lands[c]!.level * BOARD[c].house!;
+
+/** Rounds of tolls a computer player counts when a trade changes who collects them. */
+const TOLL_ROUNDS = 8;
+/** About how often one player lands on a given space in a round (some 1.2 landings a turn over 32 spaces). */
+const LAND_RATE = 1 / 28;
+
+/** The board as it would stand after the offer is accepted (buildings and mortgages stay with their city). */
+const afterTrade = (s: State, o: Offer) => s.lands.map((l, i) => (l ? { ...l, owner: o.give.includes(i) ? o.to : o.get.includes(i) ? o.from : l.owner } : null));
+
+/** The tolls a seat's cities charge now, all added up. */
+const tollIncome = (lands: (Land | null)[], seat: number) => CITIES.reduce((a, c) => a + (lands[c]!.owner === seat ? toll(lands, c) : 0), 0);
+
+/**
+ * What an offer is worth to `seat` (either side of it), before the cash: the cities it gets less the cities it gives,
+ * at their trade value, plus the tolls it will collect from every rival and less the tolls it will pay the other side
+ * over the next rounds (buildings and whole-group doubling included). Only the board after the trade counts, so a
+ * run of trades that ends where it started is worth nothing, and accepting only deals worth at least 0 cannot be farmed.
+ */
+function tradeGain(s: State, seat: number, o: Offer, after = afterTrade(s, o)): number {
+  const other = seat === o.to ? o.from : o.to;
+  const [gets, gives] = seat === o.to ? [o.give, o.get] : [o.get, o.give];
+  const value = (list: number[]) => list.reduce((a, c) => a + tradeValue(s, c), 0);
+  // Only whole rounds still to come: tolls the game ends before collecting count for nothing in total worth.
+  const left = Math.min(TOLL_ROUNDS, s.rounds > 0 ? s.rounds - s.round : TOLL_ROUNDS);
+  const collect = (tollIncome(after, seat) - tollIncome(s.lands, seat)) * (alive(s).length - 1);
+  const pay = tollIncome(after, other) - tollIncome(s.lands, other);
+  return value(gets) - value(gives) + (collect - pay) * left * LAND_RATE;
+}
 
 /** The cheapest way to raise money: lift the least toll per coin, mortgaging (lose 10 % later) before selling buildings (lose half). */
 function cheapestRaise(s: State, seat: number): Action | null {
@@ -1022,13 +1050,13 @@ export function botMove(s: State, seat: number): Action {
     case 'trade': {
       const o = s.trade!;
       if (offerError(s, o)) return { type: 'decline' };
-      const value = (list: number[]) => list.reduce((a, c) => a + tradeValue(s, c), 0);
-      const after = s.lands.map((l, i) => (l ? { ...l, owner: o.give.includes(i) ? o.to : o.get.includes(i) ? o.from : l.owner } : null));
+      const after = afterTrade(s, o);
       // Never hand the proposer a whole colour group, never break up my own.
       if (o.get.some((c) => wholeGroup(after, c) || wholeGroup(s.lands, c))) return { type: 'decline' };
-      const bonus = o.give.filter((c) => wholeGroup(after, c)).length ? 100 : 0;
-      const gain = value(o.give) + o.cash - value(o.get) + bonus;
-      const enough = o.cash >= 0 || s.cash[seat] + o.cash >= purse(s, seat).reserve;
+      // Completing my own group is priced in: tradeGain counts the doubled tolls.
+      const gain = tradeGain(s, seat, o, after) + o.cash;
+      // Paying cash: keep the reserve and enough to sell to survive the worst toll, both as the board stands after the trade.
+      const enough = o.cash >= 0 || affordable(purse({ ...s, lands: after }, seat), -o.cash, 0);
       return gain >= 0 && enough ? { type: 'accept' } : { type: 'decline' };
     }
     case 'debt': {
@@ -1060,7 +1088,8 @@ export function botMove(s: State, seat: number): Action {
     case 'done': {
       const red = redeemMove(s, seat);
       if (red) return red;
-      // Every third round, offer to buy the one city that would complete a colour group, at half again its price.
+      // Every third round, offer to buy the one city that would complete a colour group: its trade value (buildings
+      // at cost) plus half its price, but never more than the city and its tolls are worth to me.
       if (s.trades === 0 && s.round % 3 === 0) {
         const p = purse(s, seat);
         for (const group of GROUPS) {
@@ -1068,8 +1097,10 @@ export function botMove(s: State, seat: number): Action {
           if (missing.length !== 1 || group.length < 2) continue;
           const c = missing[0];
           const l = s.lands[c]!;
-          const cash = Math.ceil((BOARD[c].price! * 1.5) / 10) * 10;
-          if (l.owner >= 0 && l.level === 0 && affordable(p, cash, mortgageValue(c)) && group.some((g) => s.lands[g]!.owner === seat))
+          if (l.owner < 0 || !group.some((g) => s.lands[g]!.owner === seat)) continue;
+          const worth = tradeGain(s, seat, { from: seat, to: l.owner, give: [], get: [c], cash: 0 });
+          const cash = Math.min(Math.ceil((tradeValue(s, c) + BOARD[c].price! / 2) / 10) * 10, Math.floor(worth));
+          if (cash > 0 && worth >= tradeValue(s, c) && affordable(p, cash, l.level * sellValue(c) + (l.mortgaged ? 0 : mortgageValue(c))))
             return { type: 'offer', to: l.owner, give: [], get: [c], cash };
         }
       }

@@ -371,7 +371,7 @@ describe('trading', () => {
     expect(offer({ give: [4], to: 7 })).toBe('bad-partner');
     expect(offer({})).toBe('empty-offer');
     expect(offer({ give: [9] })).toBe('not-owner');
-    expect(offer({ get: [10] })).toBe('has-buildings');
+    expect(offer({ get: [11] })).toBe('not-owner'); // nobody owns RIX
     expect(offer({ give: [4, 4] })).toBe('bad-action');
     expect(offer({ give: [4], cash: 2000 })).toBe('no-cash');
     expect(offer({ give: [4], cash: -2000 })).toBe('partner-cash');
@@ -390,6 +390,125 @@ describe('trading', () => {
     expect(botMove(cheap, 1)).toEqual({ type: 'decline' });
     s = play(s, 0, { type: 'offer', to: 1, give: [], get: [3], cash: 500 }); // LIM would complete seat 0's group
     expect(botMove(s, 1)).toEqual({ type: 'decline' });
+  });
+});
+
+describe('trading built cities', () => {
+  const worth = (s: State) => s.names.map((_, i) => worthOf(s.cash, s.lands, i));
+  /** The most (or least) cash `bot` agrees to in `o`, found by halving: what a player could learn with enough offers. */
+  const limit = (s: State, o: { to: number; give: number[]; get: number[] }, from: number, sign: 1 | -1) => {
+    let [lo, hi] = [0, (sign === 1 ? s.cash[from] : s.cash[o.to]) + 1]; // above the payer's cash the offer is refused
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      const out = engine.act(s, from, { type: 'offer', ...o, cash: sign * mid }, ctx());
+      const yes = out.ok && botMove(out.state, o.to).type === 'accept';
+      // sign 1: I pay `mid`, the bot wants enough (find the least); sign -1: the bot pays, it pays up to a point (find the most).
+      if (sign === 1) yes ? (hi = mid) : (lo = mid);
+      else yes ? (lo = mid) : (hi = mid);
+    }
+    return sign === 1 ? hi : lo;
+  };
+
+  it('sells a city with its buildings, at the same level, for cash', () => {
+    let s = own(own(start(3), 0, 10, 2), 0, 9);
+    const before = worth(s);
+    s = play(s, 0, { type: 'offer', to: 1, give: [10], get: [], cash: -440 });
+    expect(s.trade).toEqual({ from: 0, to: 1, give: [10], get: [], cash: -440 });
+    s = play(s, 1, { type: 'accept' });
+    expect(s.lands[10]).toEqual({ owner: 1, level: 2, mortgaged: false });
+    expect(s.cash).toEqual([1940, 1060, 1500]);
+    // Worth moves with the city: land at its price, buildings at what they cost.
+    expect(worth(s)).toEqual([before[0] + 440 - 340, before[1] - 440 + 340, before[2]]);
+    expect(toll(s.lands, 10)).toBe(14 * 8);
+    expect(s.log.at(-1)).toMatchObject({ k: 'traded', s: 0, to: 1, a: -440 });
+  });
+
+  it('buys a built city and swaps built cities both ways in one offer', () => {
+    let s = own(own(own(start(2), 0, 13, 4), 1, 25, 1), 1, 26);
+    const before = worth(s).reduce((a, b) => a + b, 0);
+    s = play(s, 0, { type: 'offer', to: 1, give: [13], get: [25, 26], cash: 100 });
+    s = play(s, 1, { type: 'accept' });
+    expect(s.lands[13]).toEqual({ owner: 1, level: 4, mortgaged: false });
+    expect(s.lands[25]).toEqual({ owner: 0, level: 1, mortgaged: false });
+    expect(s.lands[26]).toEqual({ owner: 0, level: 0, mortgaged: false });
+    expect(s.cash).toEqual([1400, 1600]);
+    expect(worth(s).reduce((a, b) => a + b, 0)).toBe(before); // nothing made or lost, only moved
+    expect(liquidation(s, 1)).toBe(1600 + 4 * 50 + 90); // the hotel can be sold by its new owner
+    s = play(s, 0, { type: 'roll' }, dice(1, 2));
+    expect(s.lands[25]!.level).toBe(1);
+  });
+
+  it('whole-group doubling follows the owner', () => {
+    let s = own(own(own(start(2), 0, 9, 2), 0, 10), 1, 11, 3);
+    expect(toll(s.lands, 11)).toBe(16 * 16);
+    expect(toll(s.lands, 9)).toBe(14 * 8);
+    s = play(s, 0, { type: 'offer', to: 1, give: [], get: [11], cash: 1000 });
+    s = play(s, 1, { type: 'accept' });
+    expect(s.lands[11]).toEqual({ owner: 0, level: 3, mortgaged: false });
+    expect(toll(s.lands, 11)).toBe(16 * 16 * 2);
+    expect(toll(s.lands, 9)).toBe(14 * 8 * 2);
+  });
+
+  it('still refuses what cannot be traded or paid, and counts built-city offers against the turn', () => {
+    const s = own(own(own(start(3), 0, 10, 3), 1, 15, 4), 2, 20, 2);
+    const offer = (o: object) => refuse(s, 0, { type: 'offer', to: 1, give: [], get: [], cash: 0, ...o });
+    expect(offer({ get: [20] })).toBe('not-owner'); // seat 2's built city cannot be asked of seat 1
+    expect(offer({ give: [15] })).toBe('not-owner');
+    expect(offer({ get: [15], cash: 1501 })).toBe('no-cash');
+    expect(offer({ give: [10], cash: -1501 })).toBe('partner-cash');
+    expect(refuse(s, 0, { type: 'mortgage', space: 10 })).toBe('has-buildings'); // a built city is never mortgaged, so a traded one never carries both
+    const gone = own(game(3, { out: [false, false, true], outOrder: [2], cash: [1500, 1500, 0] }), 0, 10, 2);
+    expect(refuse(gone, 0, { type: 'offer', to: 2, give: [10], get: [], cash: 0 })).toBe('bad-partner');
+    let t = s;
+    for (let i = 0; i < 3; i++) t = play(play(t, 0, { type: 'offer', to: 1, give: [10], get: [], cash: -1 }), 1, { type: 'decline' });
+    expect(refuse(t, 0, { type: 'offer', to: 1, give: [10], get: [], cash: -1 })).toBe('too-many-offers');
+    expect(t.lands[10]).toEqual({ owner: 0, level: 3, mortgaged: false });
+    expect(engine.legalActions!(play(s, 0, { type: 'offer', to: 1, give: [10], get: [15], cash: 0 }), 1)).toContainEqual({ type: 'accept' });
+  });
+
+  it('the computer prices buildings and tolls: it neither gives a hotel away nor refuses a fair price', () => {
+    const s = own(own(own(start(3), 0, 1), 1, 15, 4), 1, 17); // seat 1 (computer) has a hotel in VIE
+    const book = 200 + 4 * 100;
+    const ask = limit(s, { to: 1, give: [], get: [15] }, 0, 1);
+    expect(ask).toBeGreaterThan(book); // more than land and buildings: the hotel's toll is lost to it
+    expect(ask).toBeLessThan(book + 2 * toll(s.lands, 15)); // but a price a player can pay
+    const cheap = play(s, 0, { type: 'offer', to: 1, give: [], get: [15], cash: book });
+    expect(botMove(cheap, 1)).toEqual({ type: 'decline' });
+    const fair = play(s, 0, { type: 'offer', to: 1, give: [], get: [15], cash: ask });
+    expect(botMove(fair, 1)).toEqual({ type: 'accept' });
+    // Selling it a built city: it pays for land, buildings and the toll it will collect, within its means.
+    const mine = own(start(3), 0, 15, 3);
+    const bid = limit(mine, { to: 1, give: [15], get: [] }, 0, -1);
+    expect(bid).toBeGreaterThanOrEqual(200 + 3 * 100);
+    expect(bid).toBeLessThanOrEqual(1500 - 100);
+    expect(limit(own(start(3), 0, 15), { to: 1, give: [15], get: [] }, 0, -1)).toBeLessThan(bid); // the buildings count
+  });
+
+  it('cannot be farmed: selling a built city to the computer and buying it back costs money', () => {
+    for (const [space, level] of [
+      [15, 4],
+      [10, 2],
+      [31, 1],
+      [4, 0],
+    ]) {
+      let s = own(start(3), 0, space, level);
+      const bid = limit(s, { to: 1, give: [space], get: [] }, 0, -1);
+      s = play(play(s, 0, { type: 'offer', to: 1, give: [space], get: [], cash: -bid }), 1, { type: 'accept' });
+      const ask = limit(s, { to: 1, give: [], get: [space] }, 0, 1);
+      expect(ask, `space ${space}`).toBeGreaterThanOrEqual(bid);
+    }
+  });
+
+  it('the computer offers to buy a built city that completes its group, at no more than it is worth', () => {
+    let s = own(own(own(game(2, { current: 1, phase: 'done', round: 3 }), 1, 9), 1, 10), 0, 11, 2);
+    const a = botMove(s, 1);
+    expect(a).toMatchObject({ type: 'offer', to: 0, give: [], get: [11] });
+    const cash = (a as { cash: number }).cash;
+    expect(cash).toBeGreaterThanOrEqual(160 + 2 * 100); // land and buildings at cost
+    expect(cash).toBeLessThanOrEqual(160 * 1.5 + 2 * 100);
+    s = play(play(s, 1, a), 0, { type: 'accept' });
+    expect(s.lands[11]).toEqual({ owner: 1, level: 2, mortgaged: false });
+    expect(engine.check!(s)).toBeNull();
   });
 });
 
