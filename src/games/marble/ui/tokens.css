@@ -56,6 +56,17 @@
   justify-self: center;
   translate: calc(var(--c) * var(--step3)) calc(-3px - var(--r) * var(--depth));
 }
+.mb .mb-tok.corner.crowd {
+  --tok: clamp(14px, 3.9cqi, 30px);
+  --step3: min(var(--tok) + 3px, (12cqi - var(--tok)) / 2);
+}
+/* Packed tight there: your ring hugs the pawn and the turn ring rests, so no neighbour's number is covered. */
+.mb .mb-tok.crowd.mine {
+  box-shadow: 0 0 0 2px var(--color-accent-deep);
+}
+.mb .mb-tok.crowd.now::after {
+  display: none;
+}
 .mb .mb-cell.corner .mb-word {
   margin: 8% 0 auto;
 }

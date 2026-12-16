@@ -124,8 +124,8 @@ function useMoves(v: View, board: RefObject<HTMLElement | null>): Shown {
 /* ---------------------------------------------------------------- the layer */
 
 /** Where each pawn stands within its space: a column offset (in pawn steps) and a row (toward the middle). */
-function slots(shown: Shown, v: View): Map<number, { c: number; r: number }> {
-  const out = new Map<number, { c: number; r: number }>();
+function slots(shown: Shown, v: View): Map<number, { c: number; r: number; crowd?: boolean }> {
+  const out = new Map<number, { c: number; r: number; crowd?: boolean }>();
   const groups = new Map<number, number[]>();
   shown.pos.forEach((p, s) => {
     // A bankrupt pawn leaves the board, after the walk that bankrupted it.
@@ -143,7 +143,8 @@ function slots(shown: Shown, v: View): Map<number, { c: number; r: number }> {
     seats.forEach((s, k) => {
       const r = Math.floor(k / cols);
       const inRow = Math.min(cols, seats.length - r * cols);
-      out.set(s, { c: (k % cols) - (inRow - 1) / 2, r });
+      // More than three in a corner stand a little smaller, so the stack keeps clear of the board's edge and the corner's name.
+      out.set(s, { c: (k % cols) - (inRow - 1) / 2, r, crowd: cols === 3 && seats.length > 3 });
     });
   }
   return out;
@@ -165,13 +166,13 @@ export function Tokens({ view: v, t }: { view: View; t: T }) {
       {v.names.map((name, s) => {
         const at = place.get(s);
         if (!at) return null;
-        return <Token key={s} reduced={reduced} seat={s} name={s === v.me ? `${name} (${t('lobby.you')})` : name} pos={shown.pos[s]} c={at.c} r={at.r} hop={shown.hop[s]} mine={s === v.me} now={s === v.current} moving={s === shown.moving} />;
+        return <Token key={s} reduced={reduced} seat={s} name={s === v.me ? `${name} (${t('lobby.you')})` : name} pos={shown.pos[s]} c={at.c} r={at.r} crowd={!!at.crowd} hop={shown.hop[s]} mine={s === v.me} now={s === v.current} moving={s === shown.moving} />;
       })}
     </>
   );
 }
 
-function Token({ reduced, seat, name, pos, c, r, hop, mine, now, moving }: { reduced: boolean; seat: number; name: string; pos: number; c: number; r: number; hop: Hop | null; mine: boolean; now: boolean; moving: boolean }) {
+function Token({ reduced, seat, name, pos, c, r, crowd, hop, mine, now, moving }: { reduced: boolean; seat: number; name: string; pos: number; c: number; r: number; crowd: boolean; hop: Hop | null; mine: boolean; now: boolean; moving: boolean }) {
   const el = useRef<HTMLElement>(null);
   /** Where it stood last, relative to the board and in board widths (so a resize never throws it). */
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -207,7 +208,7 @@ function Token({ reduced, seat, name, pos, c, r, hop, mine, now, moving }: { red
   return (
     <i
       ref={el}
-      className={`mb-tok seat-${seat} side-${side} ${corner ? 'corner' : ''} ${mine ? 'mine' : ''} ${now ? 'now' : ''} ${moving ? 'moving' : ''}`}
+      className={`mb-tok seat-${seat} side-${side} ${corner ? 'corner' : ''} ${crowd ? 'crowd' : ''} ${mine ? 'mine' : ''} ${now ? 'now' : ''} ${moving ? 'moving' : ''}`}
       style={{ gridRow: row, gridColumn: col, '--c': c, '--r': r } as CSSProperties}
       title={name}
       aria-hidden="true"
