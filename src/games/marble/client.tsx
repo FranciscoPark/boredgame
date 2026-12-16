@@ -5,6 +5,7 @@ import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, liqu
 import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll, mortgageValue, redeemCost, sellValue } from './engine/board.ts';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
+import { CityFlag, countryName } from './ui/Flag.tsx';
 import { text } from './ui/text.ts';
 import './styles.css';
 
@@ -60,6 +61,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
           <Dice dice={v.dice} t={t} />
           {v.log.length > 0 && (
             <p className="mb-last" aria-live="polite" data-testid="mb-last">
+              <CityFlag i={v.log[v.log.length - 1].sp ?? -1} t={t} />
               {eventText(v.log[v.log.length - 1], v, t, lang)}
             </p>
           )}
@@ -101,6 +103,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
                     l?.owner === me ? (
                       <button key={i} type="button" className={`mb-chip ${sel === i ? 'on' : ''} ${l.mortgaged ? 'mortgaged' : ''}`} onClick={() => setSel(i)} aria-pressed={sel === i} data-testid={`mb-mine-${i}`}>
                         <span className={`mb-swatch g${BOARD[i].group}`} />
+                        <CityFlag i={i} t={t} />
                         {BOARD[i].code}
                         {l.level > 0 && <small>{l.level === MAX_LEVEL ? 'H' : `×${l.level}`}</small>}
                       </button>
@@ -220,7 +223,10 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View
       const price = BOARD[here].price!;
       return (
         <>
-          <p className="mb-prompt">{t('marble.p.buy', { city: spaceName(here, t), a: fmt(price) })}</p>
+          <p className="mb-prompt">
+            <CityFlag i={here} t={t} />
+            {t('marble.p.buy', { city: spaceName(here, t), a: fmt(price) })}
+          </p>
           {cash < price && <p className="hint">{t('marble.p.buyShort', { cash: fmt(cash) })}</p>}
           <div className="mb-actions">
             <button className="primary" disabled={cash < price} onClick={() => act({ type: 'buy' })} data-testid="mb-buy">
@@ -238,7 +244,10 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View
       const next = (v.lands[here]?.level ?? 0) + 1;
       return (
         <>
-          <p className="mb-prompt">{t('marble.p.build', { city: spaceName(here, t), level: t(`marble.lv${next}`), a: fmt(cost) })}</p>
+          <p className="mb-prompt">
+            <CityFlag i={here} t={t} />
+            {t('marble.p.build', { city: spaceName(here, t), level: t(`marble.lv${next}`), a: fmt(cost) })}
+          </p>
           <div className="mb-actions">
             <button className="primary" disabled={cash < cost} onClick={() => act({ type: 'build' })} data-testid="mb-build">
               {t('marble.b.build', { a: fmt(cost) })}
@@ -319,7 +328,7 @@ function SpaceCard({ v, i, me, manage, flying, act, t, fmt, onClose }: { v: View
       <span className={`mb-band g${sp.group}`} />
       <header>
         <h3>
-          {spaceName(i, t)} <small>{sp.code}</small>
+          <CityFlag i={i} t={t} /> {spaceName(i, t)} <small>{sp.code}</small> <small className="mb-country">{countryName(i, t)}</small>
         </h3>
         {close}
       </header>
@@ -422,6 +431,7 @@ function OfferView({ o, v, t, fmt }: { o: Offer; v: View; t: T; fmt: (n: number)
         {cities.map((c) => (
           <span key={c} className="mb-chip static">
             <span className={`mb-swatch g${BOARD[c].group}`} />
+            <CityFlag i={c} t={t} />
             {spaceName(c, t)}
             {v.lands[c]?.mortgaged && <small>{t('marble.mortgaged')}</small>}
           </span>
@@ -460,6 +470,7 @@ function TradeForm({ v, me, t, fmt, onCancel, onSend }: { v: View; me: number; t
         {cities.map((c) => (
           <button key={c} type="button" className={`mb-chip ${list.includes(c) ? 'on' : ''}`} aria-pressed={list.includes(c)} onClick={() => toggle(list, set, c)} data-testid={`mb-${id}-${c}`}>
             <span className={`mb-swatch g${BOARD[c].group}`} />
+            <CityFlag i={c} t={t} />
             {spaceName(c, t)}
             {v.lands[c]?.mortgaged && <small>{t('marble.mortgaged')}</small>}
           </button>

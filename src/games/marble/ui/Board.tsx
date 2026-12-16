@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { T } from '../../../ui/i18n.ts';
 import { type Land, type View, toll } from '../engine.ts';
 import { BOARD, MAX_LEVEL, SPACES } from '../engine/board.ts';
+import { CityFlag, countryName } from './Flag.tsx';
 
 /** Space i on the 9 × 9 ring: Start bottom right, then left along the bottom, up, right along the top, down. */
 export function cellPlace(i: number): { row: number; col: number; side: 'b' | 'l' | 't' | 'r' } {
@@ -60,6 +61,7 @@ export function Board({ view, t, lang, selected, target, onSelect, children }: {
         const corner = i % 8 === 0;
         const label = [
           spaceName(i, t),
+          countryName(i, t),
           sp.kind === 'city' && owner < 0 ? t('marble.price', { a: money(sp.price!, lang) }) : '',
           owner >= 0 ? t('marble.owner', { name: view.names[owner] }) : '',
           owner >= 0 && land ? t(`marble.lv${land.level}`) : '',
@@ -81,7 +83,9 @@ export function Board({ view, t, lang, selected, target, onSelect, children }: {
           >
             {sp.kind === 'city' ? (
               <>
-                <span className={`mb-band g${sp.group}`} />
+                <span className={`mb-band g${sp.group}`}>
+                  <CityFlag i={i} t={t} />
+                </span>
                 <span className="mb-code">{sp.code}</span>
                 <span className="mb-sub">{short(owner >= 0 ? toll(view.lands, i) : sp.price!)}</span>
                 {land && <Pips land={land} t={t} />}
