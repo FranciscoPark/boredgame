@@ -69,19 +69,19 @@ export const rulebook: Rulebook = {
           <ol>
             <li>
               <b>역할 확인</b>: 게임 시작 때 모두 자기 역할을 읽고 준비를 눌러요.
-              <RuleShot shots={shots} name="night-ko" alt="게임 시작 때 다나의 화면. 내 역할 카드에 멀린이라고 쓰여 있고, 자리 목록에서 악 두 명에 악 표시가 붙어 있어요. 아래에 준비 버튼이 있어요.">
+              <RuleShot shots={shots} name="night-ko" alt="게임 시작 때 다나의 화면. 내 역할 카드에 멀린이라고 쓰여 있고, 탁자의 자리 중 두 사람에 악 표시가 붙어 있어요. 아래에 준비 버튼이 있어요.">
                 다나는 멀린이라서 악 두 사람이 표시돼요. 다른 사람은 이 화면을 볼 수 없어요.
               </RuleShot>
             </li>
             <li>
               <b>제안</b>: 대표가 이번 원정에 갈 사람을 정해진 수만큼 골라요. 자기 자신을 넣어도 돼요.
-              <RuleShot shots={shots} name="propose-ko" alt="대표 민아의 화면. 자리 목록에서 민아와 준이 골라져 있고, 원정대 제안 버튼에 2/2라고 쓰여 있어요.">
+              <RuleShot shots={shots} name="propose-ko" alt="대표 민아의 화면. 탁자에서 민아와 준이 골라져 있고, 원정대 제안 버튼에 2/2라고 쓰여 있어요.">
                 예시의 첫 제안: 대표 민아가 자신과 준을 골랐어요.
               </RuleShot>
             </li>
             <li>
               <b>투표</b>: 모두(대표도) 찬성이나 반대를 몰래 고르고, 마지막 표가 들어오면 누가 어떻게 투표했는지 한꺼번에 공개돼요. 절반보다 많이 찬성하면 승인, 같거나 적으면 거절이에요.
-              <RuleShot shots={shots} name="vote-ko" alt="투표 중인 화면. 원정대 민아와 준이 표시되고, 세 사람은 투표함, 다나는 투표 중이에요. 아래에 찬성과 반대 버튼이 있어요.">
+              <RuleShot shots={shots} name="vote-ko" alt="투표 중인 화면. 원정대 민아와 준이 표시되고, 세 사람은 투표했고, 테오와 다나는 아직 투표 중이에요. 아래에 찬성과 반대 버튼이 있어요.">
                 모두 몰래 찬성이나 반대를 골라요. 누가 투표했는지만 보여요.
               </RuleShot>
               <RuleShot shots={shots} name="vote-reveal-ko" alt="투표 공개 화면. 자리마다 찬성 또는 반대가 보이고, 찬성 3 반대 2로 승인되었어요.">
@@ -111,7 +111,7 @@ export const rulebook: Rulebook = {
             <li>한 원정에서 제안이 다섯 번 연속 거절되면 악이 이겨요.</li>
             <li>
               원정이 세 번 성공하면 마지막 기회가 와요. 악은 모두 정체를 드러내고 의논한 뒤, 암살자가 선 플레이어 한 명을 멀린으로 지목해요. 맞히면 악이, 틀리면 선이 이겨요.
-              <RuleShot shots={shots} name="assassin-ko" alt="암살 단계에서 암살자의 화면. 악 두 사람이 드러나 있고, 선 플레이어 중 한 명을 멀린으로 지목하는 버튼들이 있어요.">
+              <RuleShot shots={shots} name="assassin-ko" alt="암살 단계에서 암살자의 화면. 악 두 사람이 드러나 있고, 선 플레이어의 자리를 눌러 멀린을 지목해요. 아래 버튼은 고르기 전까지 꺼져 있어요.">
                 원정 세 번이 성공하면 악이 드러나고, 암살자가 멀린이라고 생각하는 사람을 골라요.
               </RuleShot>
             </li>
@@ -198,19 +198,19 @@ export const rulebook: Rulebook = {
           <ol>
             <li>
               <b>Roles</b>: at the start everyone reads their role and presses Ready.
-              <RuleShot shots={shots} name="night-en" alt="Dana’s screen at the start: her role card says Merlin, and two players in the seat list are tagged evil. Below, the Ready button.">
+              <RuleShot shots={shots} name="night-en" alt="Dana’s screen at the start: her role card says Merlin, and two players at the table are tagged Evil. Below, the Ready button.">
                 Dana is Merlin, so she sees the two evil players marked. Nobody else sees this screen.
               </RuleShot>
             </li>
             <li>
               <b>Proposal</b>: the leader picks the number of players this quest needs. They may include themselves.
-              <RuleShot shots={shots} name="propose-en" alt="Mina’s screen as the leader: Mina and Jun are selected in the seat list, and the Send team button reads 2/2.">
+              <RuleShot shots={shots} name="propose-en" alt="Mina’s screen as the leader: Mina and Jun are selected at the table, and the Send team button reads 2/2.">
                 The example’s first proposal: Mina, the leader, picked herself and Jun.
               </RuleShot>
             </li>
             <li>
               <b>Vote</b>: everyone, the leader too, picks Approve or Reject in secret. When the last vote is in, all votes are shown with names. More than half approving passes the team; a tie or fewer rejects it.
-              <RuleShot shots={shots} name="vote-en" alt="The vote: the team, Mina and Jun, is marked; three players have voted and Dana is still voting. Below, the Approve and Reject buttons.">
+              <RuleShot shots={shots} name="vote-en" alt="The vote: the team, Mina and Jun, is marked; three players have voted, Theo and Dana are still voting. Below, the Approve and Reject buttons.">
                 Everyone picks Approve or Reject in secret. Only who has voted shows.
               </RuleShot>
               <RuleShot shots={shots} name="vote-reveal-en" alt="The votes shown: each seat reads Approve or Reject, 3 to 2, and the team is approved.">
@@ -240,7 +240,7 @@ export const rulebook: Rulebook = {
             <li>Five rejected proposals in a row on one quest: evil wins.</li>
             <li>
               Three successful quests: evil gets one last chance. Evil reveals itself and talks it over, then the Assassin names one good player as Merlin. A hit wins for evil, a miss for good.
-              <RuleShot shots={shots} name="assassin-en" alt="The Assassin’s screen at the assassination: the two evil players are revealed, and each good player has a button to name as Merlin.">
+              <RuleShot shots={shots} name="assassin-en" alt="The Assassin’s screen at the assassination: the two evil players are revealed; the good players’ seats can be tapped to name Merlin, and the button below stays off until one is picked.">
                 After three successful quests evil is revealed, and the Assassin names who they think is Merlin.
               </RuleShot>
             </li>

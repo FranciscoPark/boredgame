@@ -24,7 +24,7 @@ export const rulebook: Rulebook = {
           <ol>
             <li>
               <b>번호 고르기.</b> 맞히는 사람은 카드를 보지 못한 채 1~5 중 번호 하나를 골라요. 다른 사람들에게는 그 번호의 단어(제시어)가 보여요.
-              <RuleShot shots={shots} name="pick-ko" alt="맞히는 사람 민아의 화면. 뒷면의 번호 카드 1부터 5까지가 놓여 있고, 하나를 고르라는 안내가 있어요.">
+              <RuleShot shots={shots} name="pick-ko" alt="맞히는 사람 민수의 화면. 뒷면의 번호 카드 1부터 5까지가 놓여 있고, 하나를 고르라는 안내가 있어요.">
                 맞히는 사람은 카드를 보지 못한 채 번호 카드 하나를 눌러요.
               </RuleShot>
             </li>
@@ -36,19 +36,19 @@ export const rulebook: Rulebook = {
             </li>
             <li>
               <b>힌트 비교.</b> 힌트를 쓴 사람들만 모든 힌트를 봐요. 같은 단어(복수형, 조사, 작은 오타 차이 포함)는 겹친 것 모두가, 제시어와 같거나 제시어를 품은 힌트도 자동으로 지워져 있어요. 자동 판단이 틀렸다면 누구든 지우거나 되살릴 수 있어요. 각자 확인을 누르고, 모두 확인하면 다음으로 넘어가요. 확인한 뒤에는 바꿀 수 없어요.
-              <RuleShot shots={shots} name="review-ko" alt="힌트 비교 화면. 파도 두 개는 겹쳐서, 바다들은 제시어를 품어서 지워져 있고 해변만 남아 있어요. 힌트마다 지우기 또는 되살리기 버튼, 아래에 확인 버튼이 있어요.">
+              <RuleShot shots={shots} name="review-ko" alt="힌트 비교 화면. 파도 두 개는 겹쳐서, 바다들은 제시어를 품어서 지워져 있고 해변만 남아 있어요. 힌트마다 지우기 또는 되살리기 버튼이 있고, 아래 버튼에 힌트 1개 보여 주기라고 쓰여 있어요.">
                 예시의 힌트: 겹친 “파도” 둘과 제시어를 품은 “바다들”은 이미 지워져 있어요. 틀렸다면 되살릴 수 있어요.
               </RuleShot>
             </li>
             <li>
               <b>답하기.</b> 맞히는 사람은 남은 힌트만 보고 답을 한 번 쓰거나 넘겨요. 지워진 힌트는 “지워짐”으로만 보여요. 힌트가 하나도 남지 않으면 답하지 않고 카드를 버려요.
-              <RuleShot shots={shots} name="guess-ko" alt="민아의 답하기 화면. 힌트 해변 하나만 보이고 나머지 셋은 지워짐으로 표시돼요. 아래에 답 칸과 답하기, 넘기기 버튼이 있어요.">
+              <RuleShot shots={shots} name="guess-ko" alt="민수의 답하기 화면. 힌트 해변 하나만 보이고 나머지 셋은 지워짐으로 표시돼요. 아래에 답 칸과 답하기, 넘기기 버튼이 있어요.">
                 맞히는 사람은 남은 힌트(“해변”)만 봐요. 지워진 힌트는 “지워짐”으로만 보여요.
               </RuleShot>
             </li>
             <li>
               <b>판정.</b> 답이 제시어와 글자까지 같으면(대소문자, 띄어쓰기, 문장부호는 무시) 바로 정답이에요. 아니면 힌트를 쓴 사람들이 “맞아요/틀려요”로 판정해요. 다수결이고, 동점이면 화면의 자동 검사(복수형, 조사, 오타 정도의 차이면 정답)를 따라요.
-              <RuleShot shots={shots} name="judge-ko" alt="판정 화면. 민아의 답 모래가 제시어 바다와 달라서, 힌트를 쓴 사람들이 맞아요 또는 틀려요를 눌러요.">
+              <RuleShot shots={shots} name="judge-ko" alt="판정 화면. 민수의 답 모래가 제시어 바다와 달라서, 힌트를 쓴 사람들이 맞아요 또는 틀려요를 눌러요.">
                 답이 제시어와 글자까지 같지 않으면 힌트를 쓴 사람들이 판정해요.
               </RuleShot>
             </li>
@@ -65,10 +65,10 @@ export const rulebook: Rulebook = {
               <li>넘김, 또는 힌트가 모두 지워짐: 이 카드만 버려요.</li>
               <li>오답: 이 카드와 더미 맨 위 카드를 함께 버려요. 더미가 비어 있는 마지막 카드에서 틀리면 대신 이미 맞힌 카드 한 장을 잃어요(맞힌 카드가 없으면 더 잃지 않아요).</li>
             </ul>
-            <p>더미가 다 떨어지면 끝나요. 모두가 같은 점수(맞힌 카드 수)를 받아요. 13장 모두 완벽, 12장 거의 완벽, 11장 자랑할 만함, 9~10장 아주 좋음, 7~8장 중간, 4~6장 괜찮은 출발, 0~3장 몸풀기예요.</p>
-            <RuleShot shots={shots} name="right-ko" alt="카드 결과 화면. 민아가 바다라고 답해 정답이고, 맞힌 카드가 1장이 되었어요.">
+            <RuleShot shots={shots} name="right-ko" alt="카드 결과 화면. 민수가 바다라고 답해 정답이고, 맞힌 카드가 1장이 되었어요.">
               정답: 팀이 카드를 얻어요. 결과가 잠깐 보인 뒤 다음 카드로 넘어가요.
             </RuleShot>
+            <p>더미가 다 떨어지면 끝나요. 모두가 같은 점수(맞힌 카드 수)를 받아요. 13장 모두 완벽, 12장 거의 완벽, 11장 자랑할 만함, 9~10장 아주 좋음, 7~8장 중간, 4~6장 괜찮은 출발, 0~3장 몸풀기예요.</p>
           </>
         ),
       },
@@ -142,7 +142,7 @@ export const rulebook: Rulebook = {
             </li>
             <li>
               <b>Compare.</b> Only the clue givers see all the clues. Every copy of a matching clue (counting plurals, endings and small typos) is already struck, and so is any clue that is the mystery word or contains it. If the automatic check got it wrong, anyone can strike or restore a clue. Each giver confirms; when all have confirmed the game moves on. After you confirm you can no longer change anything.
-              <RuleShot shots={shots} name="review-en" alt="Comparing clues: both waves are struck as a match and oceans as giving the word away; only beach is left. Each clue has a Strike or Restore button, with a confirm button below.">
+              <RuleShot shots={shots} name="review-en" alt="Comparing clues: both waves are struck as a match and oceans as giving the word away; only beach is left. Each clue has a Strike or Restore button, and the button below reads Show 1 clue.">
                 The example’s clues: the two “waves” and “oceans” are struck already. A wrong mark can be restored.
               </RuleShot>
             </li>
@@ -171,10 +171,10 @@ export const rulebook: Rulebook = {
               <li>Pass, or every clue struck: only this card is lost.</li>
               <li>Wrong: this card and the top card of the pile are both lost. On the last card, with the pile empty, a card the team already won is lost instead (nothing more if none was won).</li>
             </ul>
-            <p>The game ends when the pile runs out. Everyone shares the score (cards won). 13 is perfect, 12 nearly perfect, 11 worth bragging about, 9 to 10 really good, 7 to 8 middle of the road, 4 to 6 a fair start, 0 to 3 a warm-up.</p>
             <RuleShot shots={shots} name="right-en" alt="The card’s outcome: Mina answered ocean, right, and the team has won 1 card.">
               Right: the team wins the card. The outcome shows for a moment, then the next card starts.
             </RuleShot>
+            <p>The game ends when the pile runs out. Everyone shares the score (cards won). 13 is perfect, 12 nearly perfect, 11 worth bragging about, 9 to 10 really good, 7 to 8 middle of the road, 4 to 6 a fair start, 0 to 3 a warm-up.</p>
           </>
         ),
       },

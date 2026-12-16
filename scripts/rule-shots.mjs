@@ -16,6 +16,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { buildScene } from '../src/core/scene.ts';
@@ -40,6 +41,11 @@ if (!existsSync(`${ROOT}dist/index.html`)) {
 }
 
 const port = Number(process.env.SHOT_PORT) || 5196;
+// Another server on that port would answer instead of ours: refuse to start rather than capture the wrong pages.
+await new Promise((resolve, reject) => {
+  const probe = createServer().once('error', () => reject(new Error(`port ${port} is in use: pick another with SHOT_PORT=`)));
+  probe.listen(port, () => probe.close(resolve));
+});
 const server = spawn(process.execPath, ['server/main.ts'], { cwd: ROOT, env: { ...process.env, PORT: String(port), BOREDGAME_DATA_DIR: 'off' }, stdio: ['ignore', 'pipe', 'inherit'] });
 process.on('exit', () => server.kill());
 await new Promise((resolve, reject) => {
@@ -55,9 +61,9 @@ for (const id of games) {
   const { scenes } = await import(pathToFileURL(`${GAMES}${id}/scenes.ts`).href);
   const dir = `${GAMES}${id}/shots/`;
   const full = !process.env.ONLY;
-  if (full) rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const index = [];
+  const failedBefore = failed;
   for (const scene of scenes) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(scene.id)) continue;
     for (const lang of LANGS) {
@@ -94,7 +100,7 @@ for (const id of games) {
             if (!b) throw new Error(`nothing to capture at ${sel}`);
             boxes.push(b);
           }
-          const pad = 8;
+          const pad = 4;
           const x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad);
           const y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - pad);
           const right = Math.min(vw, Math.max(...boxes.map((b) => b.x + b.width)) + pad);
@@ -107,19 +113,20 @@ for (const id of games) {
           const clip = g[0] === '' ? await page.locator('[data-testid="game-screen"]').boundingBox() : await boxOf(g);
           pngs.push((await page.screenshot({ animations: 'disabled', clip })).toString('base64'));
         }
-        // Chrome stacks the parts (a gap of the page colour between them) and encodes the WebP: no image tool to install.
+        // Chrome stacks the parts (a gap of the page colour between them), adds an even margin all round (a crop at the
+        // screen's edge would otherwise touch the frame) and encodes the WebP: no image tool to install.
         const out = await page.evaluate(
-          async ([list, q, gap]) => {
+          async ([list, q, gap, margin]) => {
             const imgs = await Promise.all(list.map(async (b64) => createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())));
             const c = document.createElement('canvas');
-            c.width = Math.max(...imgs.map((i) => i.width));
-            c.height = imgs.reduce((h, i) => h + i.height, 0) + gap * (imgs.length - 1);
+            c.width = Math.max(...imgs.map((i) => i.width)) + 2 * margin;
+            c.height = imgs.reduce((h, i) => h + i.height, 0) + gap * (imgs.length - 1) + 2 * margin;
             const g = c.getContext('2d');
             g.fillStyle = getComputedStyle(document.body).backgroundColor;
             g.fillRect(0, 0, c.width, c.height);
-            let y = 0;
+            let y = margin;
             for (const i of imgs) {
-              g.drawImage(i, 0, y);
+              g.drawImage(i, margin, y);
               y += i.height + gap;
             }
             const img = { width: c.width, height: c.height };
@@ -129,7 +136,7 @@ for (const id of games) {
             for (const x of bytes) s += String.fromCharCode(x);
             return { data: btoa(s), w: img.width, h: img.height };
           },
-          [pngs, QUALITY, Math.round(12 * SCALE)],
+          [pngs, QUALITY, Math.round(12 * SCALE), Math.round(8 * SCALE)],
         );
         const buf = Buffer.from(out.data, 'base64');
         writeFileSync(`${dir}${name}.webp`, buf);
@@ -143,7 +150,12 @@ for (const id of games) {
       }
     }
   }
-  writeIndex(dir, full ? index : merge(dir, index));
+  // A complete run replaces the game's pictures: old ones no scene made any more go. A run with failures keeps them all.
+  if (full && failed === failedBefore) {
+    const keep = new Set(index.map((s) => `${s.name}.webp`));
+    for (const f of readdirSync(dir)) if (f.endsWith('.webp') && !keep.has(f)) rmSync(`${dir}${f}`);
+  }
+  writeIndex(dir, full && failed === failedBefore ? index : merge(dir, index));
 }
 await browser.close();
 server.kill();

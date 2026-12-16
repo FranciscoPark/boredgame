@@ -45,6 +45,8 @@ export interface Scene<S = any, O = any> {
   players: number;
   /** Which SCENE_NAMES sit in the seats (default: the first `players`), to follow a rulebook example's names. */
   cast?: number[];
+  /** A different spelling of a name in one language, to match that rulebook's example (Just One's Korean example calls Mina 민수). */
+  rename?: Partial<Record<Lang, Record<string, string>>>;
   /** The viewer's seat (or a function of the built state); -1 is a spectator. Default 0. */
   me?: number | ((state: S) => number);
   /** Host options; the engine's defaults otherwise. A function when they follow the picture's language (Just One's word list). */
@@ -68,7 +70,10 @@ export interface Scene<S = any, O = any> {
 
 /** The engine's state for a scene, in one language (same situation in every language). */
 export function buildScene(engine: GameEngine, scene: Scene, lang: Lang) {
-  const names = (scene.cast ?? SCENE_NAMES[lang].map((_, i) => i)).slice(0, scene.players).map((i) => SCENE_NAMES[lang][i]);
+  const names = (scene.cast ?? SCENE_NAMES[lang].map((_, i) => i))
+    .slice(0, scene.players)
+    .map((i) => SCENE_NAMES[lang][i])
+    .map((n) => scene.rename?.[lang]?.[n] ?? n);
   const own = typeof scene.options === 'function' ? scene.options(lang) : scene.options;
   const options = { ...engine.options.defaults, ...(own ?? {}) };
   const ctx: Ctx = { random: seeded(scene.id), now: 0 };

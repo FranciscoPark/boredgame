@@ -12,14 +12,14 @@ import s_hand_end_ko from './hand-end-ko.webp';
 import s_hand_end_en from './hand-end-en.webp';
 
 export const shots: Shots = {
-  'revolution-ko': { src: s_revolution_ko, w: 672, h: 1209 },
-  'revolution-en': { src: s_revolution_en, w: 672, h: 1241 },
-  'tax-ko': { src: s_tax_ko, w: 672, h: 1328 },
-  'tax-en': { src: s_tax_en, w: 672, h: 1328 },
-  'follow-ko': { src: s_follow_ko, w: 672, h: 1149 },
-  'follow-en': { src: s_follow_en, w: 672, h: 1191 },
-  'trick-end-ko': { src: s_trick_end_ko, w: 696, h: 753 },
-  'trick-end-en': { src: s_trick_end_en, w: 696, h: 753 },
-  'hand-end-ko': { src: s_hand_end_ko, w: 696, h: 732 },
-  'hand-end-en': { src: s_hand_end_en, w: 696, h: 732 },
+  'revolution-ko': { src: s_revolution_ko, w: 696, h: 1233 },
+  'revolution-en': { src: s_revolution_en, w: 696, h: 1265 },
+  'tax-ko': { src: s_tax_ko, w: 696, h: 1352 },
+  'tax-en': { src: s_tax_en, w: 696, h: 1352 },
+  'follow-ko': { src: s_follow_ko, w: 696, h: 1173 },
+  'follow-en': { src: s_follow_en, w: 696, h: 1215 },
+  'trick-end-ko': { src: s_trick_end_ko, w: 708, h: 765 },
+  'trick-end-en': { src: s_trick_end_en, w: 708, h: 765 },
+  'hand-end-ko': { src: s_hand_end_ko, w: 708, h: 744 },
+  'hand-end-en': { src: s_hand_end_en, w: 708, h: 744 },
 };

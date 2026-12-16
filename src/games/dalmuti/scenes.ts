@@ -67,6 +67,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'revolution',
     players: 5,
     cast: CAST,
+    // The Korean example spells Mina 미나.
+    rename: { ko: { 민아: '미나' } },
     me: THEO,
     build: (b) => dealt(b, { [THEO]: [[JESTER, 2]] }),
   },
@@ -75,6 +77,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'tax',
     players: 5,
     cast: CAST,
+    // The Korean example spells Mina 미나.
+    rename: { ko: { 민아: '미나' } },
     me: MINA,
     build: (b) => ready(b, dealt(b, { [MINA]: [[12, 3]], [THEO]: [[JESTER, 1]], [HANA]: [[JESTER, 1]] })),
     clicks: ['[data-testid="dal-card-12"]', '[data-testid="dal-card-12"]'],
@@ -84,6 +88,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'follow',
     players: 5,
     cast: CAST,
+    // The Korean example spells Mina 미나.
+    rename: { ko: { 민아: '미나' } },
     me: THEO,
     options: { firstTax: false },
     build: trick,
@@ -94,6 +100,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'trick-end',
     players: 5,
     cast: CAST,
+    // The Korean example spells Mina 미나.
+    rename: { ko: { 민아: '미나' } },
     me: JUN,
     options: { firstTax: false },
     build: (b) => {
@@ -110,6 +118,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'hand-end',
     players: 5,
     cast: CAST,
+    // The Korean example spells Mina 미나.
+    rename: { ko: { 민아: '미나' } },
     build: (b) => playUntil<State>(b, setupGame(b), (s) => s.phase === 'handEnd'),
     clip: '.felt',
   },

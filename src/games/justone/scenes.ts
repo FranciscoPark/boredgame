@@ -30,6 +30,9 @@ const reviewed = (b: SceneBuild<Options>) => GIVERS.reduce((s, seat) => act(b, s
 
 const lang = (l: Lang): Partial<Options> => ({ words: l });
 
+/** The card count and pips, and the table (the list of cards played below it is left out). */
+const TABLE = ['.jo-track', '.felt'];
+
 export const scenes: Scene<State, Options>[] = [
   {
     // The guesser picks a number without seeing the card.
@@ -37,6 +40,8 @@ export const scenes: Scene<State, Options>[] = [
     players: 5,
     me: MINA,
     options: lang,
+    rename: { ko: { 민아: '민수' } },
+    clip: TABLE,
     build: first,
   },
   {
@@ -44,6 +49,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'clue',
     players: 5,
     options: lang,
+    rename: { ko: { 민아: '민수' } },
+    clip: TABLE,
     build: (b) => clued(b, 0),
   },
   {
@@ -51,6 +58,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'review',
     players: 5,
     options: lang,
+    rename: { ko: { 민아: '민수' } },
+    clip: TABLE,
     build: (b) => clued(b),
   },
   {
@@ -59,6 +68,8 @@ export const scenes: Scene<State, Options>[] = [
     players: 5,
     me: MINA,
     options: lang,
+    rename: { ko: { 민아: '민수' } },
+    clip: TABLE,
     build: reviewed,
   },
   {
@@ -66,6 +77,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'judge',
     players: 5,
     options: lang,
+    rename: { ko: { 민아: '민수' } },
+    clip: TABLE,
     build: (b) => act(b, reviewed(b), MINA, { type: 'guess', text: b.lang === 'ko' ? '모래' : 'sand' }),
   },
   {
@@ -73,6 +86,8 @@ export const scenes: Scene<State, Options>[] = [
     id: 'right',
     players: 5,
     options: lang,
+    rename: { ko: { 민아: '민수' } },
+    clip: TABLE,
     build: (b) => act(b, reviewed(b), MINA, { type: 'guess', text: WORD[b.lang] }),
   },
 ];

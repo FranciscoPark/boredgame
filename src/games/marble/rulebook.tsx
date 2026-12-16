@@ -58,13 +58,13 @@ export const rulebook: Rulebook = {
                 </li>
                 <li>
                   남의 도시: 통행료를 내요. 저당 잡힌 도시는 통행료가 없어요.
-                  <RuleShot shots={shots} name="toll-ko" alt="민아가 3과 3을 굴려 준의 오슬로에 멈춘 화면. 준이 같은 색 도시를 모두 가져 통행료 288을 냈다는 줄과, 더블이라 다시 굴리라는 안내가 보여요.">
+                  <RuleShot shots={shots} name="toll-ko" alt="민아가 3과 3을 굴려 준의 오슬로에 멈춘 화면. 오슬로에서 준에게 통행료 288을 냈다는 줄과(준의 오슬로, 더블린, 빈이 같은 색이에요), 더블이라 다시 굴리라는 안내가 보여요.">
                     예시: 준이 오슬로, 더블린, 빈을 모두 가져서 통행료가 두 배(288)예요. 더블이었으니 민아는 한 번 더 굴려요.
                   </RuleShot>
                 </li>
                 <li>
                   황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 보관 카드 네 장(무인도 탈출권, VIP 패스, 건축 쿠폰, 마일리지 항공권)은 쓸 때까지 갖고 있어요.
-                  <RuleShot shots={shots} name="key-ko" alt="다나가 황금열쇠 칸에 멈춰 거리의 마술사 카드를 뽑은 화면. 50을 받을지, 주사위를 굴려 200을 받거나 100을 낼지 고르는 버튼이 있어요.">
+                  <RuleShot shots={shots} name="key-ko" alt="다나가 황금열쇠 칸에 멈춰 길거리 마술사 카드를 뽑은 화면. 50을 받을지, 주사위를 굴려 200을 받거나 100을 낼지 고르는 버튼이 있어요.">
                     황금열쇠 카드에 따라 고를 것이 있으면 상자에 선택 버튼이 나와요.
                   </RuleShot>
                 </li>
@@ -124,7 +124,7 @@ export const rulebook: Rulebook = {
             <li>저당: 건물 없는 도시를 땅값의 절반에 저당 잡혀요. 풀 때는 빌린 돈에 10%를 더 내요.</li>
             <li>
               낼 돈이 모자라면 건물을 팔고 저당을 잡혀 마련한 뒤 내요. 모두 팔아도 모자라면 파산이에요. 모든 건물과 도시를 은행에 정리하고, 그 돈은 빚진 사람에게 순서대로 가요. 도시는 다시 은행 땅이 돼요.
-              <RuleShot shots={shots} name="debt-ko" alt="민아가 통행료 288을 내야 하는데 현금이 250뿐인 화면. 마련할 수 있는 돈이 310이라는 안내와 하노이 카드의 저당 버튼이 보여요.">
+              <RuleShot shots={shots} name="debt-ko" alt="민아가 통행료 288을 내야 하는데 현금이 모자란 화면. 모두 정리하면 310까지 마련할 수 있다는 안내와 하노이 카드의 저당 버튼이 보여요.">
                 예시: 현금 250으로는 288을 낼 수 없어요. 내 도시 카드를 열어 저당을 잡히거나 건물을 판 뒤 내요.
               </RuleShot>
               <RuleShot shots={shots} name="bankrupt-ko" alt="소라가 호텔이 있는 취리히에서 통행료 780을 내야 하는데, 모두 팔아도 모자라 파산 버튼이 나온 화면.">
@@ -240,7 +240,7 @@ export const rulebook: Rulebook = {
                 </li>
                 <li>
                   Someone else’s city: pay the toll. A mortgaged city charges nothing.
-                  <RuleShot shots={shots} name="toll-en" alt="Mina rolled 3 and 3 onto Jun’s Oslo. A line says she paid a toll of 288, doubled because Jun holds the whole colour group, and the box says to roll again for the doubles.">
+                  <RuleShot shots={shots} name="toll-en" alt="Mina rolled 3 and 3 onto Jun’s Oslo. A line says she paid Jun a toll of 288 in Oslo (Jun’s Oslo, Dublin and Vienna share one colour), and the box says to roll again for the doubles.">
                     The example: Jun owns Oslo, Dublin and Vienna, so the toll doubles to 288. It was a double, so Mina rolls again.
                   </RuleShot>
                 </li>
@@ -306,7 +306,7 @@ export const rulebook: Rulebook = {
             <li>Mortgage: a city without buildings can be mortgaged for half its price. Lifting it costs the loan plus 10 %.</li>
             <li>
               If you owe more cash than you have, sell and mortgage until you can pay, then pay. If even selling everything falls short, you are bankrupt: everything is sold to the bank, the money goes to whoever you owe, in order, and your cities go back to the bank.
-              <RuleShot shots={shots} name="debt-en" alt="Mina owes a toll of 288 with 250 in cash. The box says she can raise 310 in all, and the card of her city Hanoi is open with its Mortgage button.">
+              <RuleShot shots={shots} name="debt-en" alt="Mina owes a toll of 288 and is short of cash. The box says she can raise 310 in all, and the card of her city Hanoi is open with its Mortgage button.">
                 The example: 250 in cash cannot cover 288. Open your city’s card to mortgage it or sell buildings, then pay.
               </RuleShot>
               <RuleShot shots={shots} name="bankrupt-en" alt="Sora owes 780 for Zurich with a hotel; even selling everything cannot cover it, and the Declare bankruptcy button shows.">
@@ -326,7 +326,7 @@ export const rulebook: Rulebook = {
             <li>The offer form and the offer box show each city’s building level and its toll now. Doubling for a whole colour group follows the new owner.</li>
             <li>
               If they accept, the swap happens at once; if they decline, nothing changes.
-              <RuleShot shots={shots} name="trade-en" alt="The offer Mina received: Dana gives Krakow and 100 for Lima, with Accept and Decline buttons.">
+              <RuleShot shots={shots} name="trade-en" alt="The offer Mina received: Dana gives Kraków and 100 for Lima, with Accept and Decline buttons.">
                 An offer you receive: check the cities and cash each side gives, then accept or decline.
               </RuleShot>
             </li>

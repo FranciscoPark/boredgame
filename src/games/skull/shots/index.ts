@@ -14,16 +14,16 @@ import s_own_skull_ko from './own-skull-ko.webp';
 import s_own_skull_en from './own-skull-en.webp';
 
 export const shots: Shots = {
-  'place-ko': { src: s_place_ko, w: 672, h: 1092 },
-  'place-en': { src: s_place_en, w: 672, h: 1092 },
-  'bid-ko': { src: s_bid_ko, w: 672, h: 1143 },
-  'bid-en': { src: s_bid_en, w: 672, h: 1221 },
-  'flip-ko': { src: s_flip_ko, w: 672, h: 1319 },
-  'flip-en': { src: s_flip_en, w: 672, h: 1395 },
-  'success-ko': { src: s_success_ko, w: 672, h: 1089 },
-  'success-en': { src: s_success_en, w: 672, h: 1166 },
-  'fail-ko': { src: s_fail_ko, w: 672, h: 1089 },
-  'fail-en': { src: s_fail_en, w: 672, h: 1166 },
-  'own-skull-ko': { src: s_own_skull_ko, w: 672, h: 1170 },
-  'own-skull-en': { src: s_own_skull_en, w: 672, h: 1284 },
+  'place-ko': { src: s_place_ko, w: 696, h: 1116 },
+  'place-en': { src: s_place_en, w: 696, h: 1116 },
+  'bid-ko': { src: s_bid_ko, w: 696, h: 1167 },
+  'bid-en': { src: s_bid_en, w: 696, h: 1245 },
+  'flip-ko': { src: s_flip_ko, w: 696, h: 1343 },
+  'flip-en': { src: s_flip_en, w: 696, h: 1419 },
+  'success-ko': { src: s_success_ko, w: 696, h: 1113 },
+  'success-en': { src: s_success_en, w: 696, h: 1190 },
+  'fail-ko': { src: s_fail_ko, w: 696, h: 1113 },
+  'fail-en': { src: s_fail_en, w: 696, h: 1190 },
+  'own-skull-ko': { src: s_own_skull_ko, w: 696, h: 1194 },
+  'own-skull-en': { src: s_own_skull_en, w: 696, h: 1308 },
 };

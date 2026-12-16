@@ -8,22 +8,22 @@ import s_review_ko from './review-ko.webp';
 import s_review_en from './review-en.webp';
 import s_guess_ko from './guess-ko.webp';
 import s_guess_en from './guess-en.webp';
-import s_judge_ko from './judge-ko.webp';
 import s_judge_en from './judge-en.webp';
 import s_right_ko from './right-ko.webp';
 import s_right_en from './right-en.webp';
+import s_judge_ko from './judge-ko.webp';
 
 export const shots: Shots = {
-  'pick-ko': { src: s_pick_ko, w: 672, h: 578 },
-  'pick-en': { src: s_pick_en, w: 672, h: 578 },
-  'clue-ko': { src: s_clue_ko, w: 672, h: 525 },
-  'clue-en': { src: s_clue_en, w: 672, h: 558 },
-  'review-ko': { src: s_review_ko, w: 672, h: 890 },
-  'review-en': { src: s_review_en, w: 672, h: 927 },
-  'guess-ko': { src: s_guess_ko, w: 672, h: 612 },
-  'guess-en': { src: s_guess_en, w: 672, h: 645 },
-  'judge-ko': { src: s_judge_ko, w: 672, h: 783 },
-  'judge-en': { src: s_judge_en, w: 672, h: 816 },
-  'right-ko': { src: s_right_ko, w: 672, h: 582 },
-  'right-en': { src: s_right_en, w: 672, h: 582 },
+  'pick-ko': { src: s_pick_ko, w: 708, h: 614 },
+  'pick-en': { src: s_pick_en, w: 708, h: 614 },
+  'clue-ko': { src: s_clue_ko, w: 708, h: 561 },
+  'clue-en': { src: s_clue_en, w: 708, h: 594 },
+  'review-ko': { src: s_review_ko, w: 708, h: 926 },
+  'review-en': { src: s_review_en, w: 708, h: 963 },
+  'guess-ko': { src: s_guess_ko, w: 708, h: 648 },
+  'guess-en': { src: s_guess_en, w: 708, h: 681 },
+  'judge-en': { src: s_judge_en, w: 708, h: 852 },
+  'right-ko': { src: s_right_ko, w: 708, h: 546 },
+  'right-en': { src: s_right_en, w: 708, h: 546 },
+  'judge-ko': { src: s_judge_ko, w: 708, h: 819 },
 };

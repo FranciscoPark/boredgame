@@ -10,12 +10,12 @@ import s_round_end_ko from './round-end-ko.webp';
 import s_round_end_en from './round-end-en.webp';
 
 export const shots: Shots = {
-  'pick-ko': { src: s_pick_ko, w: 696, h: 275 },
-  'pick-en': { src: s_pick_en, w: 696, h: 275 },
-  'choose-ko': { src: s_choose_ko, w: 696, h: 950 },
-  'choose-en': { src: s_choose_en, w: 696, h: 950 },
-  'sixth-ko': { src: s_sixth_ko, w: 696, h: 797 },
-  'sixth-en': { src: s_sixth_en, w: 696, h: 797 },
-  'round-end-ko': { src: s_round_end_ko, w: 696, h: 423 },
-  'round-end-en': { src: s_round_end_en, w: 696, h: 423 },
+  'pick-ko': { src: s_pick_ko, w: 708, h: 287 },
+  'pick-en': { src: s_pick_en, w: 708, h: 287 },
+  'choose-ko': { src: s_choose_ko, w: 708, h: 962 },
+  'choose-en': { src: s_choose_en, w: 708, h: 962 },
+  'sixth-ko': { src: s_sixth_ko, w: 708, h: 809 },
+  'sixth-en': { src: s_sixth_en, w: 708, h: 809 },
+  'round-end-ko': { src: s_round_end_ko, w: 708, h: 435 },
+  'round-end-en': { src: s_round_end_en, w: 708, h: 435 },
 };

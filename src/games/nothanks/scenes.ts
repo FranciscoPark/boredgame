@@ -2,7 +2,7 @@
  * The rulebook's screenshots (see src/core/scene.ts), following its example: five players,
  * 22 is on offer with 3 chips on it, and Theo (the viewer, seat 4) already holds 23 and 24.
  */
-import { type Scene, type SceneBuild, act, playUntil, setupGame } from '../../core/scene.ts';
+import { type Scene, type SceneBuild, act, setupGame } from '../../core/scene.ts';
 import { type State, startChips } from './engine.ts';
 
 const THEO = 4;
@@ -12,9 +12,9 @@ function example(b: SceneBuild): State {
   const s = setupGame<State>(b);
   const cards = [[6, 7, 30], [12, 33], [17, 18, 19], [15, 35], [23, 24]];
   const card = 22;
-  const removed = [3, 5, 11, 14, 21, 26, 29, 31, 34];
+  const removed = [3, 5, 11, 14, 21, 26, 29, 32, 34];
   // The next card is 9, as in the example.
-  const deck = [9, 4, 25, 8, 10, 13, 16, 20, 27, 28, 32];
+  const deck = [9, 4, 25, 8, 10, 13, 16, 20, 27, 28, 31];
   // Mina, Jun and Sora each paid one chip onto the 22: 3 chips on it.
   const chips = [11, 10, 10, 10, 11];
   const pot = startChips(5) * 5 - chips.reduce((a, c) => a + c, 0);
@@ -57,11 +57,18 @@ export const scenes: Scene<State>[] = [
     clip: '.felt',
   },
   {
-    // The end: the put-away cards are shown, every total is cards (the lowest of each run) minus chips.
+    // The example's end: Theo holds 9, 22, 23, 24 and 31 with 8 chips: 9 + 22 + 31 - 8 = 54.
     id: 'game-end',
-    players: 4,
-    build: (b) => playUntil<State>(b, setupGame(b), (s) => s.phase === 'done'),
-    // The table with the put-away cards, then your own total.
-    parts: ['.felt', '[data-testid="nt-player-0"]'],
+    players: 5,
+    me: THEO,
+    build: (b) => {
+      const s = example(b);
+      // The rest of the deck went round: Theo took 9 and, last, 31.
+      const cards = [[6, 7, 8, 30], [4, 12, 13, 33], [16, 17, 18, 19, 20], [10, 15, 25, 27, 28, 35], [9, 22, 23, 24, 31]];
+      const chips = [12, 11, 12, 12, 8];
+      return { ...s, cards, chips, pot: 0, card: null, deck: [], phase: 'done', turn: THEO, passes: 0, last: { seat: THEO, kind: 'take', card: 31, pot: 2 } };
+    },
+    // The table with the put-away cards, then Theo's total.
+    parts: ['.felt', `[data-testid="nt-player-${THEO}"]`],
   },
 ];
