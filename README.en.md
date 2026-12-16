@@ -33,7 +33,7 @@ npm install
 npm run host
 ```
 
-`npm run host` builds the app and serves the game and the multiplayer server together on port 5173. Open http://localhost:5173. Another port: `PORT=8080 npm run host`.
+`npm run host` builds the app and serves the game and the multiplayer server together on port 5273. Open http://localhost:5273. Another port: `PORT=8080 npm run host`.
 
 ## Playing with friends
 
@@ -43,7 +43,7 @@ npm run host
 4. In the lobby the host sets the seats, whether computer players fill empty seats, the time per move and the game's own options, then presses **Start**. There is a chat in the lobby and at the table.
 5. At the end everyone sees the results and the wins in this room; the host picks **Play again** or **Back to the lobby**.
 
-**Same Wi-Fi:** friends use the `Same Wi-Fi` address (allow node through the macOS firewall when asked). **Over the internet:** use a tunnel, for example `cloudflared tunnel --url http://localhost:5173` in another terminal, then open the `https://….trycloudflare.com` address it prints. The page opens its WebSocket on the address it was loaded from, so it works behind an https tunnel too.
+**Same Wi-Fi:** friends use the `Same Wi-Fi` address (allow node through the macOS firewall when asked). **Over the internet:** use a tunnel, for example `cloudflared tunnel --url http://localhost:5273` in another terminal, then open the `https://….trycloudflare.com` address it prints. The page opens its WebSocket on the address it was loaded from, so it works behind an https tunnel too.
 
 ### Coming back, dropped connections
 
@@ -104,7 +104,7 @@ A game's folder is its registration: the server finds `src/games/*/engine.ts` an
 | `npm run simulate -- <id> [games]` | Plays that game to the end many times with random legal moves, looking for stuck states, rule violations and state mutation |
 | `npm run e2e [-- <id>]` | After `npm run build`: checks the main page, themes, languages, rulebooks and spectators in Google Chrome, then plays each game to the end with several browsers |
 | `node scripts/screens.mjs` | Screenshots of the main page, lobby, table, results and rulebook in all three themes (`SHOT_LANG=en`) |
-| `npm run dev` | A hot-reloading client; run `PORT=5174 npm run serve` in another terminal for rooms |
+| `npm run dev` | A hot-reloading client; run `PORT=5274 npm run serve` in another terminal for rooms |
 
 `/?preview=<id>&screen=lobby|table|over` runs the game's real engine in the browser against computer players, with no server (`steps=`, `players=`, `seed=`, `theme=`, `lang=`, and `watch=1` for a spectator's view). For building screens and for the design check.
 

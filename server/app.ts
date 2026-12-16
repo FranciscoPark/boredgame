@@ -76,6 +76,9 @@ function keepAlive(raw: string): PingMsg | null {
   }
 }
 
+/** The default port. Not Vite's usual 5173, so boredgame can run next to other local Vite projects. */
+export const DEFAULT_PORT = 5273;
+
 export function startHost(opts: HostOptions): Promise<Host> {
   const distDir = resolve(opts.distDir ?? 'dist');
   const rooms = new RoomManager(opts.games, opts, opts);
@@ -168,7 +171,7 @@ export function startHost(opts: HostOptions): Promise<Host> {
 
   return new Promise((resolveHost, reject) => {
     server.once('error', reject);
-    server.listen(opts.port ?? 5173, opts.host ?? '0.0.0.0', () => {
+    server.listen(opts.port ?? DEFAULT_PORT, opts.host ?? '0.0.0.0', () => {
       const port = (server.address() as AddressInfo).port;
       resolveHost({
         port,

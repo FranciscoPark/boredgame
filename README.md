@@ -33,7 +33,7 @@ npm install
 npm run host
 ```
 
-`npm run host`는 앱을 빌드하고, 게임 화면과 멀티플레이 서버를 5173번 포트에서 함께 띄웁니다. 브라우저로 http://localhost:5173 을 엽니다. 다른 포트는 `PORT=8080 npm run host`.
+`npm run host`는 앱을 빌드하고, 게임 화면과 멀티플레이 서버를 5273번 포트에서 함께 띄웁니다. 브라우저로 http://localhost:5273 을 엽니다. 다른 포트는 `PORT=8080 npm run host`.
 
 ## 친구와 하기
 
@@ -43,7 +43,7 @@ npm run host
 4. 대기실에서 방장이 자리 수, 빈자리를 컴퓨터로 채울지, 한 수에 쓸 시간, 게임별 설정을 정하고 **게임 시작**을 누릅니다. 대기실과 게임 중에 채팅을 할 수 있습니다.
 5. 게임이 끝나면 결과와 이 방에서 이긴 횟수가 나옵니다. 방장은 **한 판 더**나 **대기실로**를 고릅니다.
 
-**같은 Wi-Fi**에서는 `Same Wi-Fi` 주소로 접속합니다. macOS가 node의 네트워크 연결을 물으면 허용합니다. **인터넷으로** 하려면 터널을 씁니다. 예: `cloudflared tunnel --url http://localhost:5173`을 다른 터미널에서 실행하고 나온 `https://….trycloudflare.com` 주소를 엽니다. 페이지는 자기가 열린 주소로 WebSocket을 열기 때문에 https 터널 뒤에서도 그대로 됩니다.
+**같은 Wi-Fi**에서는 `Same Wi-Fi` 주소로 접속합니다. macOS가 node의 네트워크 연결을 물으면 허용합니다. **인터넷으로** 하려면 터널을 씁니다. 예: `cloudflared tunnel --url http://localhost:5273`을 다른 터미널에서 실행하고 나온 `https://….trycloudflare.com` 주소를 엽니다. 페이지는 자기가 열린 주소로 WebSocket을 열기 때문에 https 터널 뒤에서도 그대로 됩니다.
 
 ### 다시 들어오기와 연결 끊김
 
@@ -104,7 +104,7 @@ docs/           ADDING_A_GAME.md(게임 추가 계약), 스크린숏
 | `npm run simulate -- <id> [판 수]` | 그 게임을 무작위 합법 수로 여러 판 끝까지 두며 멈춤, 규칙 위반, 상태 변조를 찾음 |
 | `npm run e2e [-- <id>]` | `npm run build` 뒤에: Google Chrome으로 첫 화면, 테마, 언어, 규칙서, 구경하기를 확인하고 각 게임을 브라우저 여럿이 끝까지 둠 |
 | `node scripts/screens.mjs` | 세 테마의 첫 화면, 대기실, 테이블, 결과, 규칙서 스크린숏(`SHOT_LANG=en`) |
-| `npm run dev` | 화면만 바로 고침되는 개발 서버. 다른 터미널에서 `PORT=5174 npm run serve`를 켜 두면 방도 됨 |
+| `npm run dev` | 화면만 바로 고침되는 개발 서버. 다른 터미널에서 `PORT=5274 npm run serve`를 켜 두면 방도 됨 |
 
 `/?preview=<id>&screen=lobby|table|over`는 서버 없이 그 게임의 진짜 엔진을 브라우저에서 돌려 컴퓨터와 두는 미리보기입니다(`steps=`, `players=`, `seed=`, `theme=`, `lang=`, 구경하는 사람의 화면은 `watch=1`). 화면을 만들 때와 디자인 확인에 씁니다.
 
