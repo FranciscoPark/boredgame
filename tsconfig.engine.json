@@ -14,6 +14,6 @@
     "noUnusedLocals": true,
     "types": []
   },
-  "include": ["src/core", "src/games/*/engine.ts", "src/games/*/meta.ts", "src/games/*/engine/**/*.ts"],
+  "include": ["src/core", "src/games/*/engine.ts", "src/games/*/meta.ts", "src/games/*/engine/**/*.ts", "src/games/*/scenes.ts"],
   "exclude": ["src/**/__tests__"]
 }

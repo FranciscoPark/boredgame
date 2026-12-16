@@ -1,4 +1,6 @@
 import type { Rulebook } from '../../ui/gameClient.ts';
+import { RuleShot } from '../../ui/RuleShot.tsx';
+import { shots } from './shots/index.ts';
 
 /** 6 nimmt! in our own words. Keep it in step with engine.ts. */
 export const rulebook: Rulebook = {
@@ -27,11 +29,26 @@ export const rulebook: Rulebook = {
         title: '한 턴의 진행',
         body: (
           <ol>
-            <li>모두 동시에 손패에서 카드 한 장을 골라 뒷면으로 내요. 한 번 내면 바꿀 수 없어요.</li>
+            <li>
+              모두 동시에 손패에서 카드 한 장을 골라 뒷면으로 내요. 한 번 내면 바꿀 수 없어요.
+              <RuleShot shots={shots} name="pick-ko" alt="손패에서 8을 고른 화면. 8 카드가 강조되고 아래 버튼에 '8 내기'라고 쓰여 있어요.">
+                카드를 누르면 골라지고, 내기 버튼을 눌러야 내요.
+              </RuleShot>
+            </li>
             <li>모두 고르면 카드를 함께 공개하고, 가장 낮은 카드부터 한 장씩 줄에 놓아요.</li>
             <li>카드는 끝 카드가 그 카드보다 낮은 줄 가운데, 끝 카드가 가장 높은 줄(가장 가까운 줄) 끝에 놓여요. 고를 수 없어요.</li>
-            <li>그 카드가 그 줄의 여섯 번째 카드가 되면, 낸 사람이 줄에 있던 다섯 장을 가져가고 낸 카드가 그 줄의 새 첫 카드가 돼요.</li>
-            <li>낸 카드가 네 줄의 끝 카드보다 모두 낮으면, 낸 사람이 아무 줄이나 하나 골라 가져가고 낸 카드가 그 줄의 새 첫 카드가 돼요. 그동안 다른 카드는 기다려요.</li>
+            <li>
+              그 카드가 그 줄의 여섯 번째 카드가 되면, 낸 사람이 줄에 있던 다섯 장을 가져가고 낸 카드가 그 줄의 새 첫 카드가 돼요.
+              <RuleShot shots={shots} name="sixth-ko" alt="네 줄의 화면. 3번 줄은 50 한 장으로 다시 시작했고, 아래 줄에 준이 50으로 3번 줄을 가져가 소머리 12를 받았다고 쓰여 있어요.">
+                예시의 마지막 장면: 50이 3번 줄의 여섯 번째 카드라 준이 다섯 장(소머리 12)을 가져가고, 50이 새 첫 카드가 됐어요.
+              </RuleShot>
+            </li>
+            <li>
+              낸 카드가 네 줄의 끝 카드보다 모두 낮으면, 낸 사람이 아무 줄이나 하나 골라 가져가고 낸 카드가 그 줄의 새 첫 카드가 돼요. 그동안 다른 카드는 기다려요.
+              <RuleShot shots={shots} name="choose-ko" alt="공개된 카드 8, 29, 50이 낮은 순서로 줄 아래에 놓여 있고, 네 줄이 점선 테두리의 버튼이 되었어요. 8이 모든 줄보다 낮으니 가져갈 줄을 누르라는 안내가 보여요.">
+                공개된 카드는 낮은 순서로 놓여요. 8은 모든 줄보다 낮아서, 네 줄이 버튼이 되고 가져갈 줄을 골라야 해요.
+              </RuleShot>
+            </li>
             <li>10턴을 하면 손패가 비고 라운드가 끝나요.</li>
           </ol>
         ),
@@ -43,6 +60,9 @@ export const rulebook: Rulebook = {
           <>
             <p>가져간 카드의 소머리를 모두 더해 내 점수에 쌓여요. 낮을수록 좋아요.</p>
             <p>라운드가 끝났을 때 누군가의 합계가 목표(기본 66, 방장이 33이나 100으로 바꿀 수 있어요) 이상이면 게임이 끝나요. 아니면 모두 다음 라운드를 눌러 새로 나눠 받아요.</p>
+            <RuleShot shots={shots} name="round-end-ko" alt="라운드 끝의 점수표. 사람마다 이번 라운드에 받은 소머리와 합계가 있고, 두 사람 옆에 준비 표시, 아래에 다음 라운드 버튼이 있어요.">
+              라운드가 끝나면 점수표가 나와요. 모두 다음 라운드를 누르면 새로 나눠요.
+            </RuleShot>
             <p>게임이 끝나면 소머리가 가장 적은 사람이 이겨요. 같으면 같은 순위예요.</p>
           </>
         ),
@@ -113,11 +133,26 @@ export const rulebook: Rulebook = {
         title: 'A turn',
         body: (
           <ol>
-            <li>Everyone picks one card from their hand at the same time, face down. A chosen card cannot be taken back.</li>
+            <li>
+              Everyone picks one card from their hand at the same time, face down. A chosen card cannot be taken back.
+              <RuleShot shots={shots} name="pick-en" alt="The hand with 8 selected: the 8 is highlighted and the button below reads Play 8.">
+                Tap a card to select it; it is played only when you press the button.
+              </RuleShot>
+            </li>
             <li>When all have chosen, the cards are revealed together and placed one at a time, lowest first.</li>
             <li>A card goes on the end of the row whose last card is the highest one still below it (the closest row). There is no choice.</li>
-            <li>If it would be the sixth card of that row, its player takes the five cards and the played card starts the row again.</li>
-            <li>If the card is lower than the last card of all four rows, its player picks any row, takes it, and the card starts that row. The other cards wait for that choice.</li>
+            <li>
+              If it would be the sixth card of that row, its player takes the five cards and the played card starts the row again.
+              <RuleShot shots={shots} name="sixth-en" alt="The four rows: row 3 starts again with 50 alone, and the line under the rows says Jun took row 3 with 50 for 12 bullheads.">
+                The example’s last step: 50 is the sixth card of row 3, so Jun takes the five cards (12 bullheads) and 50 starts the row.
+              </RuleShot>
+            </li>
+            <li>
+              If the card is lower than the last card of all four rows, its player picks any row, takes it, and the card starts that row. The other cards wait for that choice.
+              <RuleShot shots={shots} name="choose-en" alt="The revealed cards 8, 29 and 50 wait under the rows, lowest first, and the four rows have dashed outlines as buttons. A line says your 8 is lower than every row: tap the row you take.">
+                Revealed cards are placed lowest first. 8 is lower than every row, so the rows become buttons and you pick the one you take.
+              </RuleShot>
+            </li>
             <li>After 10 turns the hands are empty and the round ends.</li>
           </ol>
         ),
@@ -129,6 +164,9 @@ export const rulebook: Rulebook = {
           <>
             <p>The bullheads on every card you take add to your total. Lower is better.</p>
             <p>At the end of a round, if anyone’s total has reached the target (66 by default; the host can choose 33 or 100), the game ends. Otherwise everyone presses Next round and a new round is dealt.</p>
+            <RuleShot shots={shots} name="round-end-en" alt="The score table at the end of a round: each player’s bullheads this round and total, a ready mark next to two players, and a Next round button.">
+              At the end of a round the score table appears. When everyone has pressed Next round, the cards are dealt again.
+            </RuleShot>
             <p>The fewest bullheads wins. Equal totals share a place.</p>
           </>
         ),

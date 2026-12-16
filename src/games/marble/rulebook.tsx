@@ -1,4 +1,6 @@
 import type { Rulebook } from '../../ui/gameClient.ts';
+import { RuleShot } from '../../ui/RuleShot.tsx';
+import { shots } from './shots/index.ts';
 import { CARDS } from './engine/board.ts';
 import { text } from './ui/text.ts';
 
@@ -42,10 +44,30 @@ export const rulebook: Rulebook = {
             <li>
               멈춘 칸을 처리해요.
               <ul>
-                <li>주인 없는 도시: 땅값을 내고 살 수 있어요. 사지 않으면 그대로 넘어가요 (경매는 없어요).</li>
-                <li>내 도시: 건물을 한 단계씩 지을 수 있어요. 집 1채, 2채, 3채, 그다음 호텔. 한 번에 여러 단계도 돼요. 산 차례에는 짓지 못하고, 다음에 다시 멈출 때부터 지어요.</li>
-                <li>남의 도시: 통행료를 내요. 저당 잡힌 도시는 통행료가 없어요.</li>
-                <li>황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 보관 카드 네 장(무인도 탈출권, VIP 패스, 건축 쿠폰, 마일리지 항공권)은 쓸 때까지 갖고 있어요.</li>
+                <li>
+                  주인 없는 도시: 땅값을 내고 살 수 있어요. 사지 않으면 그대로 넘어가요 (경매는 없어요).
+                  <RuleShot shots={shots} name="buy-ko" alt="소라가 주인 없는 홍콩에 멈춘 화면. 상자에 땅값과 함께 사기, 넘어가기 버튼이 있어요.">
+                    주인 없는 도시에 멈추면 땅값을 내고 살지, 그냥 넘어갈지 골라요.
+                  </RuleShot>
+                </li>
+                <li>
+                  내 도시: 건물을 한 단계씩 지을 수 있어요. 집 1채, 2채, 3채, 그다음 호텔. 한 번에 여러 단계도 돼요. 산 차례에는 짓지 못하고, 다음에 다시 멈출 때부터 지어요.
+                  <RuleShot shots={shots} name="build-ko" alt="다나가 집 1채가 있는 자기 도시 포르투에 다시 멈춘 화면. 상자에 짓기 버튼과 그만 짓기 버튼이 있어요.">
+                    다른 차례에 내 도시에 다시 멈추면 한 단계씩 지을 수 있어요.
+                  </RuleShot>
+                </li>
+                <li>
+                  남의 도시: 통행료를 내요. 저당 잡힌 도시는 통행료가 없어요.
+                  <RuleShot shots={shots} name="toll-ko" alt="민아가 3과 3을 굴려 준의 오슬로에 멈춘 화면. 오슬로에서 준에게 통행료 288을 냈다는 줄과(준의 오슬로, 더블린, 빈이 같은 색이에요), 더블이라 다시 굴리라는 안내가 보여요.">
+                    예시: 준이 오슬로, 더블린, 빈을 모두 가져서 통행료가 두 배(288)예요. 더블이었으니 민아는 한 번 더 굴려요.
+                  </RuleShot>
+                </li>
+                <li>
+                  황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 보관 카드 네 장(무인도 탈출권, VIP 패스, 건축 쿠폰, 마일리지 항공권)은 쓸 때까지 갖고 있어요.
+                  <RuleShot shots={shots} name="key-ko" alt="다나가 황금열쇠 칸에 멈춰 길거리 마술사 카드를 뽑은 화면. 50을 받을지, 주사위를 굴려 200을 받거나 100을 낼지 고르는 버튼이 있어요.">
+                    황금열쇠 카드에 따라 고를 것이 있으면 상자에 선택 버튼이 나와요.
+                  </RuleShot>
+                </li>
                 <li>여행세: 사회복지기금에 100을 내요.</li>
               </ul>
             </li>
@@ -59,9 +81,19 @@ export const rulebook: Rulebook = {
         title: '모서리 칸',
         body: (
           <ul>
-            <li>무인도: 멈추면 갇혀요 (그냥 지나가는 건 괜찮아요). 다음 차례부터 기금에 100을 내고 평소처럼 굴리거나, 탈출권을 쓰거나, 더블을 노려 굴려요. 더블이면 그 수만큼 나가지만 다시 굴리지는 않아요. 세 번째 실패하면 그 수만큼 그냥 나가요. 갇혀 있어도 통행료는 받아요.</li>
+            <li>
+              무인도: 멈추면 갇혀요 (그냥 지나가는 건 괜찮아요). 다음 차례부터 기금에 100을 내고 평소처럼 굴리거나, 탈출권을 쓰거나, 더블을 노려 굴려요. 더블이면 그 수만큼 나가지만 다시 굴리지는 않아요. 세 번째 실패하면 그 수만큼 그냥 나가요. 갇혀 있어도 통행료는 받아요.
+              <RuleShot shots={shots} name="island-ko" alt="무인도에 갇힌 준의 차례. 상자에 기금에 100을 내는 버튼과 더블을 노려 굴리는 버튼이 있어요.">
+                무인도에 갇힌 차례: 100을 내고 평소처럼 굴리거나, 더블을 노려 굴려요.
+              </RuleShot>
+            </li>
             <li>사회복지기금: 벌금, 세금, 일부 황금열쇠 돈이 여기 모여요. 멈추면 모인 돈을 모두 가져가요.</li>
-            <li>세계여행: 다음 차례에 주사위 대신 원하는 칸으로 날아가요. 출발을 지나면 월급을 받아요. 여기 멈추면 더블 보너스는 끝나요.</li>
+            <li>
+              세계여행: 다음 차례에 주사위 대신 원하는 칸으로 날아가요. 출발을 지나면 월급을 받아요. 여기 멈추면 더블 보너스는 끝나요.
+              <RuleShot shots={shots} name="tour-ko" alt="세계여행 칸에 있는 소라의 차례. 게임판에서 상하이 칸을 골랐고, 상자에 상하이로 날아가기 버튼이 있어요.">
+                세계여행 다음 차례: 갈 칸을 누르고 날아가기를 눌러요.
+              </RuleShot>
+            </li>
           </ul>
         ),
       },
@@ -90,7 +122,15 @@ export const rulebook: Rulebook = {
             <li>통행료 = 땅값 ÷ 10 × 단계별 배수. 땅만 1, 집 1채 3, 2채 8, 3채 16, 호텔 26. 같은 색 도시를 모두 가진 주인은 통행료가 두 배예요.</li>
             <li>건물 팔기: 한 단계씩 은행에 지은 값의 절반에 팔아요.</li>
             <li>저당: 건물 없는 도시를 땅값의 절반에 저당 잡혀요. 풀 때는 빌린 돈에 10%를 더 내요.</li>
-            <li>낼 돈이 모자라면 건물을 팔고 저당을 잡혀 마련한 뒤 내요. 모두 팔아도 모자라면 파산이에요. 모든 건물과 도시를 은행에 정리하고, 그 돈은 빚진 사람에게 순서대로 가요. 도시는 다시 은행 땅이 돼요.</li>
+            <li>
+              낼 돈이 모자라면 건물을 팔고 저당을 잡혀 마련한 뒤 내요. 모두 팔아도 모자라면 파산이에요. 모든 건물과 도시를 은행에 정리하고, 그 돈은 빚진 사람에게 순서대로 가요. 도시는 다시 은행 땅이 돼요.
+              <RuleShot shots={shots} name="debt-ko" alt="민아가 통행료 288을 내야 하는데 현금이 모자란 화면. 모두 정리하면 310까지 마련할 수 있다는 안내와 하노이 카드의 저당 버튼이 보여요.">
+                예시: 현금 250으로는 288을 낼 수 없어요. 내 도시 카드를 열어 저당을 잡히거나 건물을 판 뒤 내요.
+              </RuleShot>
+              <RuleShot shots={shots} name="bankrupt-ko" alt="소라가 호텔이 있는 취리히에서 통행료 780을 내야 하는데, 모두 팔아도 모자라 파산 버튼이 나온 화면.">
+                모두 팔고 저당 잡혀도 모자라면 파산이에요.
+              </RuleShot>
+            </li>
           </ul>
         ),
       },
@@ -102,7 +142,12 @@ export const rulebook: Rulebook = {
             <li>내 차례에 (굴리기 전이나 차례를 마치기 전) 다른 한 사람에게 거래를 제안할 수 있어요. 한 차례에 3번까지.</li>
             <li>도시와 현금을 주고받아요. 건물이 있는 도시도 돼요: 건물은 같은 단계 그대로 도시와 함께 새 주인에게 넘어가고, 통행료도 새 주인이 받아요. 저당은 도시와 함께 넘어가요 (저당 잡힌 도시에는 건물이 없어요).</li>
             <li>거래 창과 받은 제안에는 도시마다 건물 단계와 지금 통행료가 나와요. 같은 색 그룹을 모두 가지면 통행료가 두 배가 되는 것도 새 주인을 따라가요.</li>
-            <li>상대가 받아들이면 바로 바뀌고, 거절하면 아무 일도 없어요.</li>
+            <li>
+              상대가 받아들이면 바로 바뀌고, 거절하면 아무 일도 없어요.
+              <RuleShot shots={shots} name="trade-ko" alt="민아가 받은 거래 제안. 다나가 크라쿠프와 100을 주고 리마를 달라고 했고, 받아들이기와 거절 버튼이 있어요.">
+                받은 제안: 주고받는 도시와 현금을 보고 받아들이거나 거절해요.
+              </RuleShot>
+            </li>
           </ul>
         ),
       },
@@ -181,10 +226,30 @@ export const rulebook: Rulebook = {
             <li>
               Deal with the space you land on.
               <ul>
-                <li>A city nobody owns: you may buy it at its price. If you don’t, nothing happens (there is no auction).</li>
-                <li>Your own city: you may build, one step at a time: 1, 2, 3 houses, then a hotel. Several steps at once is fine. Not on the turn you buy it: building starts the next time you land there.</li>
-                <li>Someone else’s city: pay the toll. A mortgaged city charges nothing.</li>
-                <li>Golden key: draw the top card and do what it says. It goes back under the pile, except the four keepers (island pass, VIP pass, builder’s coupon, air miles), which you keep until you use them.</li>
+                <li>
+                  A city nobody owns: you may buy it at its price. If you don’t, nothing happens (there is no auction).
+                  <RuleShot shots={shots} name="buy-en" alt="Sora has stopped on Hong Kong, which nobody owns. The box shows its price with Buy and Pass buttons.">
+                    Stop on a city nobody owns: buy it at its price, or let it go.
+                  </RuleShot>
+                </li>
+                <li>
+                  Your own city: you may build, one step at a time: 1, 2, 3 houses, then a hotel. Several steps at once is fine. Not on the turn you buy it: building starts the next time you land there.
+                  <RuleShot shots={shots} name="build-en" alt="Dana has stopped again on Porto, her city with one house. The box has Build and Done building buttons.">
+                    Back on your own city on a later turn: build, one step at a time.
+                  </RuleShot>
+                </li>
+                <li>
+                  Someone else’s city: pay the toll. A mortgaged city charges nothing.
+                  <RuleShot shots={shots} name="toll-en" alt="Mina rolled 3 and 3 onto Jun’s Oslo. A line says she paid Jun a toll of 288 in Oslo (Jun’s Oslo, Dublin and Vienna share one colour), and the box says to roll again for the doubles.">
+                    The example: Jun owns Oslo, Dublin and Vienna, so the toll doubles to 288. It was a double, so Mina rolls again.
+                  </RuleShot>
+                </li>
+                <li>
+                  Golden key: draw the top card and do what it says. It goes back under the pile, except the four keepers (island pass, VIP pass, builder’s coupon, air miles), which you keep until you use them.
+                  <RuleShot shots={shots} name="key-en" alt="Dana stopped on a golden key space and drew the street magician card, with buttons to take 50, or roll one die to win 200 or pay 100.">
+                    When a golden key card offers a choice, the box shows a button for each option.
+                  </RuleShot>
+                </li>
                 <li>Travel tax: pay 100 into the charity fund.</li>
               </ul>
             </li>
@@ -198,9 +263,19 @@ export const rulebook: Rulebook = {
         title: 'The corners',
         body: (
           <ul>
-            <li>Desert island: landing here strands you (passing by is fine). From your next turn, pay 100 into the fund and roll as usual, use a pass, or roll for doubles. Doubles move you off by that roll, without a roll again. After the third miss you move off by that roll anyway. You still collect tolls while stranded.</li>
+            <li>
+              Desert island: landing here strands you (passing by is fine). From your next turn, pay 100 into the fund and roll as usual, use a pass, or roll for doubles. Doubles move you off by that roll, without a roll again. After the third miss you move off by that roll anyway. You still collect tolls while stranded.
+              <RuleShot shots={shots} name="island-en" alt="Jun’s turn, stranded on the desert island. The box has a button to pay 100 into the fund and one to roll for doubles.">
+                A turn on the island: pay 100 and roll as usual, or roll for doubles.
+              </RuleShot>
+            </li>
             <li>Charity fund: fines, the tax and some golden key payments collect here. Land on it to take the whole fund.</li>
-            <li>World tour: next turn, instead of rolling, fly to any space. Passing Start pays the salary. Landing here ends a doubles run.</li>
+            <li>
+              World tour: next turn, instead of rolling, fly to any space. Passing Start pays the salary. Landing here ends a doubles run.
+              <RuleShot shots={shots} name="tour-en" alt="Sora’s turn at the world tour airport: Shanghai is picked on the board, and the box has a Fly to Shanghai button.">
+                The turn after the world tour: tap the space to go to, then Fly.
+              </RuleShot>
+            </li>
           </ul>
         ),
       },
@@ -229,7 +304,15 @@ export const rulebook: Rulebook = {
             <li>Toll = land price ÷ 10 × the step’s multiplier: land 1, one house 3, two 8, three 16, hotel 26. An owner of every city in a colour group charges double.</li>
             <li>Selling: building steps go back to the bank one at a time for half what they cost.</li>
             <li>Mortgage: a city without buildings can be mortgaged for half its price. Lifting it costs the loan plus 10 %.</li>
-            <li>If you owe more cash than you have, sell and mortgage until you can pay, then pay. If even selling everything falls short, you are bankrupt: everything is sold to the bank, the money goes to whoever you owe, in order, and your cities go back to the bank.</li>
+            <li>
+              If you owe more cash than you have, sell and mortgage until you can pay, then pay. If even selling everything falls short, you are bankrupt: everything is sold to the bank, the money goes to whoever you owe, in order, and your cities go back to the bank.
+              <RuleShot shots={shots} name="debt-en" alt="Mina owes a toll of 288 and is short of cash. The box says she can raise 310 in all, and the card of her city Hanoi is open with its Mortgage button.">
+                The example: 250 in cash cannot cover 288. Open your city’s card to mortgage it or sell buildings, then pay.
+              </RuleShot>
+              <RuleShot shots={shots} name="bankrupt-en" alt="Sora owes 780 for Zurich with a hotel; even selling everything cannot cover it, and the Declare bankruptcy button shows.">
+                When even selling and mortgaging everything is not enough, you are bankrupt.
+              </RuleShot>
+            </li>
           </ul>
         ),
       },
@@ -241,7 +324,12 @@ export const rulebook: Rulebook = {
             <li>On your turn (before you roll, or before you end it) you may make one other player an offer, up to 3 offers a turn.</li>
             <li>Offers swap cities and cash. A city with buildings can be traded too: the buildings go with it to the new owner at the same level, and so does its toll. A mortgage goes with its city (a mortgaged city has no buildings).</li>
             <li>The offer form and the offer box show each city’s building level and its toll now. Doubling for a whole colour group follows the new owner.</li>
-            <li>If they accept, the swap happens at once; if they decline, nothing changes.</li>
+            <li>
+              If they accept, the swap happens at once; if they decline, nothing changes.
+              <RuleShot shots={shots} name="trade-en" alt="The offer Mina received: Dana gives Kraków and 100 for Lima, with Accept and Decline buttons.">
+                An offer you receive: check the cities and cash each side gives, then accept or decline.
+              </RuleShot>
+            </li>
           </ul>
         ),
       },

@@ -1,4 +1,6 @@
 import type { Rulebook } from '../../ui/gameClient.ts';
+import { RuleShot } from '../../ui/RuleShot.tsx';
+import { shots } from './shots/index.ts';
 
 /** The Great Dalmuti, in our own words. Every rule here is what engine.ts does. */
 export const rulebook: Rulebook = {
@@ -29,9 +31,17 @@ export const rulebook: Rulebook = {
             <ul>
               <li>혁명: 이번 판은 세금이 없어요.</li>
               <li>대혁명: 큰 농노가 혁명을 외치면 모든 계급이 뒤집혀요. 큰 농노가 큰 달무티, 작은 농노가 작은 달무티가 되는 식이고, 세금도 없어요.</li>
-              <li>혁명은 선택이에요. 외치지 않으면 평소처럼 세금을 내요.</li>
+              <li>
+                혁명은 선택이에요. 외치지 않으면 평소처럼 세금을 내요.
+                <RuleShot shots={shots} name="revolution-ko" alt="판 처음의 화면. 내 손패에 광대 두 장이 있어서 혁명 외치기 버튼과 아니요, 그냥 할게요 버튼이 함께 보여요.">
+                  광대 두 장을 받은 테오: 혁명을 외칠지, 외치지 않고 확인할지 골라요.
+                </RuleShot>
+              </li>
             </ul>
             <p>세금: 큰 농노는 가장 좋은 카드(가장 낮은 숫자) 2장을 큰 달무티에게, 작은 농노는 가장 좋은 카드 1장을 작은 달무티에게 바쳐요. 바치는 카드는 자동으로 정해지고, 광대는 13으로 치기 때문에 바쳐지지 않아요. 그다음 두 달무티는 손패에서 아무 카드나 같은 장수만큼 골라 돌려줘요 (받은 카드를 그대로 돌려줘도 돼요). 바친 사람과 받은 사람만 어떤 카드가 오갔는지 알아요.</p>
+            <RuleShot shots={shots} name="tax-ko" alt="세금 단계에서 큰 달무티 미나의 화면. 큰 농노에게서 받은 카드가 안내되고, 손패에서 12 두 장이 골라져 있고 돌려주기 버튼이 켜져 있어요.">
+              큰 달무티는 큰 농노의 가장 좋은 카드 두 장을 받고, 돌려줄 카드 두 장을 골라요(여기서는 12 두 장).
+            </RuleShot>
           </>
         ),
       },
@@ -42,9 +52,19 @@ export const rulebook: Rulebook = {
           <ol>
             <li>큰 달무티가 먼저 내요. 같은 숫자 카드를 원하는 장수만큼 한 묶음으로 내요 (예: 9 세 장).</li>
             <li>다음 사람부터 계급 순서대로, 같은 장수이면서 더 낮은 숫자의 묶음을 내거나 패스해요. 같은 숫자는 낼 수 없어요.</li>
-            <li>광대는 다른 카드와 함께 내면 그 숫자가 돼요 (7 두 장과 광대 한 장은 7 세 장). 광대만 내면 13이에요. 광대 두 장만 내면 13 두 장이에요.</li>
+            <li>
+              광대는 다른 카드와 함께 내면 그 숫자가 돼요 (7 두 장과 광대 한 장은 7 세 장). 광대만 내면 13이에요. 광대 두 장만 내면 13 두 장이에요.
+              <RuleShot shots={shots} name="follow-ko" alt="테오의 차례. 테이블에 준의 10 두 장이 있고, 테오가 6 더미를 한 번 눌러 6 한 장과 광대가 함께 골라졌어요. 내기 버튼이 켜져 있어요.">
+                예시의 테오 차례: 10 두 장 위에, 6 한 장과 광대를 함께 내서 6 두 장이 돼요. 쓸 수 없는 더미는 흐리게 꺼져요.
+              </RuleShot>
+            </li>
             <li>패스해도 그 묶음에서 빠지는 건 아니에요. 다시 차례가 오면 낼 수 있어요.</li>
-            <li>마지막으로 낸 사람을 뺀 나머지가 모두 잇달아 패스하면 테이블을 치우고, 마지막으로 낸 사람이 새로 먼저 내요. 그 사람이 이미 손패를 다 냈다면 다음 순서의 사람이 먼저 내요.</li>
+            <li>
+              마지막으로 낸 사람을 뺀 나머지가 모두 잇달아 패스하면 테이블을 치우고, 마지막으로 낸 사람이 새로 먼저 내요. 그 사람이 이미 손패를 다 냈다면 다음 순서의 사람이 먼저 내요.
+              <RuleShot shots={shots} name="trick-end-ko" alt="준의 3 두 장 뒤로 모두 패스해서 테이블을 치우는 화면. 계급 목록에 각자 패스가 표시돼요.">
+                준의 3 두 장 뒤로 모두 잇달아 패스했어요: 테이블을 치우고 준이 새로 먼저 내요.
+              </RuleShot>
+            </li>
             <li>손패를 다 낸 사람은 나가고, 차례에서 빠져요. 한 사람만 카드를 들고 남으면 판이 끝나요.</li>
           </ol>
         ),
@@ -56,6 +76,9 @@ export const rulebook: Rulebook = {
           <>
             <p>나간 순서가 다음 판의 계급이에요. 처음 나간 사람이 큰 달무티, 마지막까지 남은 사람이 큰 농노가 돼요.</p>
             <p>나갈 때 아직 카드를 들고 있는 사람 수만큼 점수를 얻어요. 그래서 5명이면 1등 4점, 2등 3점, 3등 2점, 4등 1점, 마지막 0점이에요.</p>
+            <RuleShot shots={shots} name="hand-end-ko" alt="판이 끝난 화면. 계급 목록이 나간 순서로 바뀌어 다음 판의 계급과 이번 판 점수를 보여 줘요.">
+              판이 끝나면 나간 순서가 다음 판의 계급이 되고, 점수가 더해져요.
+            </RuleShot>
             <p>방장이 정한 판 수(3, 5, 8)를 마치면 끝나요. 점수가 가장 많은 사람이 이기고, 점수가 같으면 마지막 판에서 먼저 나간 사람이 앞서요.</p>
           </>
         ),
@@ -121,9 +144,17 @@ export const rulebook: Rulebook = {
             <ul>
               <li>Revolution: no taxes this hand.</li>
               <li>Greater revolution: when the Greater Peon calls it, every rank flips. The Greater Peon becomes Greater Dalmuti, the Lesser Peon becomes Lesser Dalmuti and so on, and there are no taxes.</li>
-              <li>Calling is optional. If nobody calls, taxes are paid as usual.</li>
+              <li>
+                Calling is optional. If nobody calls, taxes are paid as usual.
+                <RuleShot shots={shots} name="revolution-en" alt="The start of a hand: your hand holds both Jesters, so a Call a revolution button shows next to No, play normally.">
+                  Theo was dealt both Jesters: call a revolution, or confirm without one.
+                </RuleShot>
+              </li>
             </ul>
             <p>Taxes: the Greater Peon hands their two best cards (lowest numbers) to the Greater Dalmuti, and the Lesser Peon hands their best card to the Lesser Dalmuti. The cards paid are chosen automatically; a Jester counts as 13 here, so it is never paid. Then each Dalmuti gives back the same number of cards of their choice (even the ones they just got). Only the two players in each exchange see which cards changed hands.</p>
+            <RuleShot shots={shots} name="tax-en" alt="Taxes, seen by Mina, the Greater Dalmuti: a line names the cards the Greater Peon paid, two 12s are selected in her hand and the Give back button is on.">
+              The Greater Dalmuti receives the Greater Peon’s two best cards and picks two to give back (here two 12s).
+            </RuleShot>
           </>
         ),
       },
@@ -134,9 +165,19 @@ export const rulebook: Rulebook = {
           <ol>
             <li>The Greater Dalmuti leads: any number of cards of one number, as one set (say, three 9s).</li>
             <li>In rank order, each next player either plays a set of the same size with a lower number, or passes. An equal number is not enough.</li>
-            <li>A Jester played with other cards takes their number (two 7s and a Jester are three 7s). A Jester on its own is a 13; two Jesters on their own are a pair of 13s.</li>
+            <li>
+              A Jester played with other cards takes their number (two 7s and a Jester are three 7s). A Jester on its own is a 13; two Jesters on their own are a pair of 13s.
+              <RuleShot shots={shots} name="follow-en" alt="Theo’s turn. Jun’s two 10s are on the table; one tap on Theo’s 6 picked the 6 and a Jester together, and the Play button is on.">
+                Theo’s turn in the example: a 6 with a Jester counts as two 6s, lower than the two 10s. Piles that fit no play are greyed out.
+              </RuleShot>
+            </li>
             <li>Passing does not take you out of the trick: when your turn comes round again you may play.</li>
-            <li>When everyone except the last player to play has passed in a row, the table is cleared and that player leads a new set. If they have already gone out, the next player in order leads.</li>
+            <li>
+              When everyone except the last player to play has passed in a row, the table is cleared and that player leads a new set. If they have already gone out, the next player in order leads.
+              <RuleShot shots={shots} name="trick-end-en" alt="Everyone passed after Jun’s two 3s, and the table is being cleared. The rank list shows each pass.">
+                Everyone else passed in a row after Jun’s two 3s: the table is cleared and Jun leads again.
+              </RuleShot>
+            </li>
             <li>A player who plays their last card goes out and is skipped from then on. When only one player still holds cards, the hand ends.</li>
           </ol>
         ),
@@ -148,6 +189,9 @@ export const rulebook: Rulebook = {
           <>
             <p>The order of going out is the next hand’s ranking: first out becomes Greater Dalmuti, the player left holding cards becomes Greater Peon.</p>
             <p>When you go out you score one point for every player still holding cards. With 5 players that is 4, 3, 2, 1 and 0 points.</p>
+            <RuleShot shots={shots} name="hand-end-en" alt="The end of a hand: the rank list now follows the order of going out, the next hand’s ranks, with each player’s points.">
+              When the hand ends, the order of going out becomes the next hand’s ranks and the points are added.
+            </RuleShot>
             <p>The game ends after the host’s number of hands (3, 5 or 8). The most points wins; on equal points, whoever went out earlier in the last hand places higher.</p>
           </>
         ),
