@@ -4,6 +4,7 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: V, the chip is the one piece we draw ourselves; it uses the loud pair so it reads as the game's currency in every theme */
 /* Every rule is scoped under .nt (the game's prefix) and paints only with the shared tokens, so all three themes work. */
 .nt {
+  position: relative;
   display: grid;
   gap: var(--space-md);
   min-width: 0;
@@ -64,12 +65,6 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
-.nt-chip.big {
-  min-width: 56px;
-  height: 56px;
-  font-size: var(--text-xl);
-  box-shadow: inset 0 0 0 5px color-mix(in oklab, var(--color-loud-ink) 18%, transparent);
-}
 .nt-chip.hidden {
   background: var(--color-paper-3);
   color: var(--color-muted);
@@ -78,6 +73,122 @@
 [data-theme='rulebook'] .nt-chip,
 [data-theme='arcade'] .nt-chip {
   font-weight: 400;
+}
+
+/* ---------------------------------------------------------------- chips you can see (chips.tsx)
+ * A pile is stacks of four tokens side by side; past twelve it turns into one stack with the count on
+ * its top chip. Chips are the plus points, so they keep the loud pair (the game's currency) in every theme. */
+.nt-pile {
+  --tok: 30px;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(var(--tok) * 0.12);
+  min-width: var(--tok);
+  min-height: calc(var(--tok) * 1.66);
+}
+.nt-pile.sm {
+  --tok: 22px;
+  min-height: calc(var(--tok) * 1.66);
+}
+.nt-stack {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.nt-stack > .nt-token + .nt-token {
+  margin-bottom: calc(var(--tok) * -0.78);
+}
+.nt-token,
+.nt-fly-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tok, 30px);
+  height: var(--tok, 30px);
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-loud);
+  color: var(--color-loud-ink);
+  border: 1.5px solid color-mix(in oklab, var(--color-loud) 62%, var(--color-ink));
+  box-shadow:
+    inset 0 0 0 calc(var(--tok, 30px) * 0.12) color-mix(in oklab, var(--color-loud-ink) 16%, transparent),
+    0 1px 0 color-mix(in oklab, var(--color-loud) 50%, var(--color-ink));
+  font-family: var(--font-figure);
+  font-weight: 800;
+  font-size: calc(var(--tok) * 0.46);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.nt-token.ghost {
+  background: none;
+  border: var(--rule-hair) dashed var(--color-rule-2);
+  box-shadow: none;
+}
+.nt-pile.compact .nt-stack > .nt-token:last-child {
+  font-size: calc(var(--tok) * 0.5);
+}
+[data-theme='rulebook'] .nt-token,
+[data-theme='arcade'] .nt-token {
+  font-weight: 400;
+}
+/* The chip that just flew in pops into the pile when it lands (the flight is FLIGHT_MS in chips.tsx). */
+.nt-token.arriving {
+  animation: nt-land 240ms cubic-bezier(0.3, 1.5, 0.5, 1) 520ms both;
+}
+@keyframes nt-land {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.nt-pot-count {
+  font-family: var(--font-figure);
+  font-weight: 800;
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* The flying pieces: decoration on top of the table, never in the way. */
+.nt-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 5;
+}
+.nt-fly-chip,
+.nt-fly-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.nt-fly-card {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 56px;
+  border: var(--rule-hair) solid var(--color-face-edge);
+  border-radius: var(--radius-face);
+  background: var(--color-face);
+  color: var(--color-face-ink);
+  box-shadow: var(--shadow-face);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt-token.arriving {
+    animation: none;
+  }
+  .nt-fx {
+    display: none;
+  }
 }
 
 /* ---------------------------------------------------------------- the decision */

@@ -57,7 +57,7 @@ export const scenes: Scene<State>[] = [
     clip: '.felt',
   },
   {
-    // The example's end: Theo holds 9, 22, 23, 24 and 31 with 8 chips: 9 + 22 + 31 - 8 = 54.
+    // The example's end: Theo holds −9, −22, −23, −24 and −31 with 8 chips: −62 + 8 = −54.
     id: 'game-end',
     players: 5,
     me: THEO,

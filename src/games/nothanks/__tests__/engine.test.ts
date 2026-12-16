@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { rankByScore } from '../../../core/engine.ts';
 import { seeded } from '../../../core/random.ts';
 import engine, { type State, cardPoints, runs, startChips, total } from '../engine.ts';
 
@@ -57,9 +58,10 @@ describe('No Thanks! scoring', () => {
     expect(cardPoints([10, 11, 13, 14, 15, 35])).toBe(10 + 13 + 35);
   });
 
-  it('subtracts chips', () => {
-    expect(total([27, 28, 29, 30], 8)).toBe(19);
-    expect(total([], 11)).toBe(-11);
+  it('counts cards as minus and chips as plus (the Korean edition), so a total is usually below zero', () => {
+    expect(total([27, 28, 29, 30], 8)).toBe(-19);
+    expect(total([], 11)).toBe(11);
+    expect(total([35], 0)).toBe(-35);
   });
 });
 
@@ -132,16 +134,44 @@ describe('No Thanks! turns', () => {
 describe('No Thanks! result', () => {
   const finished = (cards: number[][], chips: number[]): State => ({ ...start(cards.length), deck: [], card: null, pot: 0, phase: 'done', cards, chips });
 
-  it('ranks the lowest total first, with chips subtracted', () => {
+  it('ranks the highest total first: chips plus, cards minus', () => {
     const s = finished([[27, 28, 29, 30], [3, 5], [35]], [8, 2, 20]);
-    // totals: 27-8=19, 8-2=6, 35-20=15
+    // totals: 8-27=-19, 2-8=-6, 20-35=-15
     const r = engine.result(s)!;
-    expect(r.standings.map((x) => [x.seat, x.score, x.rank])).toEqual([
-      [1, 6, 1],
-      [2, 15, 2],
-      [0, 19, 3],
+    expect(r.standings.map((x) => [x.seat, x.score, x.rank, x.note])).toEqual([
+      [1, -6, 1, '8/2'],
+      [2, -15, 2, '35/20'],
+      [0, -19, 3, '27/8'],
     ]);
     expect(r.scoreLabel).toBe('score.nothanks');
+  });
+
+  it('picks the same winners and places as the old rule (card points minus chips, lowest wins)', () => {
+    const random = seeded('ranks');
+    for (let n = 0; n < 300; n++) {
+      const seats = 3 + Math.floor(random() * 5);
+      const cards = Array.from({ length: seats }, () => [...new Set(Array.from({ length: Math.floor(random() * 7) }, () => 3 + Math.floor(random() * 33)))].sort((a, b) => a - b));
+      const chips = Array.from({ length: seats }, () => Math.floor(random() * 25));
+      const old = rankByScore(
+        cards.map((h, i) => cardPoints(h) - chips[i]),
+        true,
+      );
+      const now = engine.result(finished(cards, chips))!.standings;
+      expect(now.map((x) => [x.seat, x.rank])).toEqual(old.map((x) => [x.seat, x.rank]));
+      expect(now.map((x) => x.score)).toEqual(old.map((x) => 0 - x.score! || 0));
+    }
+  });
+
+  it('a room saved before the sign change (state only, no totals in it) loads with minus totals and the same winner', () => {
+    // A finished game exactly as the old server wrote it to disk: cards and chips, no scores.
+    const saved = JSON.parse(JSON.stringify(finished([[20, 21, 35], [4, 16], [7, 34]], [5, 3, 8]))) as State;
+    const r = engine.result(saved)!;
+    expect(r.standings.map((x) => [x.seat, x.score, x.rank])).toEqual([
+      [1, -17, 1],
+      [2, -33, 2],
+      [0, -50, 3],
+    ]);
+    expect(engine.view(saved, 0).scores).toEqual([-50, -17, -33]);
   });
 
   it('equal totals share the place', () => {

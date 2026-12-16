@@ -8,9 +8,11 @@
  * onto it ("No thanks!") and the turn passes on, or takes the card with every
  * chip on it; then the next card is turned up and the same player decides
  * again. A player with no chips must take. When the last card is taken the
- * game ends: each run of consecutive numbers counts only its lowest card, the
- * chips in hand count minus one each, and the lowest total wins (equal totals
- * share the place).
+ * game ends. Scores follow the Korean edition (마이너스 경매): every card is
+ * minus its number, a run of consecutive numbers counts only the card closest
+ * to zero (its smallest number), each chip in hand is plus one, and the
+ * highest total wins (equal totals share the place). This ranks players exactly
+ * as the original "card points minus chips, lowest wins" does.
  */
 import { type GameEngine, type GameResult, err, ok, rankByScore } from '../../core/engine.ts';
 import { randomInt, shuffle } from '../../core/random.ts';
@@ -91,11 +93,15 @@ export function runs(cards: number[]): number[][] {
   return out;
 }
 
-/** What the cards count: the lowest card of each run, added up. */
+/** What the cards cost, as a positive number: the smallest card of each run, added up. Scores count it as minus. */
 export const cardPoints = (cards: number[]) => runs(cards).reduce((sum, r) => sum + r[0], 0);
 
-/** The final total: card points minus chips. Lowest wins. */
-export const total = (cards: number[], chips: number) => cardPoints(cards) - chips;
+/**
+ * The total: chips (plus one each) minus card points, so usually below zero. Highest wins.
+ * Saved rooms keep no totals, only cards and chips, so a room saved under the old sign
+ * (cards minus chips, lowest wins) computes the new totals on load with the same ranking.
+ */
+export const total = (cards: number[], chips: number) => chips - cardPoints(cards);
 
 const insert = (cards: number[], c: number) => [...cards, c].sort((a, b) => a - b);
 
@@ -218,11 +224,8 @@ const engine: GameEngine<State, Action, View, Options> = {
 
   result(s): GameResult | null {
     if (s.phase !== 'done') return null;
-    // The note carries "card points/chips" so the results table can show how each total came about.
-    const standings = rankByScore(
-      s.cards.map((h, i) => total(h, s.chips[i])),
-      true,
-    ).map((st) => ({ ...st, note: `${cardPoints(s.cards[st.seat])}/${s.chips[st.seat]}` }));
+    // The note carries "card points/chips" (both as positive counts) so the results table can show how each total came about.
+    const standings = rankByScore(s.cards.map((h, i) => total(h, s.chips[i]))).map((st) => ({ ...st, note: `${cardPoints(s.cards[st.seat])}/${s.chips[st.seat]}` }));
     return { standings, scoreLabel: 'score.nothanks' };
   },
 

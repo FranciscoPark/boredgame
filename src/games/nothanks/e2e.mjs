@@ -60,6 +60,10 @@ export default async function nothanks(t) {
       const v = t.lastRoom(others[0]).game;
       t.check(v.last?.kind === 'pass' && v.last.seat === seatOf(p) && v.chips === null, `${p.name} said no thanks: the others see the chip go on the card, not how many ${p.name} has left`);
       t.check((await others[0].page.textContent(`[data-testid="nt-chips-${seatOf(p)}"]`)).trim() === '?', 'other chip counts show as a question mark');
+      const pile = await others[0].page.$eval('[data-testid="nt-pot-pile"]', (el) => [Number(el.dataset.count), el.querySelectorAll('.nt-token:not(.ghost)').length]);
+      t.check(pile[0] === v.pot && (v.pot > 12 ? pile[1] === 5 : pile[1] === v.pot), `the chips on the card are drawn as a pile (${pile[1]} tokens for ${v.pot} chips)`);
+      const face = await others[0].page.textContent('[data-testid="nt-card"]');
+      t.check(face.trim() === `\u2212${v.card}`, `the card on offer reads as minus points (${face.trim()})`);
       passed = true;
     }
     if (!passed) await ana.page.waitForTimeout(150);
@@ -129,11 +133,18 @@ export default async function nothanks(t) {
   const standings = over.result.standings;
   t.check(standings.length === 5 && standings[0].rank === 1, 'everyone is ranked, a winner first');
   t.check(
-    standings.every((s) => s.score === g.scores[s.seat]) && standings.every((s, i) => i === 0 || standings[i - 1].score <= s.score),
-    'totals match the table and the lowest total ranks first',
+    standings.every((s) => s.score === g.scores[s.seat]) && standings.every((s, i) => i === 0 || standings[i - 1].score >= s.score),
+    'totals match the table and the highest total (chips plus, cards minus) ranks first',
   );
   const note = await ana.page.textContent(`[data-testid="standing-${standings[0].seat}"]`);
-  t.check(/cards -?\d+, chips \d+/.test(note), `the results explain each total (${note.trim()})`);
+  t.check(/cards (\u2212\d+|0), chips (\+\d+|0)/.test(note), `the results explain each total with its signs (${note.trim()})`);
+  const neg = standings.find((s) => s.score < 0);
+  if (neg) {
+    const row = await ana.page.textContent(`[data-testid="standing-${neg.seat}"] td.num`);
+    t.check(row.trim() === `\u2212${-neg.score}`, `a total below zero is written with a real minus sign (${row.trim()})`);
+  }
+  const ascii = await ana.page.evaluate(() => [...document.querySelectorAll('[data-testid="nt"], [data-testid="results"]')].map((e) => e.innerText).join(' '));
+  t.check(!/(^|[\s(])-\d/.test(ascii), 'no number on the table or the results uses a hyphen as its minus sign');
   const heading = await ana.page.textContent('#results-head');
   t.check(/wins!|Shared win/.test(heading), `results heading: ${heading}`);
   await t.shot(ana, 'nothanks-results');

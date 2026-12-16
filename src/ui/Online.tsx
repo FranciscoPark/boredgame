@@ -7,6 +7,7 @@ import type { GameClient } from './gameClient.ts';
 import { gameMeta } from './games.ts';
 import { TopBar } from './Home.tsx';
 import { Icon } from './Icon.tsx';
+import { num } from './number.ts';
 import { type GameText, type T, hasKey, useI18n } from './i18n.ts';
 import { go, useTitle } from './nav.ts';
 import { LanguageSwitch, Prefs, ThemeSwitch } from './Prefs.tsx';
@@ -1010,7 +1011,7 @@ function Results({ room, client, send, t }: { room: RoomView; client: GameClient
                   {s.seat === room.you && <span className="chip you">{t('lobby.you')}</span>}
                   {note && <small className="hint"> {note}</small>}
                 </td>
-                {result.standings.some((x) => x.score !== undefined) && <td className="num">{s.score ?? ''}</td>}
+                {result.standings.some((x) => x.score !== undefined) && <td className="num">{s.score === undefined ? '' : num(s.score)}</td>}
                 {showWins && <td className="num">{room.tally.find((r) => r.name === seat?.name)?.wins ?? 0}</td>}
               </tr>
             );
