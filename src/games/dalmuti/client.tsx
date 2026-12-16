@@ -342,6 +342,8 @@ export default defineGame<View, Options>({
   Screen,
   Options: OptionsForm,
   rulebook,
+  // The seating draw ranks the table, and play goes round in rank order: the seat strip follows it.
+  playOrder: (v) => v.order,
   text: {
     en: {
       'dal.hand': 'Hand {n} of {of}',

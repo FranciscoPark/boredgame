@@ -124,6 +124,12 @@ export default async function sixnimmt(t) {
   for (const p of [ana, bo, cy]) await p.page.waitForSelector('[data-testid="sn"]');
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computer players)');
   t.check((await ana.page.$$('.sn-row')).length === 4, 'four rows start the table');
+  // Every start draws a new play order and reseats everyone in it, so a player's seat is read from their own room
+  // view, never assumed from the join order.
+  const seatOf = (p) => t.lastRoom(p).you;
+  const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
+  t.check(strip.length === 5 && strip.every((id, i) => id === `table-seat-${i}`), `the seat strip lists the players in play order (${strip.join(', ')})`);
+  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the drawn play order');
 
   // Hidden hands: each browser only ever receives its own hand.
   const hands = [ana, bo, cy].map((p) => t.lastRoom(p).game.hand);
@@ -143,7 +149,7 @@ export default async function sixnimmt(t) {
   const anaCard = hands[0][0];
   await ana.page.click(`[data-testid="sn-card-${anaCard}"]`);
   await ana.page.click('[data-testid="sn-play"]');
-  const boSaw = await until(() => games(bo).find((g) => g.picked[0]), 10000);
+  const boSaw = await until(() => games(bo).find((g) => g.picked[seatOf(ana)]), 10000);
   t.check(boSaw && boSaw.myPick === null && boSaw.queue.length === 0, 'the others see that Ana chose, not what');
 
   // Bo and Cy play; anyone whose card is lower than every row takes a row through the row buttons.
@@ -162,24 +168,25 @@ export default async function sixnimmt(t) {
   t.check(games(ana).some((g) => g.round === 1 && g.turn === 0 && g.phase === 'reveal' && g.queue.length === 5), 'all five cards were shown together before placing');
 
   // Cy drops mid-game. The others play; after the away wait the computer moves for Cy.
+  const cySeat = seatOf(cy);
   await cy.page.close();
-  await ana.page.waitForSelector('[data-testid="away-2"]');
+  await ana.page.waitForSelector(`[data-testid="away-${cySeat}"]`);
   t.check(true, 'the table shows Cy as away');
-  t.check(!latest(ana).game.picked[2], 'Cy still owes a card for turn 2');
+  t.check(!latest(ana).game.picked[cySeat], 'Cy still owes a card for turn 2');
   const moved = await drive([ana, bo], () => games(ana).some((g) => g.round === 1 && g.turn === 1 && g.phase !== 'pick'), 60000);
   if (!moved) await explain([ana, bo]);
   t.check(moved, 'the computer played for Cy when the wait ran out; turn 2 was revealed');
 
   // The host hands Cy's seat to the computer; Cy comes back on the same device and takes it back.
-  await ana.page.click('[data-testid="bot-seat-2"]');
-  await ana.page.waitForSelector('[data-testid="botctl-2"]');
+  await ana.page.click(`[data-testid="bot-seat-${cySeat}"]`);
+  await ana.page.waitForSelector(`[data-testid="botctl-${cySeat}"]`);
   t.check(true, 'the host handed the away seat to the computer');
   cy.attach(await cy.ctx.newPage());
   await cy.page.goto(`${t.base}/?room=${code}`);
   await cy.page.waitForSelector('[data-testid="reclaim"]');
   t.check(true, 'Cy rejoined the same seat from the room link');
   await cy.page.click('[data-testid="reclaim"]');
-  await ana.page.waitForSelector('[data-testid="botctl-2"]', { state: 'detached' });
+  await ana.page.waitForSelector(`[data-testid="botctl-${cySeat}"]`, { state: 'detached' });
   t.check(true, 'Cy took the seat back');
   t.check(t.lastRoom(cy).game.hand.length === t.lastRoom(ana).game.hand.length, 'Cy has a hand of the same size as everyone else');
 
@@ -231,10 +238,13 @@ export default async function sixnimmt(t) {
 
   // Rematch: same seats, a new deal.
   await bo.page.click('[data-testid="ready"]');
-  await ana.page.waitForSelector('[data-testid="table-seat-1"] .chip.good');
+  await ana.page.waitForSelector(`[data-testid="table-seat-${seatOf(bo)}"] .chip.good`);
   await ana.page.click('[data-testid="rematch"]');
   await bo.page.waitForSelector('[data-testid="sn"][data-round="1"][data-turn="0"]');
   t.check(t.lastRoom(bo).gameNo === 2 && t.lastRoom(bo).game.hand.length === 10, 'the host started a rematch for everyone');
+  // The rematch draws a new order: everyone is reseated, but each page's own seat is still its own player.
+  for (const p of [ana, bo, cy]) await until(() => t.lastRoom(p)?.gameNo === 2, 10000);
+  t.check([ana, bo, cy].every((p) => t.lastRoom(p).seats[t.lastRoom(p).you].name === p.name), 'after the rematch every player still holds their own seat');
 
   const errors = [ana, bo, cy].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

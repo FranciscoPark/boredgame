@@ -46,7 +46,7 @@ export interface SeatView {
 
 export interface ChatLine {
   id: number;
-  /** Seat of the sender, or -1 for a spectator or a room notice. */
+  /** Seat of the sender (it follows them when the seats are redrawn), or -1 for a spectator, a room notice or a player who left. */
   seat: number;
   name: string;
   text: string;

@@ -107,6 +107,9 @@ export const en = {
   'chat.spectatorsOff': 'The host turned spectator chat off',
 
   'seat.thinking': 'choosing',
+  'order.title': 'Play order',
+  'order.drawn': 'New play order drawn:',
+  'order.first': '{name} goes first.',
   'seat.computerPlays': 'computer plays',
   'seat.handToBot': 'Let the computer play',
   'seat.botPlaying': 'The computer is playing your seat.',

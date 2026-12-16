@@ -25,6 +25,9 @@ export default async function justone(t) {
   await ana.page.click('[data-testid="lobby-start"]');
   for (const p of [ana, bo, cy]) await p.page.waitForSelector('[data-testid="jo"]');
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computers)');
+  const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
+  t.check(strip.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), `the seat strip lists the players in the drawn play order (${strip.join(', ')})`);
+  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the drawn play order announced');
 
   let players = [ana, bo, cy];
   const live = () => players.filter((p) => p.page && !p.page.isClosed());
@@ -130,15 +133,16 @@ export default async function justone(t) {
   // Cy drops mid-game; the others play on, and the computer moves for Cy after the away wait.
   t.check(await playUntil(async () => (game(ana)?.history.length ?? 0) >= 3), 'three cards played');
   const cyFrames = cy.frames.length;
+  const cySeat = seatOf(cy);
   await cy.page.close();
-  await ana.page.waitForSelector('[data-testid="away-2"]');
+  await ana.page.waitForSelector(`[data-testid="away-${cySeat}"]`);
   t.check(true, 'the table shows Cy as away');
   const before = game(ana).history.length;
   t.check(await playUntil(async () => (game(ana)?.history.length ?? 0) >= before + 2, 60000), 'the game went on for two cards with Cy away (the computer wrote, confirmed, judged or guessed for Cy)');
   cy.attach(await cy.ctx.newPage());
   await cy.page.goto(`${t.base}/?room=${code}`);
   await cy.page.waitForSelector('[data-testid="jo"]');
-  t.check(seatOf(cy) === 2 && cy.frames.length > cyFrames, 'Cy came back to the same seat from the room link');
+  t.check(seatOf(cy) === cySeat && cy.frames.length > cyFrames, 'Cy came back to the same seat from the room link');
 
   // A look at the phone width.
   const phone = await t.player('Phone', { viewport: { width: 390, height: 800 } });
@@ -195,10 +199,16 @@ export default async function justone(t) {
 
   // Rematch: same seats, a fresh pile.
   await bo.page.click('[data-testid="ready"]');
-  await ana.page.waitForSelector('[data-testid="table-seat-1"] .chip.good');
+  await ana.page.waitForSelector(`[data-testid="table-seat-${seatOf(bo)}"] .chip.good`);
   await ana.page.click('[data-testid="rematch"]');
   await bo.page.waitForSelector('[data-testid="jo"][data-card="1"]');
   t.check(t.lastRoom(bo).gameNo === 2 && t.lastRoom(bo).game.history.length === 0, 'the host started a rematch with a new pile');
+  for (const p of [ana, cy]) await p.page.waitForSelector('[data-testid="jo"][data-card="1"]');
+  const selves = [ana, bo, cy].map((p) => {
+    const r = t.lastRoom(p);
+    return `${p.name}:${r.gameNo === 2 ? r.seats[r.you]?.name : `game ${r.gameNo}`}`;
+  });
+  t.check(selves.join() === 'Ana:Ana,Bo:Bo,Cy:Cy', `after the rematch's new draw everyone still sits as themselves (${selves.join(', ')})`);
 
   const errors = [ana, bo, cy, phone].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

@@ -28,7 +28,7 @@ export const rulebook: Rulebook = {
         title: '준비',
         body: (
           <ul>
-            <li>2~6명. 모두 출발 칸에서 현금 1,500으로 시작해요. 첫 차례는 1번 자리예요.</li>
+            <li>2~6명. 모두 출발 칸에서 현금 1,500으로 시작해요. 자리는 판마다 무작위로 다시 뽑고, 1번 자리부터 차례대로 해요.</li>
             <li>게임판은 32칸이에요. 네 모서리(출발, 무인도, 사회복지기금, 세계여행), 8개 색 그룹의 도시 22곳, 황금열쇠 5칸, 여행세 1칸.</li>
             <li>황금열쇠 32장을 섞어 쌓아 둬요. 순서는 아무도 몰라요.</li>
             <li>방장은 게임 길이를 정해요: 10, 20, 30바퀴, 또는 끝까지. 다섯 명이면 20바퀴가 한 시간쯤이에요.</li>
@@ -210,7 +210,7 @@ export const rulebook: Rulebook = {
         title: 'Setup',
         body: (
           <ul>
-            <li>2 to 6 players. Everyone starts on Start with 1,500 in cash. Seat 1 goes first.</li>
+            <li>2 to 6 players. Everyone starts on Start with 1,500 in cash. The seats are drawn at random for every game, and seat 1 goes first.</li>
             <li>The board has 32 spaces: four corners (Start, Desert island, Charity fund, World tour), 22 cities in 8 colour groups, 5 golden key spaces and a travel tax.</li>
             <li>The 32 golden key cards are shuffled into a face-down pile. Nobody knows the order.</li>
             <li>The host picks the length: 10, 20 or 30 rounds, or to the last player. With five players 20 rounds take about an hour.</li>

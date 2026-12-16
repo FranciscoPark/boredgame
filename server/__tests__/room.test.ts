@@ -60,6 +60,9 @@ const until = async (cond: () => boolean, ms = 3000) => {
   }
 };
 
+/** A client's seat now: seats are drawn in a new play order at every start, so never assume join order. */
+const seatOf = (c: Client) => c.view.you;
+
 function table(m: RoomManager, n = 3) {
   const host = new Client(m).do({ t: 'create', name: 'Ana', game: 'highcard' });
   const code = host.view.code;
@@ -109,9 +112,10 @@ describe('rooms', () => {
     host.do({ t: 'config', config: { fillBots: true, players: 3 } });
     host.do({ t: 'start' });
     expect(host.view.phase).toBe('playing');
-    expect(host.view.seats.map((s) => s.kind)).toEqual(['human', 'bot', 'bot']);
+    expect(host.view.seats.map((s) => s.kind).sort()).toEqual(['bot', 'bot', 'human']);
+    expect(host.view.seats[seatOf(host)]).toMatchObject({ kind: 'human', name: 'Ana' });
     // The computers pick by themselves; only Ana is left.
-    await until(() => host.view.seats.every((s) => s.pending === (s.seat === 0)));
+    await until(() => host.view.seats.every((s) => s.pending === (s.seat === seatOf(host))));
   });
 
   it('sends each player only their own hand', () => {
@@ -120,16 +124,18 @@ describe('rooms', () => {
     host.do({ t: 'start' });
     const room = m.get(host.view.code)!;
     const state = room.state as { hands: number[][] };
-    for (const [i, c] of all.entries()) {
+    for (const c of all) {
+      const i = seatOf(c);
       expect(c.game.hand).toEqual(state.hands[i]);
       const frames = c.inbox.map((x) => JSON.stringify(x)).join('\n');
       for (const [j, hand] of state.hands.entries()) if (j !== i) expect(frames).not.toContain(JSON.stringify(hand));
     }
     // A pick stays secret until everyone has picked.
-    host.do({ t: 'act', action: { type: 'pick', card: state.hands[0][0] } });
-    expect(all[1].game.picked).toEqual([true, false, false]);
+    const card = state.hands[seatOf(host)][0];
+    host.do({ t: 'act', action: { type: 'pick', card } });
+    expect(all[1].game.picked).toEqual([0, 1, 2].map((i) => i === seatOf(host)));
     expect(all[1].game.shown).toBeNull();
-    expect(JSON.stringify(all[1].game)).not.toMatch(new RegExp(`"myPick":${state.hands[0][0]}`));
+    expect(JSON.stringify(all[1].game)).not.toMatch(new RegExp(`"myPick":${card}`));
   });
 
   it('refuses moves out of turn and illegal moves with a rule code', () => {
@@ -142,7 +148,7 @@ describe('rooms', () => {
     host.do({ t: 'act', action: { type: 'pick', card: hand[0] } });
     host.do({ t: 'act', action: { type: 'pick', card: hand[1] } });
     expect(host.lastError()?.code).toBe('not-pending');
-    expect(all[1].view.seats[0].pending).toBe(false);
+    expect(all[1].view.seats[seatOf(host)].pending).toBe(false);
   });
 
   it('plays a whole game to the results, counts the win, then rematches and goes back to the lobby', async () => {
@@ -160,13 +166,13 @@ describe('rooms', () => {
     const winners = result.standings.filter((s) => s.rank === 1).map((s) => host.view.seats[s.seat].name);
     expect(host.view.tally.map((r) => r.name).sort()).toEqual(winners.sort());
     all[1].do({ t: 'ready', on: true });
-    expect(host.view.seats[1].ready).toBe(true);
+    expect(host.view.seats[seatOf(all[1])].ready).toBe(true);
     all[1].do({ t: 'rematch' });
     expect(all[1].lastError()?.code).toBe('host');
     host.do({ t: 'rematch' });
     expect(host.view.phase).toBe('playing');
     expect(host.view.gameNo).toBe(2);
-    expect(host.view.seats[1].ready).toBe(false);
+    expect(host.view.seats.every((s) => !s.ready)).toBe(true);
     // Back to the lobby is only for a finished game.
     host.do({ t: 'lobby' });
     expect(host.lastError()?.code).toBe('not-over');
@@ -178,17 +184,18 @@ describe('rooms', () => {
     host.do({ t: 'start' });
     const p2 = all[1];
     const { token, pin } = p2.joined;
+    const mine = seatOf(p2);
     p2.close();
-    expect(host.view.seats[1].connected).toBe(false);
+    expect(host.view.seats[mine]).toMatchObject({ name: 'P2', connected: false });
     const back = new Client(m).do({ t: 'join', room: code, name: 'P2', token });
-    expect(back.joined.seat).toBe(1);
+    expect(back.joined.seat).toBe(mine);
     expect(back.game.hand).toEqual(p2.game.hand);
     // Another device: the token is unknown there, so a stranger is turned away from the started game...
     const phone = new Client(m).do({ t: 'join', room: code, name: 'P2' });
     expect(phone.lastError()?.code).toBe('started');
     // ...but name + PIN takes the seat, and the old window is told it was replaced.
     const phone2 = new Client(m).do({ t: 'join', room: code, name: 'p2', pin });
-    expect(phone2.joined.seat).toBe(1);
+    expect(phone2.joined.seat).toBe(mine);
     expect(back.lastError()?.code).toBe('replaced');
     const wrong = new Client(m).do({ t: 'join', room: code, name: 'P2', pin: pin === '0000' ? '1111' : '0000' });
     expect(wrong.lastError()?.code).toBe('pin');
@@ -207,15 +214,16 @@ describe('rooms', () => {
     const m = manager({ awayTimeoutSec: 5 }); // 50 ms at timeScale 0.01
     const { host, all } = table(m, 2);
     host.do({ t: 'start' });
+    const away = seatOf(all[1]);
     all[1].close();
-    const seat = host.view.seats[1];
+    const seat = host.view.seats[away];
     expect(seat.connected).toBe(false);
     expect(seat.clock).toBe('away');
     expect(seat.msLeft).toBeGreaterThan(0);
-    await until(() => host.game.picked[1]);
-    expect(host.game.picked).toEqual([false, true]);
+    await until(() => host.game.picked[away]);
+    expect(host.game.picked).toEqual([0, 1].map((i) => i === away));
     // The away player is still away (not handed over) and gets the same wait next decision.
-    expect(host.view.seats[1].botControl).toBe(false);
+    expect(host.view.seats[away].botControl).toBe(false);
   });
 
   it('turn timer: the computer picks for a player who runs out of time', async () => {
@@ -223,7 +231,7 @@ describe('rooms', () => {
     const { host, all } = table(m, 2);
     host.do({ t: 'config', config: { timer: 30 } }); // 300 ms at timeScale 0.01
     host.do({ t: 'start' });
-    expect(host.view.seats[0]).toMatchObject({ pending: true, clock: 'timer' });
+    expect(host.view.seats[seatOf(host)]).toMatchObject({ pending: true, clock: 'timer' });
     all[1].do({ t: 'act', action: { type: 'pick', card: all[1].game.hand[0] } });
     await until(() => host.game.trick === 1, 2000);
   });
@@ -233,18 +241,19 @@ describe('rooms', () => {
     const { host, code, all } = table(m, 2);
     host.do({ t: 'start' });
     const { token } = all[1].joined;
-    host.do({ t: 'botSeat', seat: 1, on: true });
+    const p2 = seatOf(all[1]);
+    host.do({ t: 'botSeat', seat: p2, on: true });
     expect(host.lastError()?.code).toBe('connected');
     all[1].close();
-    host.do({ t: 'botSeat', seat: 1, on: true });
-    expect(host.view.seats[1].botControl).toBe(true);
-    await until(() => host.game.picked[1]);
+    host.do({ t: 'botSeat', seat: p2, on: true });
+    expect(host.view.seats[p2].botControl).toBe(true);
+    await until(() => host.game.picked[p2]);
     const back = new Client(m).do({ t: 'join', room: code, name: 'P2', token });
-    expect(back.view.seats[1].botControl).toBe(true);
+    expect(back.view.seats[back.view.you]).toMatchObject({ name: 'P2', botControl: true });
     back.do({ t: 'act', action: { type: 'pick', card: back.game.hand[0] } });
     expect(back.lastError()?.code).toBe('bot-seat');
     back.do({ t: 'reclaim' });
-    expect(back.view.seats[1].botControl).toBe(false);
+    expect(back.view.seats[back.view.you].botControl).toBe(false);
   });
 
   it('passes the host role on when the host leaves the lobby', () => {
@@ -279,6 +288,6 @@ describe('rooms', () => {
     const back = new Client(m2).do({ t: 'join', room: code, name: 'Ana', token });
     expect(back.view.phase).toBe('playing');
     expect(back.game.hand).toEqual(hand);
-    expect(back.view.hostSeat).toBe(0);
+    expect(back.view.hostSeat).toBe(back.view.you);
   });
 });

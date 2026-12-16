@@ -348,6 +348,7 @@ function RoomScreen({ conn, room, onLeave }: { conn: Connection; room: RoomView;
   const { t } = useI18n();
   const client = useGameClient(room.gameId);
   const cue = useTurnCue(room, client && client !== 'missing' ? client.turnOwner : undefined, t);
+  const fresh = useFreshStart(room);
   if (client === 'missing') {
     return (
       <div className="page">
@@ -376,9 +377,72 @@ function RoomScreen({ conn, room, onLeave }: { conn: Connection; room: RoomView;
   if (room.phase === 'lobby') return <Lobby conn={conn} room={room} client={client} onLeave={onLeave} />;
   return (
     <>
-      <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} />
+      <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} fresh={fresh} />
       <TurnCueLayer cue={cue} t={t} />
     </>
+  );
+}
+
+/** How long the "new play order" notice stays up after a game starts, ms. */
+export const ORDER_NOTICE_MS = 10000;
+
+/**
+ * True for a while after this window saw a game start (from the lobby, or a rematch): the room
+ * has just drawn a new play order. Coming into a game already under way is not news.
+ */
+function useFreshStart(room: RoomView): boolean {
+  const seen = useRef<number | null>(null);
+  const [fresh, setFresh] = useState<number | null>(null);
+  useEffect(() => {
+    if (seen.current !== null && room.gameNo > seen.current) setFresh(room.gameNo);
+    seen.current = room.gameNo;
+  }, [room.gameNo]);
+  useEffect(() => {
+    if (fresh === null) return;
+    const id = window.setTimeout(() => setFresh(null), ORDER_NOTICE_MS);
+    return () => window.clearTimeout(id);
+  }, [fresh]);
+  return fresh !== null && fresh === room.gameNo && room.phase === 'playing';
+}
+
+/** Seats in play order: the game's own order (Dalmuti's ranks) or the seat order the room drew. */
+function playOrder(room: RoomView, client: GameClient): number[] {
+  const own = room.game !== null ? client.playOrder?.(room.game) : null;
+  return own && own.length === room.seats.length ? own : room.seats.map((s) => s.seat);
+}
+
+/**
+ * "New play order drawn: Bo → Cy → Ana. Bo goes first." The first player is the one the game
+ * waits for alone when the notice comes up (or the head of the game's own order); the list starts
+ * from them and goes round the table. Games that open with everyone choosing at once show the order only.
+ */
+function OrderNotice({ room, client, t }: { room: RoomView; client: GameClient; t: T }) {
+  const first = useRef<number | null | undefined>(undefined);
+  const own = room.game !== null ? client.playOrder?.(room.game) : null;
+  // Decided once, as soon as the game waits for someone (an opening reveal waits for nobody).
+  if (first.current === undefined) {
+    const pending = room.seats.filter((s) => s.pending);
+    if (own?.length) first.current = own[0];
+    else if (pending.length === 1) first.current = pending[0].seat;
+    else if (pending.length > 1) first.current = null;
+  }
+  const order = playOrder(room, client);
+  const at = first.current != null ? Math.max(0, order.indexOf(first.current)) : 0;
+  const round = [...order.slice(at), ...order.slice(0, at)];
+  const starter = first.current != null ? room.seats[first.current] : null;
+  return (
+    <p className="order-notice" role="status" data-testid="order-notice" data-order={round.join(',')}>
+      <span>{t('order.drawn')}</span>{' '}
+      <span className="order-names">
+        {round.map((seat, i) => (
+          <span key={seat}>
+            {i > 0 && <span aria-hidden> → </span>}
+            <b data-seat={seat % 8}>{room.seats[seat]?.name ?? '?'}</b>
+          </span>
+        ))}
+      </span>
+      {starter && <span data-testid="order-first"> {t('order.first', { name: starter.name })}</span>}
+    </p>
   );
 }
 
@@ -694,7 +758,7 @@ function SpectatorChatBox({ room, send, disabled }: { room: RoomView; send: (m: 
 
 /* ================================================================== table */
 
-export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; room: RoomView; client: GameClient; onLeave: () => void; cue?: TurnCue }) {
+export function Table({ conn, room, client, onLeave, cue, fresh = false }: { conn: Connection; room: RoomView; client: GameClient; onLeave: () => void; cue?: TurnCue; fresh?: boolean }) {
   const { t, lang } = useI18n(client.text);
   const send = conn.send;
   const meta = gameMeta(room.gameId);
@@ -741,7 +805,7 @@ export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; 
       </header>
 
       <aside className="table-side">
-        <SeatStrip room={room} send={send} receivedAt={conn.receivedAt} />
+        <SeatStrip room={room} send={send} receivedAt={conn.receivedAt} order={playOrder(room, client)} />
         <Spectators room={room} />
         {room.spectator && <WatchBar room={room} send={send} />}
         {me?.botControl && (
@@ -759,6 +823,7 @@ export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; 
 
       <main className="table-main">
         {room.phase === 'over' && room.result && <Results room={room} client={client} send={send} t={t} />}
+        {fresh && <OrderNotice room={room} client={client} t={t} />}
         <p className={`status-line ${myMove ? 'mine' : ''} ${cue?.id ? 'cue' : ''}`} role="status" data-testid="status">
           {room.phase === 'over'
             ? t('status.over')
@@ -830,14 +895,16 @@ function useUnread(room: RoomView, open: boolean): number {
 }
 
 /** Everyone at the table: who the game waits for, timers, away players and the host's hand-over. */
-function SeatStrip({ room, send, receivedAt }: { room: RoomView; send: (m: ClientMsg) => void; receivedAt: number }) {
+function SeatStrip({ room, send, receivedAt, order }: { room: RoomView; send: (m: ClientMsg) => void; receivedAt: number; order: number[] }) {
   const { t } = useI18n();
   const isHost = room.hostSeat === room.you;
   const ticking = room.seats.some((s) => s.msLeft !== null);
   const now = useNow(ticking);
+  // Listed in play order: the order the room drew for this game, or the game's own (Dalmuti's ranks).
+  const seats = order.map((i) => room.seats[i]).filter((s): s is SeatView => !!s);
   return (
-    <ol className="seat-strip" data-testid="seat-strip">
-      {room.seats.map((s) => {
+    <ol className="seat-strip" data-testid="seat-strip" aria-label={t('order.title')}>
+      {seats.map((s) => {
         const left = s.msLeft === null ? null : Math.max(0, Math.ceil((s.msLeft - (now - receivedAt)) / 1000));
         const away = s.kind === 'human' && !s.connected;
         return (

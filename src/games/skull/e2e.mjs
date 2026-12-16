@@ -70,17 +70,23 @@ export default async function skull(t) {
   await ana.page.click('[data-testid="sk-wins-2"]');
   await ana.page.click('[data-testid="lobby-start"]');
   for (const p of [ana, bo, cy]) await p.page.waitForSelector('[data-testid="sk"]');
+  // The room draws a fresh play order at every start: seats are looked up from the person, never the join order.
+  const seatOf = (p) => t.lastRoom(p).you;
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five at the table (three friends and two computer players)');
+  const stripOrder = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
+  t.check(stripOrder.join(',') === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(','), `the seat strip lists the players in play order (${stripOrder.join(',')})`);
+  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the drawn play order announced');
   const v0 = t.lastRoom(bo).game;
   t.check(v0.phase === 'open' && v0.mine.handRoses === 3 && v0.mine.handSkull && v0.discs.every((d) => d === 4), 'everyone starts with three flowers and a skull');
   await t.shot(ana, 'skull-table');
 
   // The opening disc is secret: Bo sees that Ana placed, never what.
+  const anaSeat = seatOf(ana);
   await ana.page.click('[data-testid="sk-place-skull"]');
-  await bo.page.waitForFunction(() => document.querySelector('[data-testid="sk-pile-0"]')?.dataset.size === '1');
+  await bo.page.waitForFunction((i) => document.querySelector(`[data-testid="sk-pile-${i}"]`)?.dataset.size === '1', anaSeat);
   const boSees = t.lastRoom(bo).game;
-  t.check(boSees.stackSizes[0] === 1 && !JSON.stringify({ ...boSees, mine: null }).includes('skull"'), 'the others see that Ana placed a disc, not which one');
-  await ana.page.waitForFunction(() => document.querySelector('[data-testid="sk-pile-0"]')?.dataset.size === '1');
+  t.check(boSees.stackSizes[anaSeat] === 1 && !JSON.stringify({ ...boSees, mine: null }).includes('skull"'), 'the others see that Ana placed a disc, not which one');
+  await ana.page.waitForFunction((i) => document.querySelector(`[data-testid="sk-pile-${i}"]`)?.dataset.size === '1', anaSeat);
   const anaSees = t.lastRoom(ana).game;
   t.check(anaSees.mine.stack[0] === 'skull' && anaSees.mine.handSkull === false, 'Ana sees her own skull on her mat');
 
@@ -110,8 +116,9 @@ export default async function skull(t) {
   t.check(sawFlip && ownFirst, 'the challenger turned over their own pile first');
 
   // Cy drops. The game goes on: when Cy is needed the computer moves for Cy after the away wait.
+  const cySeat = seatOf(cy);
   await cy.page.close();
-  await ana.page.waitForSelector('[data-testid="away-2"]');
+  await ana.page.waitForSelector(`[data-testid="away-${cySeat}"]`);
   t.check(true, 'the table shows Cy as away');
   const roundAtDrop = t.lastRoom(ana).game.round;
   const covered = await until([ana, bo], async () => t.lastRoom(ana).game.round > roundAtDrop || (await has(ana.page, '[data-testid="results"]')), 60000);
@@ -121,8 +128,8 @@ export default async function skull(t) {
   cy.attach(await cy.ctx.newPage());
   await cy.page.goto(`${t.base}/?room=${code}`);
   await cy.page.waitForSelector('[data-testid="sk"], [data-testid="results"]');
-  await ana.page.waitForSelector('[data-testid="away-2"]', { state: 'detached' });
-  t.check(t.lastRoom(cy).you === 2, 'Cy is back in the same seat');
+  await ana.page.waitForSelector(`[data-testid="away-${cySeat}"]`, { state: 'detached' });
+  t.check(t.lastRoom(cy).you === cySeat, 'Cy is back in the same seat');
 
   await bo.page.click('[data-testid="open-rules"]');
   await bo.page.waitForSelector('[data-testid="drawer-rules"] [data-testid="rules-controls"]');
@@ -151,10 +158,14 @@ export default async function skull(t) {
 
   // Rematch: same seats, fresh discs.
   await bo.page.click('[data-testid="ready"]');
-  await ana.page.waitForSelector('[data-testid="table-seat-1"] .chip.good');
+  await ana.page.waitForSelector(`[data-testid="table-seat-${seatOf(bo)}"] .chip.good`);
   await ana.page.click('[data-testid="rematch"]');
   await bo.page.waitForSelector('[data-testid="sk"][data-round="1"]');
   t.check(t.lastRoom(bo).gameNo === 2 && t.lastRoom(bo).game.discs.every((d) => d === 4), 'the host started a rematch with everyone back to four discs');
+  // The rematch drew a new order: everyone's seat (looked up afresh) still carries their own name.
+  for (const p of [ana, cy]) await p.page.waitForFunction(() => document.querySelector('[data-testid="sk"]')?.dataset.round === '1');
+  const misnamed = [ana, bo, cy].filter((p) => t.lastRoom(p).gameNo !== 2 || t.lastRoom(p).seats[seatOf(p)]?.name !== p.name).map((p) => p.name);
+  t.check(misnamed.length === 0, `after the rematch every player is still in their own seat under their own name${misnamed.length ? `: ${misnamed.join(', ')}` : ''}`);
 
   const errors = [ana, bo, cy].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

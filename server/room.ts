@@ -16,7 +16,7 @@ import {
   SPECTATOR_MAX,
   TIMER_OPTIONS,
 } from '../src/core/protocol.ts';
-import { type Random, seeded } from '../src/core/random.ts';
+import { type Random, seeded, shuffle } from '../src/core/random.ts';
 import { serverRandom } from './random.ts';
 import { RoomStore } from './store.ts';
 
@@ -36,7 +36,10 @@ export interface RoomOptions {
   botDelayMs: number;
   /** An away player's decision is made by the computer after this many seconds (while someone else is connected). */
   awayTimeoutSec: number;
-  /** Deal every game from this seed (deterministic tests and browser checks); node:crypto otherwise. */
+  /**
+   * Deal every game, and draw every game's play order, from this seed (deterministic tests and
+   * browser checks); node:crypto otherwise.
+   */
   seed?: string;
   log?: (line: string) => void;
 }
@@ -131,6 +134,11 @@ export class Room {
   createdAt = Date.now();
   lastActive = Date.now();
   private random: Random;
+  /**
+   * Draws the play order at every start. node:crypto in a real room; with a seed, a stream of its
+   * own, so a seed deals the same cards it always did and only the seating changes.
+   */
+  private orderRandom: Random;
   /** When each pending seat started waiting (ms): the base of its turn timer and computer pause. */
   private pendingSince = new Map<number, number>();
   /** The engine auto-step being waited for: state change number and when it runs. */
@@ -149,6 +157,7 @@ export class Room {
     this.engine = engine;
     this.opts = opts;
     this.random = opts.seed ? seeded(`${opts.seed}-${code}`) : serverRandom;
+    this.orderRandom = opts.seed ? seeded(`${opts.seed}-${code}-order`) : serverRandom;
     this.config = { players: Math.min(engine.maxPlayers, Math.max(engine.minPlayers, 4)), fillBots: false, timer: 0, options: { ...engine.options.defaults }, spectatorChat: true };
   }
 
@@ -312,7 +321,7 @@ export class Room {
     if (!seat) return;
     if (this.state === null) {
       this.conns.delete(conn);
-      this.seats = this.seats.filter((s) => s !== seat);
+      this.reseat(this.seats.filter((s) => s !== seat));
       if (this.host === seat) this.host = this.seats.find((s) => s.kind === 'human' && s.conn) ?? null;
       this.broadcast();
       if (this.connectedHumans() === 0) this.onEmpty?.();
@@ -361,7 +370,7 @@ export class Room {
           this.fail(target.conn, 'removed', 'The host removed you from the room.');
           this.conns.delete(target.conn);
         }
-        this.seats = this.seats.filter((s) => s !== target);
+        this.reseat(this.seats.filter((s) => s !== target));
         return this.broadcast();
       }
       case 'start': {
@@ -380,7 +389,7 @@ export class Room {
         if (this.phase !== 'over') return fail('not-over', 'The game is not over yet.');
         this.state = null;
         // Computer seats are added again at the next start (fillBots); humans keep their seats.
-        this.seats = this.seats.filter((s) => s.kind === 'human');
+        this.reseat(this.seats.filter((s) => s.kind === 'human'));
         for (const s of this.seats) {
           s.ready = false;
           s.botControl = false;
@@ -498,6 +507,11 @@ export class Room {
     while (this.seats.length < total) {
       this.seats.push({ kind: 'bot', name: BOT_NAMES[b++ % BOT_NAMES.length], token: randomUUID(), pin: '', conn: null, botControl: false, ready: false, awaySince: null });
     }
+    // Every game, the first and every rematch, is played in a freshly drawn order. The room
+    // reseats the players in that order (seat index = place in the play order), so the engine,
+    // the seat strip, the colours and the seat numbers all follow it; who someone is (token, PIN,
+    // name, host, computer control, wins) lives on the Seat and moves with them.
+    this.reseat(shuffle(this.orderRandom, this.seats));
     for (const s of this.seats) s.ready = false;
     this.gameNo += 1;
     this.counted = false;
@@ -510,8 +524,24 @@ export class Room {
       this.ctx(),
     );
     this.stateSeq += 1;
-    this.log(`game ${this.gameNo} started: ${this.seats.length} players`);
+    this.log(`game ${this.gameNo} started: ${this.seats.length} players, in order ${this.seats.map((s) => s.name).join(', ')}`);
     this.afterChange();
+  }
+
+  /**
+   * Put the seats in a new order (or drop some, in the lobby). Everything that names a seat by
+   * object (host, connections) follows by itself; the chat names seats by index, so its lines
+   * are moved along with their sender (a sender who left keeps the name, without a seat).
+   */
+  private reseat(next: Seat[]): void {
+    const before = this.seats;
+    if (next.length === before.length && next.every((s, i) => s === before[i])) return;
+    this.seats = next;
+    this.chat = this.chat.map((l) => {
+      if (l.spectator || l.seat < 0) return l;
+      const seat = before[l.seat] ? next.indexOf(before[l.seat]) : -1;
+      return seat === l.seat ? l : { ...l, seat };
+    });
   }
 
   /** A new state from a move by `seat` (or from the computer / an auto step when seat is -1). */
