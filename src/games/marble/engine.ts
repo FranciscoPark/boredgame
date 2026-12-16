@@ -991,7 +991,7 @@ function danger(s: State, seat: number): number {
   let most = 0;
   for (const c of CITIES) {
     const l = s.lands[c]!;
-    if (l.owner >= 0 && l.owner !== seat) most = Math.max(most, toll(s.lands, c));
+    if (l.owner >= 0 && l.owner !== seat) most = Math.max(most, tollNow(s, c));
   }
   return most;
 }
