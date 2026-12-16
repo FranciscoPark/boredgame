@@ -1085,6 +1085,9 @@
   color: var(--color-bad);
   font-size: 1.4em;
   line-height: 1;
+}
+.mb-sig.no b i {
+  font-style: normal;
   opacity: 0;
   animation: mb-stamp 260ms cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--stamp-at) - 140ms) forwards;
 }
@@ -1301,7 +1304,7 @@
   .mb-deed.refused .mb-chips,
   .mb-deed.refused h4,
   .mb .mb-deed .mb-chip.mb-gone,
-  .mb-sig.no b {
+  .mb-sig.no b i {
     animation-delay: 0s !important;
   }
 }

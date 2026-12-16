@@ -434,7 +434,9 @@ function Deed({ d, v, t, fmt }: { d: Deal; v: View; t: T; fmt: (n: number) => st
         <div className="mb-deed-sigs">
           <Signature seat={d.a} name={name(d.a)} step={0} />
           <span className={`mb-sig no seat-${d.b}`}>
-            <b>✕</b>
+            <b>
+              <i>✕</i>
+            </b>
             <small>{t('marble.fx.saidNo', { name: name(d.b) })}</small>
           </span>
         </div>
