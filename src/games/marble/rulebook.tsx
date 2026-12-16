@@ -52,7 +52,7 @@ export const rulebook: Rulebook = {
                 </li>
                 <li>
                   내 도시: 건물을 한 단계씩 지을 수 있어요. 집 1채, 2채, 3채, 그다음 호텔. 한 번에 여러 단계도 돼요. 산 차례에는 짓지 못하고, 다음에 다시 멈출 때부터 지어요.
-                  <RuleShot shots={shots} name="build-ko" alt="다나가 집 1채가 있는 자기 도시 포르투에 다시 멈춘 화면. 상자에 짓기 버튼과 넘어가기 버튼이 있어요.">
+                  <RuleShot shots={shots} name="build-ko" alt="다나가 집 1채가 있는 자기 도시 포르투에 다시 멈춘 화면. 상자에 짓기 버튼과 그만 짓기 버튼이 있어요.">
                     다른 차례에 내 도시에 다시 멈추면 한 단계씩 지을 수 있어요.
                   </RuleShot>
                 </li>
@@ -234,7 +234,7 @@ export const rulebook: Rulebook = {
                 </li>
                 <li>
                   Your own city: you may build, one step at a time: 1, 2, 3 houses, then a hotel. Several steps at once is fine. Not on the turn you buy it: building starts the next time you land there.
-                  <RuleShot shots={shots} name="build-en" alt="Dana has stopped again on Porto, her city with one house. The box has Build and Pass buttons.">
+                  <RuleShot shots={shots} name="build-en" alt="Dana has stopped again on Porto, her city with one house. The box has Build and Done building buttons.">
                     Back on your own city on a later turn: build, one step at a time.
                   </RuleShot>
                 </li>

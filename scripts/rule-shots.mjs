@@ -79,6 +79,9 @@ for (const id of games) {
           await document.fonts.ready;
           await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
         });
+        // Nothing mid-move: a game marks a running animation (World Trader: the board's data-moving while a pawn walks,
+        // the dice's data-rolling while they tumble); wait until no such mark is left.
+        await page.waitForFunction(() => !document.querySelector('[data-testid="game-screen"] [data-moving], [data-testid="game-screen"] [data-rolling]'), null, { timeout: 15000 });
         await page.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}' });
         await page.waitForTimeout(300);
         if (errors.length) throw new Error(errors.join(' | '));

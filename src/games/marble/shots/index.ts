@@ -14,10 +14,10 @@ import s_trade_ko from './trade-ko.webp';
 import s_trade_en from './trade-en.webp';
 import s_island_ko from './island-ko.webp';
 import s_island_en from './island-en.webp';
-import s_bankrupt_ko from './bankrupt-ko.webp';
-import s_bankrupt_en from './bankrupt-en.webp';
 import s_tour_ko from './tour-ko.webp';
 import s_tour_en from './tour-en.webp';
+import s_bankrupt_ko from './bankrupt-ko.webp';
+import s_bankrupt_en from './bankrupt-en.webp';
 
 export const shots: Shots = {
   'buy-ko': { src: s_buy_ko, w: 696, h: 930 },
@@ -34,8 +34,8 @@ export const shots: Shots = {
   'trade-en': { src: s_trade_en, w: 696, h: 1169 },
   'island-ko': { src: s_island_ko, w: 696, h: 930 },
   'island-en': { src: s_island_en, w: 696, h: 930 },
-  'bankrupt-ko': { src: s_bankrupt_ko, w: 696, h: 893 },
-  'bankrupt-en': { src: s_bankrupt_en, w: 696, h: 930 },
   'tour-ko': { src: s_tour_ko, w: 696, h: 893 },
   'tour-en': { src: s_tour_en, w: 696, h: 893 },
+  'bankrupt-ko': { src: s_bankrupt_ko, w: 696, h: 893 },
+  'bankrupt-en': { src: s_bankrupt_en, w: 696, h: 930 },
 };
