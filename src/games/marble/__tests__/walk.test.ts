@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../../core/random.ts';
 import type { Ev } from '../engine.ts';
-import { ISLAND, SPACES } from '../engine/board.ts';
+import { ISLAND, KEY_SPACES, SPACES, START } from '../engine/board.ts';
 import { GLIDE_MS, MAX_FRESH, ROLL_MS, WALK_MS, plan, stepMs, tumbleFaces } from '../ui/walk.ts';
 
 const ev = (n: number, k: string, s: number, more: Partial<Ev> = {}): Ev => ({ n, k, s, ...more });
@@ -35,9 +35,10 @@ describe('the board shows a move', () => {
   });
 
   it('walks around the corner past Start and marks the hop that pays the salary', () => {
-    const m = plan([29], view([3], [ev(1, 'roll', 0, { d: [1, 5] }), ev(2, 'salary', 0, { a: 200 })]), 0);
-    expect(m.hops.map((h) => h.to)).toEqual([30, 31, 0, 1, 2, 3]);
-    expect(m.hops.filter((h) => h.salary).map((h) => h.to)).toEqual([0]);
+    // Three spaces before Start, a 6 walks the last two spaces of the board, Start, then three more.
+    const m = plan([SPACES - 3], view([3], [ev(1, 'roll', 0, { d: [1, 5] }), ev(2, 'salary', 0, { a: 200 })]), 0);
+    expect(m.hops.map((h) => h.to)).toEqual([SPACES - 2, SPACES - 1, START, 1, 2, 3]);
+    expect(m.hops.filter((h) => h.salary).map((h) => h.to)).toEqual([START]);
   });
 
   it('glides where a walk would be wrong: the third doubles to the island, a flight, a golden key', () => {
@@ -49,13 +50,15 @@ describe('the board shows a move', () => {
     expect(fly.roll).toBeNull();
     expect(fly.hops).toEqual([{ seat: 0, at: 0, to: 3, ms: GLIDE_MS, kind: 'glide', salary: true }]);
 
-    // Walk to a golden key (space 4), whose card sends the pawn back 3 spaces.
-    const key = plan([0], view([1], [ev(1, 'roll', 0, { d: [1, 3] }), ev(2, 'card', 0, { c: 5 })]), 0);
-    expect(key.hops.map((h) => [h.kind, h.to])).toEqual([['step', 1], ['step', 2], ['step', 3], ['step', 4], ['glide', 1]]);
+    // Walk four spaces to a golden key, whose card sends the pawn back 3 spaces.
+    const k = KEY_SPACES[1];
+    const key = plan([k - 4], view([k - 3], [ev(1, 'roll', 0, { d: [1, 3] }), ev(2, 'card', 0, { c: 12 })]), 0);
+    expect(key.hops.map((h) => [h.kind, h.to])).toEqual([['step', k - 3], ['step', k - 2], ['step', k - 1], ['step', k], ['glide', k - 3]]);
   });
 
   it('shows a salary on a golden key that sends the pawn around past Start', () => {
-    const m = plan([28], view([5], [ev(1, 'roll', 0, { d: [1, 1] }), ev(2, 'card', 0, { c: 1 }), ev(3, 'salary', 0, { a: 200 })]), 0);
+    // Two spaces before the last golden key on the board; its card sends the pawn on to space 5.
+    const m = plan([KEY_SPACES.at(-1)! - 2], view([5], [ev(1, 'roll', 0, { d: [1, 1] }), ev(2, 'card', 0, { c: 1 }), ev(3, 'salary', 0, { a: 200 })]), 0);
     expect(m.hops.at(-1)).toMatchObject({ kind: 'glide', to: 5, salary: true });
   });
 

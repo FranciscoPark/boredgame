@@ -1,6 +1,6 @@
 /**
  * World trader: the board, the price list and the golden key deck. Our own
- * board (32 spaces, cities named by their airport codes), not a publisher's.
+ * board (40 spaces, cities named by their airport codes), not a publisher's.
  *
  * DOM-free: imported by the engine (server) and the screen.
  */
@@ -11,7 +11,7 @@ export interface Space {
   kind: SpaceKind;
   /** Cities: the airport code (shown on the board) and the dictionary key of the name is `marble.city.<code>`. */
   code?: string;
-  /** Cities: colour group 0..7. */
+  /** Cities: colour group 0..9. */
   group?: number;
   /** Cities: the land price. */
   price?: number;
@@ -22,51 +22,77 @@ export interface Space {
 }
 
 const city = (code: string, group: number, price: number, house: number, country: string): Space => ({ kind: 'city', code, group, price, house, country });
+const KEY: Space = { kind: 'key' };
+const TAX_SP: Space = { kind: 'tax' };
 
-/** Spaces 0..31 clockwise from Start. Corners at 0, 8, 16, 24. */
+/**
+ * Spaces 0..39 clockwise from Start, ten to a side, corners at 0, 10, 20, 30 (SIDE). Every colour group
+ * stays on one side and the price rises around the board: the sides that hold three groups (the cheap
+ * first side, the dear last one) have one golden key; the middle two hold two groups with two keys and
+ * a tax space between them, so every side has something to buy and something to dodge. No golden key faces
+ * another across the board (card 17 flies you across) and none is three spaces past the island (card 12 sends
+ * you back three).
+ */
 export const BOARD: Space[] = [
   { kind: 'start' },
   city('HAN', 0, 60, 50, 'VN'),
-  { kind: 'key' },
+  KEY,
   city('LIM', 0, 60, 50, 'PE'),
   city('NBO', 1, 100, 50, 'KE'),
   city('UIO', 1, 100, 50, 'EC'),
-  { kind: 'key' },
   city('TUN', 1, 120, 50, 'TN'),
+  city('BKK', 2, 140, 100, 'TH'),
+  city('CAI', 2, 140, 100, 'EG'),
+  city('BOM', 2, 160, 100, 'IN'),
   { kind: 'island' },
-  city('OPO', 2, 140, 100, 'PT'),
-  city('KRK', 2, 140, 100, 'PL'),
-  city('RIX', 2, 160, 100, 'LV'),
-  { kind: 'key' },
-  city('OSL', 3, 180, 100, 'NO'),
-  city('DUB', 3, 180, 100, 'IE'),
-  city('VIE', 3, 200, 100, 'AT'),
+  city('OPO', 3, 180, 100, 'PT'),
+  KEY,
+  city('KRK', 3, 180, 100, 'PL'),
+  city('RIX', 3, 200, 100, 'LV'),
+  TAX_SP,
+  city('OSL', 4, 220, 150, 'NO'),
+  KEY,
+  city('DUB', 4, 220, 150, 'IE'),
+  city('VIE', 4, 240, 150, 'AT'),
   { kind: 'fund' },
-  city('YUL', 4, 220, 150, 'CA'),
-  city('KIX', 4, 220, 150, 'JP'),
-  { kind: 'key' },
-  city('MEL', 4, 240, 150, 'AU'),
-  city('DXB', 5, 260, 150, 'AE'),
-  city('YYZ', 5, 260, 150, 'CA'),
-  city('BCN', 5, 280, 150, 'ES'),
+  city('YUL', 5, 260, 150, 'CA'),
+  city('KIX', 5, 260, 150, 'JP'),
+  KEY,
+  city('MEL', 5, 280, 150, 'AU'),
+  TAX_SP,
+  city('DXB', 6, 300, 200, 'AE'),
+  KEY,
+  city('YYZ', 6, 300, 200, 'CA'),
+  city('BCN', 6, 320, 200, 'ES'),
   { kind: 'tour' },
-  city('MUC', 6, 300, 200, 'DE'),
-  city('ZRH', 6, 300, 200, 'CH'),
-  { kind: 'tax' },
-  city('SHA', 6, 320, 200, 'CN'),
-  { kind: 'key' },
-  city('SFO', 7, 350, 200, 'US'),
-  city('HKG', 7, 400, 200, 'CN'),
+  city('MEX', 7, 340, 200, 'MX'),
+  city('MUC', 7, 340, 200, 'DE'),
+  city('ZRH', 7, 360, 200, 'CH'),
+  KEY,
+  city('IST', 8, 380, 200, 'TR'),
+  city('SHA', 8, 380, 200, 'CN'),
+  city('SFO', 8, 400, 200, 'US'),
+  city('HKG', 9, 420, 200, 'CN'),
+  city('SEL', 9, 450, 200, 'KR'),
 ];
 
 export const SPACES = BOARD.length;
-export const START = 0;
-export const ISLAND = 8;
-export const FUND = 16;
-export const TOUR = 24;
-export const TAX_SPACE = 27;
+/** Spaces on one side of the square board, counting one corner. */
+export const SIDE = SPACES / 4;
+const corner = (kind: SpaceKind, k: number) => {
+  if (BOARD[k * SIDE]?.kind !== kind) throw new Error(`corner ${k} of the board is not ${kind}`);
+  return k * SIDE;
+};
+export const START = corner('start', 0);
+export const ISLAND = corner('island', 1);
+export const FUND = corner('fund', 2);
+export const TOUR = corner('tour', 3);
+/** The four corners: Start, the island, the fund, the world tour. */
+export const isCorner = (space: number) => space % SIDE === 0;
+export const TAX_SPACES = BOARD.flatMap((s, i) => (s.kind === 'tax' ? [i] : []));
+export const KEY_SPACES = BOARD.flatMap((s, i) => (s.kind === 'key' ? [i] : []));
 
-export const START_CASH = 1500;
+export const START_CASH = 2500;
 export const SALARY = 200;
 export const TAX = 100;
 export const ISLAND_FINE = 100;
@@ -75,14 +101,14 @@ export const ISLAND_TRIES = 3;
 /** Building steps: 1, 2, 3 houses, then a hotel (level 4). */
 export const MAX_LEVEL = 4;
 /** Toll = land price / 10 × this, by level; doubled when the owner holds the whole colour group. */
-export const TOLL_MULT = [1, 3, 8, 16, 26];
+export const TOLL_MULT = [1, 4, 10, 20, 32];
 /** Offers one player may make in one turn. */
 export const TRADES_PER_TURN = 3;
 /** Rounds a game with no host limit may run before the richest wins anyway (a safety stop). */
 export const SAFETY_ROUNDS = 100;
 
 export const CITIES = BOARD.flatMap((s, i) => (s.kind === 'city' ? [i] : []));
-export const GROUPS = Array.from({ length: 8 }, (_, g) => CITIES.filter((i) => BOARD[i].group === g));
+export const GROUPS = Array.from({ length: Math.max(...CITIES.map((i) => BOARD[i].group!)) + 1 }, (_, g) => CITIES.filter((i) => BOARD[i].group === g));
 
 export const isCity = (space: number) => BOARD[space]?.kind === 'city';
 
@@ -174,7 +200,7 @@ export const CARDS: CardEffect[] = [
   { k: 'pass' }, // 11 island escape pass (keep)
   { k: 'back', steps: 3 }, // 12 missed the stop: back 3 spaces
   { k: 'goto', space: TOUR }, // 13 to the world tour airport
-  { k: 'goto', space: cityAt('HKG') }, // 14 a trip to the most expensive city
+  { k: 'goto', space: cityAt('SEL') }, // 14 a trip to the most expensive city
   { k: 'goto', space: FUND }, // 15 volunteer at the charity fund
   ...MORE_CARDS,
 ];

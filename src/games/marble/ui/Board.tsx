@@ -1,17 +1,20 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { T } from '../../../ui/i18n.ts';
 import { ROLL_MS, tumbleFaces } from './walk.ts';
 import { Tokens, useRollClock } from './Tokens.tsx';
 import { type Land, type View, tollNow } from '../engine.ts';
-import { BOARD, MAX_LEVEL, SPACES } from '../engine/board.ts';
+import { BOARD, MAX_LEVEL, SIDE, SPACES, isCorner } from '../engine/board.ts';
 import { CityFlag, countryName } from './Flag.tsx';
 
-/** Space i on the 9 × 9 ring: Start bottom right, then left along the bottom, up, right along the top, down. */
+/** Grid lines across the board: a corner, SIDE − 1 spaces, a corner (11 × 11 for the 40-space board). */
+export const GRID = SIDE + 1;
+
+/** Space i on the GRID × GRID ring: Start bottom right, then left along the bottom, up, right along the top, down. */
 export function cellPlace(i: number): { row: number; col: number; side: 'b' | 'l' | 't' | 'r' } {
-  if (i <= 8) return { row: 9, col: 9 - i, side: 'b' };
-  if (i <= 16) return { row: 9 - (i - 8), col: 1, side: 'l' };
-  if (i <= 24) return { row: 1, col: 1 + (i - 16), side: 't' };
-  return { row: 1 + (i - 24), col: 9, side: 'r' };
+  if (i <= SIDE) return { row: GRID, col: GRID - i, side: 'b' };
+  if (i <= 2 * SIDE) return { row: GRID - (i - SIDE), col: 1, side: 'l' };
+  if (i <= 3 * SIDE) return { row: 1, col: 1 + (i - 2 * SIDE), side: 't' };
+  return { row: 1 + (i - 3 * SIDE), col: GRID, side: 'r' };
 }
 
 export const money = (n: number, lang: string) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'en-US');
@@ -65,8 +68,7 @@ export function Dice({ dice, t }: { dice: number[] | null; t: T }) {
 const TUMBLE = [0, 0.085, 0.18, 0.28, 0.39, 0.52, 0.68, 0.85];
 
 function Pips({ land, t }: { land: Land; t: T }) {
-  if (land.mortgaged) return <span className="mb-mort">{t('marble.mortgaged')}</span>;
-  if (!land.level) return null;
+  if (land.mortgaged || !land.level) return null;
   return (
     <span className="mb-pips" aria-label={t(`marble.lv${land.level}`)}>
       {land.level === MAX_LEVEL ? <i className="hotel" /> : Array.from({ length: land.level }, (_, k) => <i key={k} />)}
@@ -76,14 +78,14 @@ function Pips({ land, t }: { land: Land; t: T }) {
 
 export function Board({ view, t, lang, selected, target, onSelect, children, overlay }: { view: View; t: T; lang: string; selected: number | null; target: boolean; onSelect: (i: number) => void; children: ReactNode; overlay?: ReactNode }) {
   return (
-    <div className={`mb-board ${target ? 'targeting' : ''}`} aria-label={t('marble.board')} data-testid="mb-board">
+    <div className={`mb-board ${target ? 'targeting' : ''}`} style={{ '--mb-mid': SIDE - 1 } as CSSProperties} aria-label={t('marble.board')} data-testid="mb-board">
       {Array.from({ length: SPACES }, (_, i) => {
         const sp = BOARD[i];
         const { row, col, side } = cellPlace(i);
         const land = view.lands[i];
         const owner = land && land.owner >= 0 ? land.owner : -1;
         const here = view.pos.flatMap((p, s) => (p === i && !view.out[s] ? [s] : []));
-        const corner = i % 8 === 0;
+        const corner = isCorner(i);
         const label = [
           spaceName(i, t),
           countryName(i, t),
@@ -108,12 +110,14 @@ export function Board({ view, t, lang, selected, target, onSelect, children, ove
           >
             {sp.kind === 'city' ? (
               <>
+                {/* On the side columns (wide, short spaces) the band is a strip on the outer edge holding the flag and the pips. */}
                 <span className={`mb-band g${sp.group}`}>
                   <CityFlag i={i} t={t} />
+                  {land && (side === 'l' || side === 'r') && <Pips land={land} t={t} />}
                 </span>
                 <span className="mb-code">{sp.code}</span>
-                <span className="mb-sub">{short(owner >= 0 ? tollNow(view, i) : sp.price!)}</span>
-                {land && <Pips land={land} t={t} />}
+                {land?.mortgaged ? <span className="mb-sub mb-mort">{t('marble.mortShort')}</span> : <span className="mb-sub">{short(owner >= 0 ? tollNow(view, i) : sp.price!)}</span>}
+                {land && side !== 'l' && side !== 'r' && <Pips land={land} t={t} />}
               </>
             ) : (
               <span className="mb-code mb-word">{t(`marble.short.${sp.kind}`)}</span>

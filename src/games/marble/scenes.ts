@@ -1,27 +1,20 @@
 /**
  * The rulebook's screenshots (see src/core/scene.ts). The board is staged through the bank (cities bought, buildings
  * paid for, cash set), so the money still adds up, and the moves themselves are real engine moves with chosen dice.
- * The toll scenes follow the rulebook's example: Mina rolls 3 and 3 onto Oslo, where Jun has 2 houses and holds the
- * whole colour group (Oslo, Dublin, Vienna), so the toll is 144 × 2 = 288.
+ * The toll scenes follow the rulebook's worked example (`example` in rulebook.tsx, figured from the price list): Mina
+ * rolls doubles onto Oslo, where Jun has 2 houses and holds the whole colour group (Oslo, Dublin, Vienna).
+ * Spaces are named by city code or kind, so a new board layout moves the scenes with it.
  */
 import type { Ctx } from '../../core/engine.ts';
 import { type Scene, type SceneBuild, act, setupGame } from '../../core/scene.ts';
-import { BOARD, ISLAND, TOUR } from './engine/board.ts';
+import { BOARD, FUND, ISLAND, KEY_SPACES, TOUR, cityAt } from './engine/board.ts';
+import { example } from './example.ts';
 import type { State } from './engine.ts';
 
 const [DANA, MINA, JUN, SORA] = [0, 1, 2, 3];
-const HAN = 1;
-const LIM = 3;
-const NBO = 4;
-const OPO = 9;
-const KRK = 10;
-const OSL = 13;
-const DUB = 14;
-const VIE = 15;
-const YUL = 17;
-const MUC = 25;
-const ZRH = 26;
-const SHA = 28;
+const [HAN, LIM, NBO, OPO, KRK, OSL, DUB, VIE, YUL, MUC, ZRH, SHA, IST] = ['HAN', 'LIM', 'NBO', 'OPO', 'KRK', 'OSL', 'DUB', 'VIE', 'YUL', 'MUC', 'ZRH', 'SHA', 'IST'].map(cityAt);
+/** The first golden key past the island (Dana reaches it with 1 and 2). */
+const KEY = KEY_SPACES.find((k) => k > ISLAND)!;
 /** Golden key 27: the street magician. */
 const MAGICIAN = 27;
 
@@ -55,7 +48,8 @@ function table(b: SceneBuild, minaCash: number): State {
   s = own(own(own(s, DANA, OPO, 1), DANA, KRK), DANA, YUL);
   s = own(own(s, SORA, MUC), SORA, NBO);
   s = cash(cash(cash(cash(s, DANA, 820), MINA, minaCash), JUN, 1040), SORA, 690);
-  return at(s, MINA, [OPO, 7, 20, 28]);
+  // Mina stands one roll of the example's doubles short of Oslo; Sora two short of Hong Kong.
+  return at(s, MINA, [OPO, example.from, FUND, IST]);
 }
 
 /** The board and the box with what to do now (the player list and log below them are left out). */
@@ -68,7 +62,7 @@ export const scenes: Scene<State>[] = [
     players: 4,
     me: SORA,
     build: (b) => {
-      // Sora rolls 1 and 2 from the Shanghai space onto Hong Kong, still the bank's.
+      // Sora rolls 1 and 2 from Istanbul onto Hong Kong, still the bank's.
       const s = table(b, 900);
       return roll(b, at(s, SORA, s.pos), SORA, 1, 2);
     },
@@ -79,7 +73,7 @@ export const scenes: Scene<State>[] = [
     id: 'toll',
     players: 4,
     me: MINA,
-    build: (b) => roll(b, table(b, 900), MINA, 3, 3),
+    build: (b) => roll(b, table(b, 900), MINA, ...example.dice),
     clip: BOARD_AND_BOX,
   },
   {
@@ -89,7 +83,7 @@ export const scenes: Scene<State>[] = [
     me: DANA,
     build: (b) => {
       const s = table(b, 900);
-      return roll(b, at(s, DANA, [3, 7, 20, 28]), DANA, 2, 4);
+      return roll(b, at(s, DANA, [OPO - 6, example.from, FUND, IST]), DANA, 2, 4);
     },
     clip: BOARD_AND_BOX,
   },
@@ -100,18 +94,18 @@ export const scenes: Scene<State>[] = [
     me: DANA,
     build: (b) => {
       const s = table(b, 900);
-      // The deck order is the game's secret: put that card on top, then Dana rolls 1 and 2 from Porto onto the key space.
+      // The deck order is the game's secret: put that card on top, then Dana rolls 1 and 2 onto the key space.
       const deck = [MAGICIAN, ...s.deck.filter((c) => c !== MAGICIAN)];
-      return roll(b, { ...at(s, DANA, s.pos), deck }, DANA, 1, 2);
+      return roll(b, { ...at(s, DANA, [KEY - 3, example.from, FUND, IST]), deck }, DANA, 1, 2);
     },
     clip: BOARD_AND_BOX,
   },
   {
-    // Not enough cash for the toll (the example: 250 against 288): mortgage a city from its card, then pay.
+    // Not enough cash for the toll (the example's cash against its toll): mortgage a city from its card, then pay.
     id: 'debt',
     players: 4,
     me: MINA,
-    build: (b) => roll(b, table(b, 250), MINA, 3, 3),
+    build: (b) => roll(b, table(b, example.cash), MINA, ...example.dice),
     clicks: [`[data-testid="mb-cell-${HAN}"]`],
     clip: ['[data-testid="mb-board"]', '[data-testid="mb-card"]'],
   },
@@ -133,7 +127,7 @@ export const scenes: Scene<State>[] = [
     me: JUN,
     build: (b) => {
       const s = table(b, 900);
-      return { ...at(s, JUN, [OPO, 7, ISLAND, 28]), island: [-1, -1, 1, -1] };
+      return { ...at(s, JUN, [OPO, example.from, ISLAND, IST]), island: [-1, -1, 1, -1] };
     },
     clip: BOARD_AND_BOX,
   },
@@ -144,7 +138,7 @@ export const scenes: Scene<State>[] = [
     me: SORA,
     build: (b) => {
       const s = table(b, 900);
-      return { ...at(s, SORA, [OPO, 7, 20, TOUR]), tour: [false, false, false, true] };
+      return { ...at(s, SORA, [OPO, example.from, FUND, TOUR]), tour: [false, false, false, true] };
     },
     clicks: [`[data-testid="mb-cell-${SHA}"]`],
     clip: BOARD_AND_BOX,
@@ -156,11 +150,11 @@ export const scenes: Scene<State>[] = [
     me: SORA,
     build: (b) => {
       let s = table(b, 900);
-      // Zurich with a hotel: 780. Sora has 40 in cash and only mortgaged cities left.
+      // Zurich with a hotel (Sora's mortgaged Munich keeps Jun off the whole group). Sora has 40 in cash and only mortgaged cities left.
       s = own(own(s, JUN, ZRH, 4), JUN, SHA);
       s = { ...s, lands: s.lands.map((l, i) => (i === MUC || i === NBO ? { owner: SORA, level: 0, mortgaged: true } : l)) };
       s = cash(cash(s, SORA, 40), JUN, 1040);
-      return roll(b, at(s, SORA, [OPO, 7, 20, 23]), SORA, 1, 2);
+      return roll(b, at(s, SORA, [OPO, example.from, FUND, ZRH - 4]), SORA, 1, 3);
     },
     clip: BOARD_AND_BOX,
   },
