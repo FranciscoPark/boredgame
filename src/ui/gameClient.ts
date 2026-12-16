@@ -61,6 +61,13 @@ export interface GameClient<V = any, O = any> {
   text: GameText;
   /** Optional line under a seat's name on the results screen (e.g. the role someone had). */
   resultNote?: (result: GameResult, seat: number, t: T) => string | null;
+  /**
+   * The seat whose turn it is in this view, for the "your turn" cue (TurnCue.tsx), or null.
+   * Only for a game whose turn can go to someone else and come back within one turn (an offer
+   * the other player answers): the cue then fires once when the viewer's turn starts, not again
+   * when it comes back. Without it the cue goes by who the game waits for (engine.pending).
+   */
+  turnOwner?: (view: V) => number | null;
 }
 
 export const defineGame = <V, O = any>(client: GameClient<V, O>) => client;

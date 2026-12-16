@@ -564,6 +564,8 @@ export default defineGame<View, Options>({
   Options: OptionsForm,
   rulebook,
   text,
+  // A trade offer waits on the other player and comes back: still the same turn, one cue.
+  turnOwner: (v) => (v.phase === 'over' ? null : v.current),
   resultNote: (result, seat, t) => {
     const note = result.standings.find((s) => s.seat === seat)?.note;
     return note ? t(`marble.note.${note}`) : null;

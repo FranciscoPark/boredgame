@@ -116,6 +116,7 @@ export const ko: Record<keyof typeof en, string> = {
   'seat.awayTitle': '자리 비움: 시간이 다 되면 컴퓨터가 대신 둬요',
   'seat.timerTitle': '이번 수에 남은 시간',
 
+  'cue.yourTurn': '내 차례!',
   'status.you': '내 차례예요.',
   'status.waiting': '{names} 님을 기다리는 중.',
   'status.busy': '잠시만요…',
