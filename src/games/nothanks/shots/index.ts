@@ -6,6 +6,8 @@ import s_take_ko from './take-ko.webp';
 import s_take_en from './take-en.webp';
 import s_no_chips_ko from './no-chips-ko.webp';
 import s_no_chips_en from './no-chips-en.webp';
+import s_pile_ko from './pile-ko.webp';
+import s_pile_en from './pile-en.webp';
 import s_game_end_ko from './game-end-ko.webp';
 import s_game_end_en from './game-end-en.webp';
 
@@ -14,8 +16,10 @@ export const shots: Shots = {
   'decide-en': { src: s_decide_en, w: 708, h: 714 },
   'take-ko': { src: s_take_ko, w: 708, h: 936 },
   'take-en': { src: s_take_en, w: 708, h: 936 },
-  'no-chips-ko': { src: s_no_chips_ko, w: 708, h: 759 },
-  'no-chips-en': { src: s_no_chips_en, w: 708, h: 759 },
+  'no-chips-ko': { src: s_no_chips_ko, w: 708, h: 714 },
+  'no-chips-en': { src: s_no_chips_en, w: 708, h: 714 },
+  'pile-ko': { src: s_pile_ko, w: 708, h: 714 },
+  'pile-en': { src: s_pile_en, w: 708, h: 714 },
   'game-end-ko': { src: s_game_end_ko, w: 708, h: 625 },
   'game-end-en': { src: s_game_end_en, w: 708, h: 625 },
 };
