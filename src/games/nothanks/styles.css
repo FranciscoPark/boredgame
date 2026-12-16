@@ -80,6 +80,7 @@
  * its top chip. Chips are the plus points, so they keep the loud pair (the game's currency) in every theme. */
 .nt-pile {
   --tok: 30px;
+  isolation: isolate;
   display: inline-flex;
   align-items: flex-end;
   justify-content: center;
@@ -100,6 +101,7 @@
 }
 .nt-token,
 .nt-fly-chip {
+  position: relative;
   display: grid;
   place-items: center;
   width: var(--tok, 30px);

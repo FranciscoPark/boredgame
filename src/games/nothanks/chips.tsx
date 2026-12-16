@@ -38,8 +38,8 @@ export function Pile({ n, label, testid, arriving = false, size = 'md' }: { n: n
       {n === 0 && <span className="nt-token ghost" />}
       {stacks.map((stack, s) => (
         <span key={s} className="nt-stack">
-          {stack.map((i) => (
-            <span key={i} className={`nt-token ${arriving && !compact && i === n - 1 ? 'arriving' : ''}`} style={{ ['--i' as string]: i % PER_STACK }}>
+          {stack.map((i, h) => (
+            <span key={i} className={`nt-token ${arriving && !compact && i === n - 1 ? 'arriving' : ''}`} style={{ zIndex: h + 1 }}>
               {compact && i === drawn - 1 ? n : null}
             </span>
           ))}
@@ -65,7 +65,7 @@ const centre = (el: Element | null, box: DOMRect): Pt | null => {
 const seatChips = (root: HTMLElement, seat: number, me: number) =>
   (seat === me ? root.querySelector('[data-testid="nt-my-pile"]') : null) ?? root.querySelector(`[data-testid="nt-chips-${seat}"]`);
 
-function fly(layer: HTMLElement, cls: string, from: Pt, to: Pt, delay: number, content?: string) {
+function fly(layer: HTMLElement, cls: string, from: Pt, to: Pt, delay: number, content?: string): Animation {
   const el = document.createElement('span');
   el.className = cls;
   if (content) el.textContent = content;
@@ -82,8 +82,9 @@ function fly(layer: HTMLElement, cls: string, from: Pt, to: Pt, delay: number, c
     ],
     { duration: FLIGHT_MS, delay, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'both' },
   );
-  anim.onfinish = () => el.remove();
-  anim.oncancel = () => el.remove();
+  anim.addEventListener('finish', () => el.remove());
+  anim.addEventListener('cancel', () => el.remove());
+  return anim;
 }
 
 /** What the screen should hold back while chips are in the air. */
@@ -111,6 +112,16 @@ export function useChipFx(view: View, me: number, root: RefObject<HTMLElement | 
       fn();
     }, ms);
     timers.current.add(id);
+  };
+  /** Run `fn` once, when the flight lands (or after `ms` at the latest, should the animation never finish). */
+  const landed = (anim: Animation, fn: () => void, ms: number) => {
+    let done = false;
+    const once = () => {
+      if (!done) (done = true), fn();
+    };
+    anim.addEventListener('finish', once);
+    anim.addEventListener('cancel', once);
+    later(once, ms);
   };
   useEffect(() => {
     const all = timers.current;
@@ -142,9 +153,10 @@ export function useChipFx(view: View, me: number, root: RefObject<HTMLElement | 
       const to = centre(r.querySelector('[data-testid="nt-pot-pile"] .nt-token:last-child') ?? r.querySelector('[data-testid="nt-pot-pile"]'), box);
       const start = centre(from, box);
       if (start && to) {
-        fly(l, 'nt-fly-chip', start, to, 0);
+        const anim = fly(l, 'nt-fly-chip', start, to, 0);
         setFx((f) => ({ ...f, arriving: true }));
-        later(() => setFx((f) => ({ ...f, arriving: false })), FLIGHT_MS + 260);
+        // The CSS pop (styles.css) starts as the chip lands and takes 240 ms.
+        landed(anim, () => later(() => setFx((f) => ({ ...f, arriving: false })), 300), 4000);
       }
     } else {
       const seat = last.seat;
@@ -155,12 +167,13 @@ export function useChipFx(view: View, me: number, root: RefObject<HTMLElement | 
       if (cardAt && runs) fly(l, 'nt-fly-card', cardAt, runs, 0, num(-last.card));
       const n = Math.min(FLY_MAX, before.pot);
       if (potAt && target && n > 0) {
-        for (let i = 0; i < n; i++) fly(l, 'nt-fly-chip', { x: potAt.x + (i % 3) * 6 - 6, y: potAt.y - i * 3 }, target, 60 + i * 70);
+        let lastChip: Animation | null = null;
+        for (let i = 0; i < n; i++) lastChip = fly(l, 'nt-fly-chip', { x: potAt.x + (i % 3) * 6 - 6, y: potAt.y - i * 3 }, target, 60 + i * 70);
         // The taker's count goes up when the chips land, where it can be seen (yours, or everyone's when open).
         const shown = seat === me ? before.myChips : (before.chips?.[seat] ?? null);
-        if (shown !== null) {
+        if (shown !== null && lastChip) {
           setFx((f) => ({ ...f, lag: { seat, chips: shown } }));
-          later(() => setFx((f) => ({ ...f, lag: null })), FLIGHT_MS + 60 + n * 70);
+          landed(lastChip, () => setFx((f) => ({ ...f, lag: null })), 4000);
         }
       }
     }
