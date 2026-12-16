@@ -10,7 +10,7 @@
  *
  * Scenes are deterministic: every random draw comes from `seeded(scene id)`,
  * so rerunning the script after a UI change gives the same situations.
- * A unit test (src/games/rulebook-scenes.test.ts) builds every scene and runs
+ * A unit test (src/core/__tests__/scenes.test.ts) builds every scene and runs
  * the engine's own check() on it, so an engine change that breaks one fails
  * the tests before anyone recaptures.
  *

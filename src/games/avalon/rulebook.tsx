@@ -75,7 +75,7 @@ export const rulebook: Rulebook = {
             </li>
             <li>
               <b>제안</b>: 대표가 이번 원정에 갈 사람을 정해진 수만큼 골라요. 자기 자신을 넣어도 돼요.
-              <RuleShot shots={shots} name="propose-ko" alt="대표 민아의 화면. 자리 목록에서 민아와 준이 골라져 있고, 원정대 보내기 버튼에 2/2라고 쓰여 있어요.">
+              <RuleShot shots={shots} name="propose-ko" alt="대표 민아의 화면. 자리 목록에서 민아와 준이 골라져 있고, 원정대 제안 버튼에 2/2라고 쓰여 있어요.">
                 예시의 첫 제안: 대표 민아가 자신과 준을 골랐어요.
               </RuleShot>
             </li>
@@ -204,7 +204,7 @@ export const rulebook: Rulebook = {
             </li>
             <li>
               <b>Proposal</b>: the leader picks the number of players this quest needs. They may include themselves.
-              <RuleShot shots={shots} name="propose-en" alt="Mina’s screen as the leader: Mina and Jun are selected in the seat list, and the Send the team button reads 2/2.">
+              <RuleShot shots={shots} name="propose-en" alt="Mina’s screen as the leader: Mina and Jun are selected in the seat list, and the Send team button reads 2/2.">
                 The example’s first proposal: Mina, the leader, picked herself and Jun.
               </RuleShot>
             </li>

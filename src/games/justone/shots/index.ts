@@ -14,16 +14,16 @@ import s_right_ko from './right-ko.webp';
 import s_right_en from './right-en.webp';
 
 export const shots: Shots = {
-  'pick-ko': { src: s_pick_ko, w: 696, h: 602 },
-  'pick-en': { src: s_pick_en, w: 696, h: 602 },
-  'clue-ko': { src: s_clue_ko, w: 696, h: 549 },
-  'clue-en': { src: s_clue_en, w: 696, h: 582 },
-  'review-ko': { src: s_review_ko, w: 696, h: 914 },
-  'review-en': { src: s_review_en, w: 696, h: 951 },
-  'guess-ko': { src: s_guess_ko, w: 696, h: 636 },
-  'guess-en': { src: s_guess_en, w: 696, h: 669 },
-  'judge-ko': { src: s_judge_ko, w: 696, h: 807 },
-  'judge-en': { src: s_judge_en, w: 696, h: 840 },
-  'right-ko': { src: s_right_ko, w: 696, h: 606 },
-  'right-en': { src: s_right_en, w: 696, h: 606 },
+  'pick-ko': { src: s_pick_ko, w: 672, h: 578 },
+  'pick-en': { src: s_pick_en, w: 672, h: 578 },
+  'clue-ko': { src: s_clue_ko, w: 672, h: 525 },
+  'clue-en': { src: s_clue_en, w: 672, h: 558 },
+  'review-ko': { src: s_review_ko, w: 672, h: 890 },
+  'review-en': { src: s_review_en, w: 672, h: 927 },
+  'guess-ko': { src: s_guess_ko, w: 672, h: 612 },
+  'guess-en': { src: s_guess_en, w: 672, h: 645 },
+  'judge-ko': { src: s_judge_ko, w: 672, h: 783 },
+  'judge-en': { src: s_judge_en, w: 672, h: 816 },
+  'right-ko': { src: s_right_ko, w: 672, h: 582 },
+  'right-en': { src: s_right_en, w: 672, h: 582 },
 };

@@ -4,15 +4,15 @@
  * `npm run build && npm run shots` after a screen changes.
  */
 import { describe, expect, it } from 'vitest';
-import type { GameEngine } from '../../core/engine.ts';
-import { type Scene, buildScene } from '../../core/scene.ts';
+import type { GameEngine } from '../engine.ts';
+import { type Scene, buildScene } from '../scene.ts';
 import type { Shots } from '../../ui/RuleShot.tsx';
 
 const folder = (p: string) => p.split('/').at(-2)!;
-const scenes = import.meta.glob<{ scenes: Scene[] }>('../*/scenes.ts', { eager: true });
-const engines = import.meta.glob<{ default: GameEngine }>('../*/engine.ts', { eager: true });
-const shots = import.meta.glob<{ shots: Shots }>('../*/shots/index.ts', { eager: true });
-const rulebooks = import.meta.glob<string>('../*/rulebook.tsx', { eager: true, query: '?raw', import: 'default' });
+const scenes = import.meta.glob<{ scenes: Scene[] }>('../../games/*/scenes.ts', { eager: true });
+const engines = import.meta.glob<{ default: GameEngine }>('../../games/*/engine.ts', { eager: true });
+const shots = import.meta.glob<{ shots: Shots }>('../../games/*/shots/index.ts', { eager: true });
+const rulebooks = import.meta.glob<string>('../../games/*/rulebook.tsx', { eager: true, query: '?raw', import: 'default' });
 const byGame = <T>(g: Record<string, T>, id: string) => Object.entries(g).find(([p]) => folder(p) === id || folder(p.replace('/shots', '')) === id)?.[1];
 
 describe.each(Object.entries(scenes).map(([p, m]) => [folder(p), m.scenes] as const))('%s rulebook scenes', (id, list) => {

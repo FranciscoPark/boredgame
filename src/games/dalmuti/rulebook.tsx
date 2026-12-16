@@ -33,7 +33,7 @@ export const rulebook: Rulebook = {
               <li>대혁명: 큰 농노가 혁명을 외치면 모든 계급이 뒤집혀요. 큰 농노가 큰 달무티, 작은 농노가 작은 달무티가 되는 식이고, 세금도 없어요.</li>
               <li>
                 혁명은 선택이에요. 외치지 않으면 평소처럼 세금을 내요.
-                <RuleShot shots={shots} name="revolution-ko" alt="판 처음의 화면. 내 손패에 광대 두 장이 있어서 혁명 외치기 버튼과 혁명 없이 확인 버튼이 함께 보여요.">
+                <RuleShot shots={shots} name="revolution-ko" alt="판 처음의 화면. 내 손패에 광대 두 장이 있어서 혁명 외치기 버튼과 아니요, 그냥 할게요 버튼이 함께 보여요.">
                   광대 두 장을 받은 테오: 혁명을 외칠지, 외치지 않고 확인할지 골라요.
                 </RuleShot>
               </li>
@@ -146,7 +146,7 @@ export const rulebook: Rulebook = {
               <li>Greater revolution: when the Greater Peon calls it, every rank flips. The Greater Peon becomes Greater Dalmuti, the Lesser Peon becomes Lesser Dalmuti and so on, and there are no taxes.</li>
               <li>
                 Calling is optional. If nobody calls, taxes are paid as usual.
-                <RuleShot shots={shots} name="revolution-en" alt="The start of a hand: your hand holds both Jesters, so a Call a revolution button shows next to the button to go on without one.">
+                <RuleShot shots={shots} name="revolution-en" alt="The start of a hand: your hand holds both Jesters, so a Call a revolution button shows next to No, play normally.">
                   Theo was dealt both Jesters: call a revolution, or confirm without one.
                 </RuleShot>
               </li>

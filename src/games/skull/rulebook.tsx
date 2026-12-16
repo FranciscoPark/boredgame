@@ -33,7 +33,7 @@ export const rulebook: Rulebook = {
             </li>
             <li>
               <b>입찰</b>: 입찰은 “해골 없이 이만큼 뒤집을 수 있다”는 숫자예요. 1부터 모든 매트에 놓인 원판 수까지 부를 수 있어요. 입찰이 시작되면 아무도 원판을 더 놓지 못해요. 자리 순서대로 더 높게 부르거나 패스해요. 패스한 사람은 이번 라운드 입찰에 다시 끼지 못해요.
-              <RuleShot shots={shots} name="bid-ko" alt="입찰 중인 화면. 한 사람이 2를 불렀고 한 사람은 패스했어요. 아래에 더 높은 숫자를 고르는 칸과 입찰, 패스 버튼이 있어요.">
+              <RuleShot shots={shots} name="bid-ko" alt="입찰 중인 화면. 한 사람이 2를 불렀고 한 사람은 패스했어요. 아래에 더 높은 숫자를 고르는 칸과 올리기, 패스 버튼이 있어요.">
                 입찰 중: 지금 입찰보다 높게 부르거나 패스해요. 매트에 깔린 원판 수가 최대 입찰이에요.
               </RuleShot>
             </li>
@@ -151,7 +151,7 @@ export const rulebook: Rulebook = {
             </li>
             <li>
               <b>Bidding</b>: a bid says “I can turn over this many discs without a skull”. It is any number from 1 up to the discs on all mats. Once bidding starts, nobody places any more. In seat order each player raises or passes; a player who passes is out of the bidding for the rest of the round.
-              <RuleShot shots={shots} name="bid-en" alt="The bidding: one player bid 2 and one passed. Below, a number to choose above the bid, and Bid and Pass buttons.">
+              <RuleShot shots={shots} name="bid-en" alt="The bidding: one player bid 2 and one passed. Below, a number to choose above the bid, with Raise and Pass buttons.">
                 Bidding: raise the bid or pass. The discs on all mats are the highest possible bid.
               </RuleShot>
             </li>

@@ -1,0 +1,152 @@
+/**
+ * The rulebook's screenshots (see src/core/scene.ts). The board is staged through the bank (cities bought, buildings
+ * paid for, cash set), so the money still adds up, and the moves themselves are real engine moves with chosen dice.
+ * The toll scenes follow the rulebook's example: Mina rolls 3 and 3 onto Oslo, where Jun has 2 houses and holds the
+ * whole colour group (Oslo, Dublin, Vienna), so the toll is 144 × 2 = 288.
+ */
+import type { Ctx } from '../../core/engine.ts';
+import { type Scene, type SceneBuild, act, setupGame } from '../../core/scene.ts';
+import { BOARD, ISLAND, TOUR } from './engine/board.ts';
+import type { State } from './engine.ts';
+
+const [DANA, MINA, JUN, SORA] = [0, 1, 2, 3];
+const HAN = 1;
+const LIM = 3;
+const NBO = 4;
+const OPO = 9;
+const KRK = 10;
+const OSL = 13;
+const DUB = 14;
+const VIE = 15;
+const YUL = 17;
+const MUC = 25;
+const ZRH = 26;
+const SHA = 28;
+
+/** Stage the board: `seat` has bought `city` and built `level` steps on it, paid to the bank. */
+function own(s: State, seat: number, city: number, level = 0, mortgaged = false): State {
+  const cost = BOARD[city].price! + level * BOARD[city].house! - (mortgaged ? BOARD[city].price! / 2 : 0);
+  const lands = s.lands.map((l, i) => (i === city ? { owner: seat, level, mortgaged } : l));
+  return { ...s, lands, cash: s.cash.map((c, i) => (i === seat ? c - cost : c)), bankNet: s.bankNet - cost };
+}
+/** Stage cash: the bank evens it out. */
+function cash(s: State, seat: number, amount: number): State {
+  const d = amount - s.cash[seat];
+  return { ...s, cash: s.cash.map((c, i) => (i === seat ? amount : c)), bankNet: s.bankNet + d };
+}
+/** Whose turn, and where everyone stands. */
+const at = (s: State, current: number, pos: number[], round = 4): State => ({ ...s, current, pos, round, phase: 'roll' });
+/** A roll with chosen dice: the engine's own move, with dice that come up `x` and `y`. */
+function roll(b: SceneBuild, s: State, seat: number, x: number, y: number): State {
+  const queue = [(x - 1 + 0.5) / 6, (y - 1 + 0.5) / 6];
+  const ctx: Ctx = { random: () => queue.shift() ?? b.ctx.random(), now: 0 };
+  const out = b.engine.act(s, seat, { type: 'roll' }, ctx);
+  if (!out.ok) throw new Error(`scene roll refused: ${out.error}`);
+  return out.state as State;
+}
+
+/** Four players a few rounds in: Jun holds the whole Oslo, Dublin, Vienna group with 2 houses on Oslo; Mina owns Hanoi and Lima. */
+function table(b: SceneBuild, minaCash: number): State {
+  let s = setupGame<State>(b);
+  s = own(own(own(s, JUN, OSL, 2), JUN, DUB), JUN, VIE);
+  s = own(own(s, MINA, HAN), MINA, LIM);
+  s = own(own(own(s, DANA, OPO, 1), DANA, KRK), DANA, YUL);
+  s = own(own(s, SORA, MUC), SORA, NBO);
+  s = cash(cash(cash(cash(s, DANA, 820), MINA, minaCash), JUN, 1040), SORA, 690);
+  return at(s, MINA, [OPO, 7, 20, 28]);
+}
+
+/** The board and the box with what to do now (the player list and log below them are left out). */
+const BOARD_AND_BOX = ['[data-testid="mb-board"]', '[data-testid="mb-panel"]'];
+
+export const scenes: Scene<State>[] = [
+  {
+    // An unowned city: buy it at its price, or let it go.
+    id: 'buy',
+    players: 4,
+    me: SORA,
+    build: (b) => {
+      // Sora rolls 1 and 2 from the Shanghai space onto Hong Kong, still the bank's.
+      const s = table(b, 900);
+      return roll(b, at(s, SORA, s.pos), SORA, 1, 2);
+    },
+    clip: BOARD_AND_BOX,
+  },
+  {
+    // Someone else's city: the toll is paid, doubled for the whole colour group, and the doubles roll again.
+    id: 'toll',
+    players: 4,
+    me: MINA,
+    build: (b) => roll(b, table(b, 900), MINA, 3, 3),
+    clip: BOARD_AND_BOX,
+  },
+  {
+    // Your own city again, on a later turn: build, one step at a time.
+    id: 'build',
+    players: 4,
+    me: DANA,
+    build: (b) => {
+      const s = table(b, 900);
+      return roll(b, at(s, DANA, [3, 7, 20, 28]), DANA, 2, 4);
+    },
+    clip: BOARD_AND_BOX,
+  },
+  {
+    // Not enough cash for the toll (the example: 250 against 288): mortgage a city from its card, then pay.
+    id: 'debt',
+    players: 4,
+    me: MINA,
+    build: (b) => roll(b, table(b, 250), MINA, 3, 3),
+    clicks: [`[data-testid="mb-cell-${HAN}"]`],
+    clip: ['[data-testid="mb-board"]', '[data-testid="mb-card"]'],
+  },
+  {
+    // A trade offer: Dana offers Krakow and 100 for Lima; Mina answers.
+    id: 'trade',
+    players: 4,
+    me: MINA,
+    build: (b) => {
+      const s = table(b, 900);
+      return act(b, at(s, DANA, s.pos), DANA, { type: 'offer', to: MINA, give: [KRK], get: [LIM], cash: 100 });
+    },
+    clip: BOARD_AND_BOX,
+  },
+  {
+    // Stranded on the desert island: pay the fine and roll, or roll for doubles.
+    id: 'island',
+    players: 4,
+    me: JUN,
+    build: (b) => {
+      const s = table(b, 900);
+      return { ...at(s, JUN, [OPO, 7, ISLAND, 28]), island: [-1, -1, 1, -1] };
+    },
+    clip: BOARD_AND_BOX,
+  },
+  {
+    // The world tour: next turn, pick any space to fly to.
+    id: 'tour',
+    players: 4,
+    me: SORA,
+    build: (b) => {
+      const s = table(b, 900);
+      return { ...at(s, SORA, [OPO, 7, 20, TOUR]), tour: [false, false, false, true] };
+    },
+    clicks: [`[data-testid="mb-cell-${SHA}"]`],
+    clip: ['[data-testid="mb-board"]', '[data-testid="mb-card"]'],
+  },
+  {
+    // Even selling everything cannot cover it: bankrupt.
+    id: 'bankrupt',
+    players: 4,
+    me: SORA,
+    build: (b) => {
+      let s = table(b, 900);
+      // Zurich with a hotel: 780. Sora has 40 in cash and only mortgaged cities left.
+      s = own(own(s, JUN, ZRH, 4), JUN, SHA);
+      s = { ...s, lands: s.lands.map((l, i) => (i === MUC || i === NBO ? { owner: SORA, level: 0, mortgaged: true } : l)) };
+      s = cash(cash(s, SORA, 40), JUN, 1040);
+      return roll(b, at(s, SORA, [OPO, 7, 20, 23]), SORA, 1, 2);
+    },
+    clip: BOARD_AND_BOX,
+  },
+];
