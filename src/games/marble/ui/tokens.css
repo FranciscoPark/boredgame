@@ -4,12 +4,13 @@
 
 /* ---------------------------------------------------------------- pawns */
 .mb .mb-tok {
-  /* 17px on a phone-width board, 34px on a large one (was 11–18px). */
-  --tok: clamp(17px, 4.6cqi, 34px);
-  /* Two abreast fit one space (a space is about 9.8cqi wide), three in a corner. */
-  --step: min(var(--tok) + 2px, 9.8cqi - var(--tok));
-  --step3: min(var(--tok) + 3px, (13.2cqi - var(--tok)) / 2);
-  --depth: calc(var(--tok) * 0.8);
+  /* 16px on a phone-width board, about half a space on a large one. */
+  --tok: clamp(16px, calc(var(--mb-space) * 0.5), 32px);
+  /* Two abreast per space (--mb-space, set on the board), reaching a little past its edges rather than covering each other's numbers; three in a corner. */
+  --step: min(var(--tok) + 2px, var(--mb-space) * 1.2 - var(--tok));
+  --step3: min(var(--tok) + 3px, (var(--mb-corner-w) * 0.96 - var(--tok)) / 2);
+  /* Rows toward the middle: a full pawn apart, so a crowd of six never hides a number. */
+  --depth: calc(var(--tok) + 1px);
   --gap: 2px;
   position: relative;
   z-index: 3;
@@ -57,8 +58,8 @@
   translate: calc(var(--c) * var(--step3)) calc(-3px - var(--r) * var(--depth));
 }
 .mb .mb-tok.corner.crowd {
-  --tok: clamp(14px, 3.9cqi, 30px);
-  --step3: min(var(--tok) + 3px, (12cqi - var(--tok)) / 2);
+  --tok: clamp(14px, calc(var(--mb-space) * 0.42), 28px);
+  --step3: min(var(--tok) + 3px, (var(--mb-corner-w) * 0.9 - var(--tok)) / 2);
 }
 /* Packed tight there: your ring hugs the pawn and the turn ring rests, so no neighbour's number is covered. */
 .mb .mb-tok.crowd.mine {

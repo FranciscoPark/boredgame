@@ -11,7 +11,7 @@
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { T } from '../../../ui/i18n.ts';
 import type { View } from '../engine.ts';
-import { START } from '../engine/board.ts';
+import { START, isCorner } from '../engine/board.ts';
 import { cellPlace } from './Board.tsx';
 import { type Hop, ROLL_MS, plan } from './walk.ts';
 import './tokens.css';
@@ -138,7 +138,7 @@ function slots(shown: Shown, v: View): Map<number, { c: number; r: number; crowd
     // Yours stands in the front row (closest to the space), then the rest in seat order; in a corner's
     // row of three it takes the middle, so its ring never hides a neighbour's number.
     seats.sort((a, b) => (a === v.me ? -1 : b === v.me ? 1 : a - b));
-    const cols = p % 8 === 0 ? 3 : 2;
+    const cols = isCorner(p) ? 3 : 2;
     if (cols === 3 && seats[0] === v.me && seats.length > 2) [seats[0], seats[1]] = [seats[1], seats[0]];
     seats.forEach((s, k) => {
       const r = Math.floor(k / cols);
@@ -177,7 +177,7 @@ function Token({ reduced, seat, name, pos, c, r, crowd, hop, mine, now, moving }
   /** Where it stood last, relative to the board and in board widths (so a resize never throws it). */
   const last = useRef<{ x: number; y: number } | null>(null);
   const { row, col, side } = cellPlace(pos);
-  const corner = pos % 8 === 0;
+  const corner = isCorner(pos);
 
   useLayoutEffect(() => {
     const node = el.current;

@@ -5,6 +5,7 @@
  * them once their wait runs out) and comes back to the same seat, the rulebook, and the results.
  * Run with: npm run build && npm run e2e -- marble
  */
+import { CITIES, SPACES, START_CASH } from './engine/board.ts';
 
 /** Make one move for this player if the screen offers one. Returns true when it clicked something. */
 async function step(p, { end = true } = {}) {
@@ -78,9 +79,10 @@ export default async function marble(t) {
   t.check(strip.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), `the seat strip lists the players in play order (${strip.join(' ')})`);
   t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the newly drawn play order');
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computer players)');
-  t.check((await ana.page.$$('[data-testid^="mb-cell-"]')).length === 32, 'the board has 32 spaces');
+  t.check((await ana.page.$$('[data-testid^="mb-cell-"]')).length === SPACES, `the board has ${SPACES} spaces`);
+  t.check((await ana.page.$$('[data-testid^="mb-cell-"] .mb-fl')).length === CITIES.length, `every one of the ${CITIES.length} cities shows its flag`);
   const first = t.lastRoom(ana).game;
-  t.check(first.cash.every((c) => c === 1500) && first.rounds === 10, 'everyone starts with 1,500; 10 rounds');
+  t.check(first.cash.every((c) => c === START_CASH) && first.rounds === 10, `everyone starts with ${START_CASH}; 10 rounds`);
   await t.shot(ana, 'marble-table');
 
   // The first friend to move (whoever the drawn order puts first among the three), through the buttons:
@@ -190,6 +192,19 @@ export default async function marble(t) {
   await bo.page.setViewportSize({ width: 390, height: 844 });
   const wide = await bo.page.evaluate(() => document.documentElement.scrollWidth);
   t.check(wide <= 392, `no sideways scrolling at phone width (${wide}px)`);
+  // Ten spaces a side are narrow on a phone: every code and figure still sits whole inside its space.
+  const clipped = await bo.page.$$eval('[data-testid^="mb-cell-"]', (cells) =>
+    cells
+      .filter((c) => {
+        const r = c.getBoundingClientRect();
+        return [...c.querySelectorAll('.mb-code, .mb-sub')].some((e) => {
+          const q = e.getBoundingClientRect();
+          return q.left < r.left - 0.5 || q.right > r.right + 0.5 || q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5 || e.scrollWidth > e.clientWidth + 1;
+        });
+      })
+      .map((c) => c.dataset.testid),
+  );
+  t.check(clipped.length === 0, `every space's code and figure fits at phone width${clipped.length ? ` (clipped: ${clipped.join(', ')})` : ''}`);
   await t.shot(bo, 'marble-phone');
   await bo.page.setViewportSize({ width: 1280, height: 800 });
 
@@ -223,7 +238,7 @@ export default async function marble(t) {
   await ana.page.click('[data-testid="rematch"]');
   for (const p of players) await p.page.waitForSelector('[data-testid="mb"][data-round="1"]');
   const again = t.lastRoom(bo);
-  t.check(again.gameNo === 2 && again.game.cash.every((c) => c === 1500) && again.game.lands.every((l) => !l || l.owner === -1), 'the host started a rematch on a fresh board');
+  t.check(again.gameNo === 2 && again.game.cash.every((c) => c === START_CASH) && again.game.lands.every((l) => !l || l.owner === -1), 'the host started a rematch on a fresh board');
   const named = players.map((p) => [p.name, t.lastRoom(p).seats[seatOf(p)]?.name]);
   t.check(named.every(([n, s]) => n === s), `after the rematch everyone still sits under their own name (${named.map(([n, s]) => `${n}:${s}`).join(' ')})`);
 

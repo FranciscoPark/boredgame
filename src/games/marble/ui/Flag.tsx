@@ -150,6 +150,53 @@ const FLAGS: Record<string, () => ReactNode> = {
     <rect key="canton" width={12} height={(H * 7) / 13} fill="#3C3B6E" />,
     ...Array.from({ length: 12 }, (_, k) => <circle key={`d${k}`} cx={1.5 + (k % 4) * 3} cy={1.6 + Math.floor(k / 4) * 3.4} r={0.55} fill={WHITE} />),
   ],
+  // Thailand
+  TH: () => rows(['#A51931', 1], ['#F4F5F8', 1], ['#2D2A4A', 2], ['#F4F5F8', 1], ['#A51931', 1]),
+  // Egypt: the eagle of Saladin reduced to a gold shield-and-wings shape
+  EG: () => [
+    ...rows(['#CE1126', 1], [WHITE, 1], ['#000', 1]),
+    <path key="eagle" d="M15 7.1l1.2.9 2.3-.4-1.1 1.6.2 2.6-2.6 1.4-2.6-1.4.2-2.6-1.1-1.6 2.3.4z" fill="#C09300" />,
+  ],
+  // India: saffron, white and green, the Ashoka wheel with its spokes reduced to eight
+  IN: () => [
+    ...rows(['#FF9933', 1], [WHITE, 1], ['#138808', 1]),
+    <circle key="w" cx={15} cy={10} r={2.6} fill="none" stroke="#000080" strokeWidth={0.6} />,
+    <path key="sp" d="M15 7.4v5.2M12.4 10h5.2M13.16 8.16l3.68 3.68M16.84 8.16l-3.68 3.68" stroke="#000080" strokeWidth={0.35} />,
+  ],
+  // Mexico: the coat of arms reduced to the eagle on its cactus, a brown oval over a green arc
+  MX: () => [
+    ...cols(['#006847', 1], [WHITE, 1], ['#CE1126', 1]),
+    <path key="arc" d="M12.3 11.4a2.7 2.2 0 0 0 5.4 0" fill="none" stroke="#006847" strokeWidth={0.7} />,
+    <ellipse key="eagle" cx={15} cy={9.6} rx={1.6} ry={2.1} fill="#8C5A2B" />,
+  ],
+  // Turkey: the white crescent and star on red
+  TR: () => [field('#E30A17'), <circle key="c1" cx={11} cy={10} r={5} fill={WHITE} />, <circle key="c2" cx={12.25} cy={10} r={4} fill="#E30A17" />, star(17.1, 10, 2.5, WHITE, 180)],
+  // South Korea: the taegeuk on its diagonal and the four trigrams around it
+  KR: () => {
+    const tilt = (Math.atan2(H, W) * 180) / Math.PI; // the flag's own diagonal, about 33.7°
+    // A trigram drawn above the centre, then turned into its corner: true = an unbroken bar.
+    const trigram = (key: string, deg: number, bars: boolean[]) => (
+      <g key={key} transform={`rotate(${deg} 15 10) translate(15 10)`} fill="#000">
+        {bars.map((whole, k) => {
+          const y = -9.4 + k * 1.1;
+          return whole ? <rect key={k} x={-2} y={y} width={4} height={0.75} /> : [<rect key={`${k}a`} x={-2} y={y} width={1.75} height={0.75} />, <rect key={`${k}b`} x={0.25} y={y} width={1.75} height={0.75} />];
+        })}
+      </g>
+    );
+    return [
+      field(WHITE),
+      <g key="tg" transform={`rotate(${tilt} 15 10)`}>
+        <circle cx={15} cy={10} r={5} fill="#0047A0" />
+        {/* Red above, its round head on the hoist side; blue below, its head on the fly side. */}
+        <path d="M10 10a5 5 0 0 1 10 0a2.5 2.5 0 0 0-5 0a2.5 2.5 0 0 1-5 0z" fill="#CD2E3A" />
+      </g>,
+      // Each turned so its bars cross the diagonal: geon top left, gam top right, gon bottom right, ri bottom left.
+      trigram('geon', tilt - 90, [true, true, true]),
+      trigram('gam', 90 - tilt, [false, true, false]),
+      trigram('gon', 90 + tilt, [false, false, false]),
+      trigram('ri', 270 - tilt, [true, false, true]),
+    ];
+  },
 };
 
 /** A country's flag at the size its CSS gives it, labelled with the country name in the viewer's language. */

@@ -1,15 +1,15 @@
 /**
- * World trader: a Blue Marble / Monopoly style lap game on our own 32-space board.
+ * World trader: a Blue Marble / Monopoly style lap game on our own 40-space board.
  *
  * Rules (the rulebook says the same in words):
- *  - Everyone starts with 1500 at Start. Roll two dice and move clockwise.
- *    Passing or landing on Start pays a 200 salary.
+ *  - Everyone starts with START_CASH at Start. Roll two dice and move clockwise.
+ *    Passing or landing on Start pays the SALARY (the figures are in engine/board.ts).
  *  - Doubles: roll again after the move. The third doubles in one turn sends
  *    you straight to the desert island without moving.
  *  - An unowned city may be bought at its price. When you land on your own
  *    city again later (not on the turn you buy it) you may build, one step at
  *    a time: three houses, then a hotel. On someone else's city you pay its
- *    toll: price/10 × [1,3,8,16,26] by level, doubled when the owner holds the
+ *    toll: price/10 × TOLL_MULT by level, doubled when the owner holds the
  *    whole colour group; no toll on a mortgaged city.
  *  - Golden key spaces draw the top card of a 32-card deck (the card goes back
  *    under the deck; the island pass and three other cards are kept until used).
@@ -36,10 +36,13 @@ import { type GameEngine, type GameResult, type Standing, err, ok } from '../../
 import { randomInt, shuffle } from '../../core/random.ts';
 import {
   BOARD,
+  type CardEffect,
   CARDS,
   CITIES,
   COUPON_CARD,
+  FUND,
   KEEP_CARDS,
+  KEY_SPACES,
   MILES_CARD,
   SHIELD_CARD,
   GROUPS,
@@ -51,11 +54,13 @@ import {
   SAFETY_ROUNDS,
   SALARY,
   SPACES,
+  START,
   START_CASH,
   TAX,
   TOUR,
   TRADES_PER_TURN,
   baseToll,
+  cityAt,
   isCity,
   mortgageValue,
   redeemCost,
@@ -229,6 +234,9 @@ export interface View {
 }
 
 const LOG_SIZE = 14;
+
+/** A few legal flights from the world tour for legalActions (any space but the airport is legal): Start, the dearest city, the first city past the island, the first golden key past the fund. */
+const FLY_SAMPLES = [START, CITIES[CITIES.length - 1], CITIES.find((c) => c > ISLAND)!, KEY_SPACES.find((k) => k > FUND)!];
 
 /* ------------------------------------------------------------ helpers (pure, copy-on-write) */
 
@@ -865,7 +873,7 @@ const engine: GameEngine<State, Action, View, Options> = {
     };
     switch (s.phase) {
       case 'roll':
-        if (s.tour[seat]) out.push({ type: 'fly', to: 0 }, { type: 'fly', to: 31 }, { type: 'fly', to: 9 }, { type: 'fly', to: 19 });
+        if (s.tour[seat]) out.push(...FLY_SAMPLES.map((to): Action => ({ type: 'fly', to })));
         else if (s.island[seat] >= 0) {
           out.push({ type: 'roll' });
           if (s.cash[seat] >= ISLAND_FINE) out.push({ type: 'fine' });
@@ -1032,8 +1040,8 @@ export const tradeValue = (s: State, c: number) => BOARD[c].price! - (s.lands[c]
 
 /** Rounds of tolls a computer player counts when a trade changes who collects them. */
 const TOLL_ROUNDS = 8;
-/** About how often one player lands on a given space in a round (some 1.2 landings a turn over 32 spaces). */
-const LAND_RATE = 1 / 28;
+/** About how often one player lands on a given space in a round: some 1.14 landings a turn (doubles roll again), spread over the board. */
+const LAND_RATE = 1.14 / SPACES;
 
 /** The board as it would stand after the offer is accepted (buildings and mortgages stay with their city). */
 const afterTrade = (s: State, o: Offer) => s.lands.map((l, i) => (l ? { ...l, owner: o.give.includes(i) ? o.to : o.get.includes(i) ? o.from : l.owner } : null));
@@ -1179,6 +1187,7 @@ export function botMove(s: State, seat: number): Action {
 
 /** A game saved before the newer cards (a room restored from disk): add their fields and the cards missing from the deck. */
 function upgrade(s: State, random?: () => number): State {
+  if (s.lands.length !== SPACES) moveToBoard(s);
   if (!s.hands) {
     s.hands = s.names.map(() => []);
     s.festival = [];
@@ -1193,6 +1202,49 @@ function upgrade(s: State, random?: () => number): State {
   }
   return s;
 }
+
+/**
+ * Boards a saved game may have been played on, space by space: a city by its code, other spaces by kind.
+ * The 32-space board (eight to a side) was the board until the 40-space one.
+ */
+const OLD_BOARDS: Record<number, string[]> = {
+  32: 'start HAN key LIM NBO UIO key TUN island OPO KRK RIX key OSL DUB VIE fund YUL KIX key MEL DXB YYZ BCN tour MUC ZRH tax SHA key SFO HKG'.split(' '),
+};
+
+/**
+ * A game saved on an older board carries on on this one (rather than finishing on the old layout, which would need
+ * two boards in every screen): every city keeps its owner, buildings and mortgage under its own code, every pawn
+ * stands on the same city or corner, a pawn on a golden key or the tax goes to the nearest space of that kind, and
+ * the cities this board adds are for sale. Everything that names a space (offers, debts, festivals, a card's choice,
+ * the log) follows. Money, cards, turn and round are untouched, so the game goes on from where it was. What the
+ * new board itself changes applies from then on: its prices and tolls, and its colour groups (a pair that was a
+ * whole group on the old board may now be two of three, so its tolls stop doubling until the third is bought).
+ */
+function moveToBoard(s: State) {
+  const old = OLD_BOARDS[s.lands.length];
+  if (!old) throw new Error(`no way to move a ${s.lands.length}-space game to this board`);
+  const near = (kind: string, i: number) => {
+    const want = (i * SPACES) / old.length;
+    let best = -1;
+    for (let j = 0; j < SPACES; j++) if (BOARD[j].kind === kind && (best < 0 || Math.abs(j - want) < Math.abs(best - want))) best = j;
+    return best;
+  };
+  const map = old.map((name, i) => (/^[A-Z]{3}$/.test(name) ? cityAt(name) : near(name, i)));
+  const at = (i: number) => (Number.isInteger(i) && i >= 0 && i < old.length ? map[i] : i);
+  const lands: (Land | null)[] = BOARD.map((sp) => (sp.kind === 'city' ? { owner: -1, level: 0, mortgaged: false } : null));
+  s.lands.forEach((l, i) => {
+    if (l) lands[map[i]] = l;
+  });
+  s.lands = lands;
+  s.pos = s.pos.map(at);
+  s.debts = s.debts.map((d) => ({ ...d, space: at(d.space) }));
+  if (s.trade) s.trade = { ...s.trade, give: s.trade.give.map(at), get: s.trade.get.map(at) };
+  if (s.festival) s.festival = s.festival.map((f) => ({ ...f, space: at(f.space) }));
+  if (s.pick && SPACE_PICKS.has(CARDS[s.pick.id].k)) s.pick = { ...s.pick, options: s.pick.options.map(at) };
+  s.log = s.log.map((e) => (e.sp === undefined ? e : { ...e, sp: at(e.sp) }));
+}
+/** Golden key cards whose choice is a space (one of the drawer's cities). */
+const SPACE_PICKS = new Set<CardEffect['k']>(['festival', 'forgive', 'demolish']);
 
 /** The toll a visitor pays on `space` now, with a festival card doubling it. */
 export function tollNow(s: Pick<State, 'lands' | 'festival'>, space: number): number {
