@@ -111,6 +111,9 @@ export const rulebook: Rulebook = {
               <li>왼쪽 자리 목록은 누구 차례인지와 남은 시간을 보여 줘요. 시간이 다 되거나 자리를 비우면 컴퓨터가 대신 골라요.</li>
               <li>게임이 끝나면 모든 칩과 빠져 있던 9장이 공개되고, 결과 표에 합계와 함께 카드 점수(마이너스)와 칩 점수(플러스)가 나와요. 점수가 높은 사람이 위에 있어요.</li>
             </ul>
+            <RuleShot shots={shots} name="pile-ko" alt="−31이 한참 돌아서 칩 14개가 쌓였어요. 칩 더미가 한 묶음으로 줄어 맨 위 칩에 14가 적혀 있고 옆에 +14가 보여요.">
+              칩이 많이 쌓이면 한 더미로 줄이고 맨 위 칩에 개수를 적어요. 칩은 플러스 점수라 가져가는 사람에게 +14점이에요.
+            </RuleShot>
           </>
         ),
       },
@@ -235,6 +238,9 @@ export const rulebook: Rulebook = {
               <li>The seat list shows whose turn it is and the time left. If the time runs out or you are away, the computer decides for you.</li>
               <li>When the game ends, all chips and the 9 cards set aside are shown, and the results table lists each player’s total with their card points (minus) and chips (plus), highest first.</li>
             </ul>
+            <RuleShot shots={shots} name="pile-en" alt="The −31 went round a long time and 14 chips sit on it. The pile is shown as one stack with 14 on its top chip, and +14 beside it.">
+              A big pile shrinks to one stack with the count on its top chip. Chips are plus points: whoever takes the −31 gets +14.
+            </RuleShot>
           </>
         ),
       },

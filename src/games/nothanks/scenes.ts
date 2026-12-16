@@ -57,6 +57,21 @@ export const scenes: Scene<State>[] = [
     clip: '.felt',
   },
   {
+    // A card that went round a long time: past 12 chips the pile is one stack with its count on top.
+    id: 'pile',
+    players: 5,
+    me: THEO,
+    build: (b) => {
+      const s = example(b);
+      // The 31 is on offer instead (the 22 goes back into the deck), with 14 chips on it.
+      const deck = s.deck.filter((c) => c !== 31).concat(22);
+      const chips = [8, 8, 7, 7, 11];
+      const pot = startChips(5) * 5 - chips.reduce((a, c) => a + c, 0);
+      return { ...s, card: 31, deck, chips, pot, passes: 14, last: { seat: 3, kind: 'pass', card: 31, pot } };
+    },
+    clip: '.felt',
+  },
+  {
     // The example's end: Theo holds −9, −22, −23, −24 and −31 with 8 chips: −62 + 8 = −54.
     id: 'game-end',
     players: 5,
