@@ -40,6 +40,8 @@ export interface CueMemory {
   othersSince: boolean;
   /** The viewer owned the turn in the last view (turnOwner). */
   ownerMine: boolean;
+  /** The viewer's turn (turnOwner) has had its cue, or began before the page was opened. */
+  ownerCued: boolean;
 }
 
 /** Feed every room view in order. `mem` null: the first view after mounting, which never fires. */
@@ -50,16 +52,20 @@ export function stepCue(mem: CueMemory | null, v: CueInput): { fire: boolean; me
   const others = playing && v.pending.some((s) => s !== v.me);
   const ownerMine = playing && seated && v.owner === v.me;
   const fresh = !mem || mem.gameNo !== v.gameNo || !playing;
-  const prev: CueMemory = fresh ? { gameNo: v.gameNo, mine: false, othersSince: true, ownerMine: false } : mem!;
-  const fire = mem !== null && mine && !prev.mine && (ownerMine ? !prev.ownerMine : prev.othersSince);
+  const prev: CueMemory = fresh ? { gameNo: v.gameNo, mine: false, othersSince: true, ownerMine: false, ownerCued: false } : mem!;
+  // While the viewer owns the turn, the first time they are waited on in it fires (even if ownership
+  // arrived a view earlier), and nothing after that until the turn passes on.
+  const cuedSoFar = ownerMine && prev.ownerMine && prev.ownerCued;
+  const fire = mem !== null && mine && !prev.mine && (ownerMine ? !cuedSoFar : prev.othersSince);
   return {
     fire,
     mem: {
       gameNo: v.gameNo,
       mine,
       othersSince: mine ? false : prev.othersSince || others,
-      // After a page load the viewer may already own the turn: remember it so a trade coming back does not fire.
       ownerMine,
+      // After a page load the viewer may already own the turn: count it as cued, so a trade coming back does not fire.
+      ownerCued: ownerMine && (cuedSoFar || mine || mem === null),
     },
   };
 }

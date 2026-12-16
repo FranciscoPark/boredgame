@@ -53,6 +53,9 @@ describe('your-turn cue', () => {
   it('with a turn owner: an offer to the viewer during someone else\'s turn is its own cue', () => {
     expect(run([lobby, { pending: [1], owner: 1 }, { pending: [0], owner: 1 }, { pending: [1], owner: 1 }, { pending: [0], owner: 0 }])).toEqual([2, 4]);
   });
+  it('with a turn owner: fires when the viewer is first waited on, even if the turn passed to them a view earlier', () => {
+    expect(run([lobby, { pending: [1], owner: 1 }, { pending: [], owner: 0 }, { pending: [0], owner: 0 }, { pending: [1], owner: 0 }, { pending: [0], owner: 0 }])).toEqual([3]);
+  });
   it('after a reload mid-turn while an offer is out, the answer coming back does not fire', () => {
     expect(run([{ pending: [1], owner: 0 }, { pending: [0], owner: 0 }])).toEqual([]);
   });
