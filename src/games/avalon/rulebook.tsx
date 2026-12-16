@@ -1,4 +1,6 @@
 import type { Rulebook } from '../../ui/gameClient.ts';
+import { RuleShot } from '../../ui/RuleShot.tsx';
+import { shots } from './shots/index.ts';
 import { EVIL_COUNT, TEAM_SIZES } from './engine.ts';
 
 const COUNTS = [5, 6, 7, 8, 9, 10];
@@ -65,11 +67,37 @@ export const rulebook: Rulebook = {
         title: '한 라운드의 진행',
         body: (
           <ol>
-            <li><b>역할 확인</b>: 게임 시작 때 모두 자기 역할을 읽고 준비를 눌러요.</li>
-            <li><b>제안</b>: 대표가 이번 원정에 갈 사람을 정해진 수만큼 골라요. 자기 자신을 넣어도 돼요.</li>
-            <li><b>투표</b>: 모두(대표도) 찬성이나 반대를 몰래 고르고, 마지막 표가 들어오면 누가 어떻게 투표했는지 한꺼번에 공개돼요. 절반보다 많이 찬성하면 승인, 같거나 적으면 거절이에요.</li>
+            <li>
+              <b>역할 확인</b>: 게임 시작 때 모두 자기 역할을 읽고 준비를 눌러요.
+              <RuleShot shots={shots} name="night-ko" alt="게임 시작 때 다나의 화면. 내 역할 카드에 멀린이라고 쓰여 있고, 자리 목록에서 악 두 명에 악 표시가 붙어 있어요. 아래에 준비 버튼이 있어요.">
+                다나는 멀린이라서 악 두 사람이 표시돼요. 다른 사람은 이 화면을 볼 수 없어요.
+              </RuleShot>
+            </li>
+            <li>
+              <b>제안</b>: 대표가 이번 원정에 갈 사람을 정해진 수만큼 골라요. 자기 자신을 넣어도 돼요.
+              <RuleShot shots={shots} name="propose-ko" alt="대표 민아의 화면. 자리 목록에서 민아와 준이 골라져 있고, 원정대 보내기 버튼에 2/2라고 쓰여 있어요.">
+                예시의 첫 제안: 대표 민아가 자신과 준을 골랐어요.
+              </RuleShot>
+            </li>
+            <li>
+              <b>투표</b>: 모두(대표도) 찬성이나 반대를 몰래 고르고, 마지막 표가 들어오면 누가 어떻게 투표했는지 한꺼번에 공개돼요. 절반보다 많이 찬성하면 승인, 같거나 적으면 거절이에요.
+              <RuleShot shots={shots} name="vote-ko" alt="투표 중인 화면. 원정대 민아와 준이 표시되고, 세 사람은 투표함, 다나는 투표 중이에요. 아래에 찬성과 반대 버튼이 있어요.">
+                모두 몰래 찬성이나 반대를 골라요. 누가 투표했는지만 보여요.
+              </RuleShot>
+              <RuleShot shots={shots} name="vote-reveal-ko" alt="투표 공개 화면. 자리마다 찬성 또는 반대가 보이고, 찬성 3 반대 2로 승인되었어요.">
+                마지막 표가 들어오면 모두의 표가 공개돼요. 찬성 3은 5의 절반보다 많으니 승인이에요.
+              </RuleShot>
+            </li>
             <li><b>거절되면</b>: 대표가 왼쪽(다음 자리) 사람에게 넘어가고 다시 제안해요. 한 원정에서 다섯 번 연속 거절되면 그 자리에서 악이 이겨요.</li>
-            <li><b>승인되면 원정</b>: 원정대만 몰래 성공이나 실패 카드를 내요. 선은 반드시 성공을 내야 하고, 악은 둘 중 아무거나 낼 수 있어요. 카드는 섞여서 공개되니 누가 실패를 냈는지는 알 수 없어요. 실패가 한 장이라도 있으면 원정 실패예요(7명 이상의 4번째 원정은 2장).</li>
+            <li>
+              <b>승인되면 원정</b>: 원정대만 몰래 성공이나 실패 카드를 내요. 선은 반드시 성공을 내야 하고, 악은 둘 중 아무거나 낼 수 있어요. 카드는 섞여서 공개되니 누가 실패를 냈는지는 알 수 없어요. 실패가 한 장이라도 있으면 원정 실패예요(7명 이상의 4번째 원정은 2장).
+              <RuleShot shots={shots} name="quest-ko" alt="원정 중인 준의 화면. 준은 악이라서 성공과 실패 버튼이 모두 있어요. 민아는 이미 카드를 냈어요.">
+                원정대인 준은 악이라 성공이나 실패를 고를 수 있어요. 선은 성공만 낼 수 있어요.
+              </RuleShot>
+              <RuleShot shots={shots} name="quest-reveal-ko" alt="원정 결과 화면. 섞인 카드 두 장 중 하나가 실패라서 첫 원정이 실패로 표시돼요.">
+                섞여서 공개된 카드에 실패가 한 장 있어서 원정 실패예요. 누가 냈는지는 알 수 없어요.
+              </RuleShot>
+            </li>
             <li>원정이 끝나면 대표가 다음 사람에게 넘어가고, 거절 횟수는 다시 0부터 세요.</li>
           </ol>
         ),
@@ -81,7 +109,12 @@ export const rulebook: Rulebook = {
           <ul>
             <li>원정이 세 번 실패하면 악이 이겨요.</li>
             <li>한 원정에서 제안이 다섯 번 연속 거절되면 악이 이겨요.</li>
-            <li>원정이 세 번 성공하면 마지막 기회가 와요. 악은 모두 정체를 드러내고 의논한 뒤, 암살자가 선 플레이어 한 명을 멀린으로 지목해요. 맞히면 악이, 틀리면 선이 이겨요.</li>
+            <li>
+              원정이 세 번 성공하면 마지막 기회가 와요. 악은 모두 정체를 드러내고 의논한 뒤, 암살자가 선 플레이어 한 명을 멀린으로 지목해요. 맞히면 악이, 틀리면 선이 이겨요.
+              <RuleShot shots={shots} name="assassin-ko" alt="암살 단계에서 암살자의 화면. 악 두 사람이 드러나 있고, 선 플레이어 중 한 명을 멀린으로 지목하는 버튼들이 있어요.">
+                원정 세 번이 성공하면 악이 드러나고, 암살자가 멀린이라고 생각하는 사람을 골라요.
+              </RuleShot>
+            </li>
             <li>결과 화면에서는 이긴 편 모두가 1등이고, 모든 사람의 역할이 공개돼요.</li>
           </ul>
         ),
@@ -163,11 +196,37 @@ export const rulebook: Rulebook = {
         title: 'A round',
         body: (
           <ol>
-            <li><b>Roles</b>: at the start everyone reads their role and presses Ready.</li>
-            <li><b>Proposal</b>: the leader picks the number of players this quest needs. They may include themselves.</li>
-            <li><b>Vote</b>: everyone, the leader too, picks Approve or Reject in secret. When the last vote is in, all votes are shown with names. More than half approving passes the team; a tie or fewer rejects it.</li>
+            <li>
+              <b>Roles</b>: at the start everyone reads their role and presses Ready.
+              <RuleShot shots={shots} name="night-en" alt="Dana’s screen at the start: her role card says Merlin, and two players in the seat list are tagged evil. Below, the Ready button.">
+                Dana is Merlin, so she sees the two evil players marked. Nobody else sees this screen.
+              </RuleShot>
+            </li>
+            <li>
+              <b>Proposal</b>: the leader picks the number of players this quest needs. They may include themselves.
+              <RuleShot shots={shots} name="propose-en" alt="Mina’s screen as the leader: Mina and Jun are selected in the seat list, and the Send the team button reads 2/2.">
+                The example’s first proposal: Mina, the leader, picked herself and Jun.
+              </RuleShot>
+            </li>
+            <li>
+              <b>Vote</b>: everyone, the leader too, picks Approve or Reject in secret. When the last vote is in, all votes are shown with names. More than half approving passes the team; a tie or fewer rejects it.
+              <RuleShot shots={shots} name="vote-en" alt="The vote: the team, Mina and Jun, is marked; three players have voted and Dana is still voting. Below, the Approve and Reject buttons.">
+                Everyone picks Approve or Reject in secret. Only who has voted shows.
+              </RuleShot>
+              <RuleShot shots={shots} name="vote-reveal-en" alt="The votes shown: each seat reads Approve or Reject, 3 to 2, and the team is approved.">
+                When the last vote is in, every vote is shown. 3 of 5 is more than half: approved.
+              </RuleShot>
+            </li>
             <li><b>Rejected</b>: the lead passes to the next seat, who proposes again. A fifth rejection in a row on the same quest wins the game for evil on the spot.</li>
-            <li><b>Approved, the quest</b>: only the team plays a card in secret, Success or Fail. Good must play Success; evil may play either. The cards are shuffled before they are shown, so nobody can tell who played a Fail. One Fail fails the quest (two on the fourth quest at 7 or more players).</li>
+            <li>
+              <b>Approved, the quest</b>: only the team plays a card in secret, Success or Fail. Good must play Success; evil may play either. The cards are shuffled before they are shown, so nobody can tell who played a Fail. One Fail fails the quest (two on the fourth quest at 7 or more players).
+              <RuleShot shots={shots} name="quest-en" alt="Jun’s screen on the quest: Jun is evil, so he has both the Success and Fail buttons. Mina has already played.">
+                Jun is on the team and evil, so he may play Success or Fail. Good can only play Success.
+              </RuleShot>
+              <RuleShot shots={shots} name="quest-reveal-en" alt="The quest result: of the two shuffled cards one is a Fail, so the first quest is marked failed.">
+                The cards come out shuffled with one Fail: the quest fails, and nobody can tell whose card it was.
+              </RuleShot>
+            </li>
             <li>After the quest the lead passes on and the rejection count starts over.</li>
           </ol>
         ),
@@ -179,7 +238,12 @@ export const rulebook: Rulebook = {
           <ul>
             <li>Three failed quests: evil wins.</li>
             <li>Five rejected proposals in a row on one quest: evil wins.</li>
-            <li>Three successful quests: evil gets one last chance. Evil reveals itself and talks it over, then the Assassin names one good player as Merlin. A hit wins for evil, a miss for good.</li>
+            <li>
+              Three successful quests: evil gets one last chance. Evil reveals itself and talks it over, then the Assassin names one good player as Merlin. A hit wins for evil, a miss for good.
+              <RuleShot shots={shots} name="assassin-en" alt="The Assassin’s screen at the assassination: the two evil players are revealed, and each good player has a button to name as Merlin.">
+                After three successful quests evil is revealed, and the Assassin names who they think is Merlin.
+              </RuleShot>
+            </li>
             <li>On the results screen every player on the winning side shares first place, and every role is shown.</li>
           </ul>
         ),

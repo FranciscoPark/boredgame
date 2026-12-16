@@ -1,4 +1,6 @@
 import type { Rulebook } from '../../ui/gameClient.ts';
+import { RuleShot } from '../../ui/RuleShot.tsx';
+import { shots } from './shots/index.ts';
 
 /** Skull, in our own words. Checked against the published rules; see `variants` for the choices made here. */
 export const rulebook: Rulebook = {
@@ -25,13 +27,22 @@ export const rulebook: Rulebook = {
             </li>
             <li>
               <b>놓기</b>: 시작하는 사람부터 자리 순서대로, 자기 차례에 원판을 하나 더 놓거나 입찰을 시작해요. 손에 원판이 없으면 입찰을 시작해야 해요.
+              <RuleShot shots={shots} name="place-ko" alt="모두 첫 원판을 엎어 놓은 매트들과 내 손의 원판. 아래에 원판 놓기 버튼(꽃, 해골)과 입찰 시작 버튼이 있어요.">
+                첫 원판을 놓은 뒤 내 차례: 손에서 원판을 하나 더 놓거나, 숫자를 정해 입찰을 시작해요.
+              </RuleShot>
             </li>
             <li>
               <b>입찰</b>: 입찰은 “해골 없이 이만큼 뒤집을 수 있다”는 숫자예요. 1부터 모든 매트에 놓인 원판 수까지 부를 수 있어요. 입찰이 시작되면 아무도 원판을 더 놓지 못해요. 자리 순서대로 더 높게 부르거나 패스해요. 패스한 사람은 이번 라운드 입찰에 다시 끼지 못해요.
+              <RuleShot shots={shots} name="bid-ko" alt="입찰 중인 화면. 한 사람이 2를 불렀고 한 사람은 패스했어요. 아래에 더 높은 숫자를 고르는 칸과 입찰, 패스 버튼이 있어요.">
+                입찰 중: 지금 입찰보다 높게 부르거나 패스해요. 매트에 깔린 원판 수가 최대 입찰이에요.
+              </RuleShot>
             </li>
             <li>입찰은 한 사람만 남거나, 누군가 놓인 원판 수 전부를 부르면 끝나요. 최고 입찰자가 도전자가 돼요.</li>
             <li>
               <b>뒤집기</b>: 도전자는 먼저 내 매트의 원판을 위에서부터 모두 뒤집어요(입찰 수에 닿으면 거기서 멈춰요). 그다음 다른 사람의 매트를 골라 맨 위 원판을 하나씩 뒤집어요. 해골이 나오면 바로 실패예요.
+              <RuleShot shots={shots} name="flip-ko" alt="도전 중인 화면. 내 매트의 원판과 한 사람의 원판이 꽃으로 뒤집혔고, 다른 매트들을 눌러 뒤집을 수 있어요.">
+                도전자가 되면 내 원판이 먼저 저절로 뒤집혀요. 그다음 뒤집을 매트를 하나씩 눌러요.
+              </RuleShot>
             </li>
           </ol>
         ),
@@ -43,12 +54,21 @@ export const rulebook: Rulebook = {
           <ul>
             <li>
               <b>성공</b>: 입찰한 수만큼 꽃만 뒤집으면 도전 성공이에요. 도전에 두 번 성공하면 바로 이겨요.
+              <RuleShot shots={shots} name="success-ko" alt="꽃 세 개가 뒤집혀 도전에 성공한 화면.">
+                입찰한 수만큼 꽃이 나왔어요: 도전 성공!
+              </RuleShot>
             </li>
             <li>
               <b>남의 해골</b>을 뒤집으면, 그 해골의 주인이 도전자의 원판 중 하나를 보지 않고 무작위로 가져가 버려요. 버린 원판은 게임에서 빠지고, 무엇이었는지는 도전자만 알아요.
+              <RuleShot shots={shots} name="fail-ko" alt="다른 사람의 매트에서 해골이 뒤집혀 도전에 실패한 화면.">
+                남의 해골이 나와 실패: 해골의 주인이 내 원판 하나를 무작위로 가져가 버려요.
+              </RuleShot>
             </li>
             <li>
               <b>내 해골</b>을 뒤집으면, 도전자가 잃을 원판을 직접 골라요. 이것도 다른 사람은 몰라요.
+              <RuleShot shots={shots} name="own-skull-ko" alt="내 매트에서 내 해골이 뒤집힌 화면. 잃을 원판을 고르는 꽃, 해골 버튼이 있어요.">
+                내 해골이 나왔어요: 잃을 원판을 직접 골라요.
+              </RuleShot>
             </li>
             <li>원판을 모두 잃으면 탈락해요. 마지막까지 원판이 남은 한 사람이 이겨요.</li>
             <li>라운드가 끝나면 모든 원판이 주인에게 돌아가고, 도전자가 다음 라운드를 시작해요. 도전자가 탈락했다면 그 해골의 주인이 시작하고, 자기 해골로 탈락했다면 탈락한 사람이 시작할 사람을 골라요.</li>
@@ -125,13 +145,22 @@ export const rulebook: Rulebook = {
             </li>
             <li>
               <b>Placing</b>: from the starting player, in seat order, each player on their turn either adds one more disc or starts the bidding. A player with no disc left in hand must start the bidding.
+              <RuleShot shots={shots} name="place-en" alt="Every mat with its face-down opening disc, and your discs in hand. Below, buttons to place a flower or the skull, and to start the bidding.">
+                Your turn after the opening discs: add another disc from your hand, or pick a number and start the bidding.
+              </RuleShot>
             </li>
             <li>
               <b>Bidding</b>: a bid says “I can turn over this many discs without a skull”. It is any number from 1 up to the discs on all mats. Once bidding starts, nobody places any more. In seat order each player raises or passes; a player who passes is out of the bidding for the rest of the round.
+              <RuleShot shots={shots} name="bid-en" alt="The bidding: one player bid 2 and one passed. Below, a number to choose above the bid, and Bid and Pass buttons.">
+                Bidding: raise the bid or pass. The discs on all mats are the highest possible bid.
+              </RuleShot>
             </li>
             <li>Bidding ends when only one bidder is left, or when someone bids every disc on the table. The highest bidder is the challenger.</li>
             <li>
               <b>Flipping</b>: the challenger first turns over their own pile from the top (stopping once the bid is reached), then picks other mats and turns over their top disc, one at a time. A skull ends the challenge at once.
+              <RuleShot shots={shots} name="flip-en" alt="A challenge: your own disc and one other disc have been turned over, both flowers, and the other mats can be tapped to turn their top disc.">
+                As the challenger, your own discs turn over first by themselves. Then tap the mats to turn, one at a time.
+              </RuleShot>
             </li>
           </ol>
         ),
@@ -143,12 +172,21 @@ export const rulebook: Rulebook = {
           <ul>
             <li>
               <b>Success</b>: turning over as many flowers as the bid wins the challenge. A second successful challenge wins the game on the spot.
+              <RuleShot shots={shots} name="success-en" alt="Three flowers turned over: the challenge succeeds.">
+                As many flowers as the bid: the challenge succeeds.
+              </RuleShot>
             </li>
             <li>
               <b>Someone else’s skull</b>: its owner takes one of the challenger’s discs at random, without looking, and it leaves the game. Only the challenger learns which disc it was.
+              <RuleShot shots={shots} name="fail-en" alt="A skull turned over on another player’s mat: the challenge fails.">
+                Someone else’s skull: the challenge fails, and its owner takes one of your discs at random.
+              </RuleShot>
             </li>
             <li>
               <b>Your own skull</b>: you choose which of your discs to lose. Nobody else learns which.
+              <RuleShot shots={shots} name="own-skull-en" alt="Your own skull turned over on your mat, with buttons to choose the disc you lose: a flower or the skull.">
+                Your own skull: you choose the disc you lose.
+              </RuleShot>
             </li>
             <li>A player who loses their last disc is out. The last player with discs wins.</li>
             <li>After a round every disc goes back to its owner and the challenger starts the next round. If the challenger is out, the skull’s owner starts; if they knocked themselves out with their own skull, they choose who starts.</li>

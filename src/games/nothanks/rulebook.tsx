@@ -1,4 +1,6 @@
 import type { Rulebook } from '../../ui/gameClient.ts';
+import { RuleShot } from '../../ui/RuleShot.tsx';
+import { shots } from './shots/index.ts';
 
 /** The No Thanks! rulebook, written fresh for boredgame in both languages. */
 export const rulebook: Rulebook = {
@@ -52,7 +54,16 @@ export const rulebook: Rulebook = {
                 <b>가져가기:</b> 카드와 그 위의 칩을 모두 가져와요. 카드는 내 앞에 앞면으로 놓여 모두가 볼 수 있어요. 그러면 다음 카드가 펼쳐지고, 방금 가져간 사람이 다시 그 카드를 두고 골라요.
               </li>
             </ol>
+            <RuleShot shots={shots} name="decide-ko" alt="가운데에 남은 카드 더미, 펼쳐진 22, 그 위의 칩 3개가 있어요. 아래에 가져가면 점수가 4점 좋아진다는 안내와 사양할게요!, 가져가기 버튼이 있어요.">
+              예시의 테오 차례: 22 위에 칩이 3개 쌓였어요. 버튼 위 줄이 가져가면 내 점수가 어떻게 바뀌는지 알려 줘요.
+            </RuleShot>
+            <RuleShot shots={shots} name="take-ko" alt="테오가 22와 칩 3개를 가져간 뒤의 화면. 다음 카드 9가 펼쳐졌고 다시 테오 차례예요. 아래 테오의 카드는 22, 23, 24가 한 묶음으로 보이고 23, 24는 흐려요.">
+              가져가면 22가 23, 24와 이어져 한 연속이 되고(22만 세요), 다음 카드 9를 두고 테오가 다시 골라요.
+            </RuleShot>
             <p>칩이 하나도 없으면 사양할 수 없으니 반드시 가져가야 해요. 마지막 카드를 누군가 가져가면 게임이 끝나요.</p>
+            <RuleShot shots={shots} name="no-chips-ko" alt="칩이 0개인 차례. 사양할게요! 버튼이 흐리게 잠겨 있고, 아래에 칩이 없어서 가져가야 한다는 안내가 있어요.">
+              칩이 없으면 사양할게요! 버튼이 잠기고 가져가기만 누를 수 있어요.
+            </RuleShot>
           </>
         ),
       },
@@ -63,6 +74,9 @@ export const rulebook: Rulebook = {
           <>
             <p>내가 가진 카드의 숫자가 곧 벌점이에요. 다만 숫자가 이어지는 카드(연속)는 그중 가장 낮은 카드 한 장만 세요. 예를 들어 27, 28, 29, 30을 가졌다면 27점뿐이에요.</p>
             <p>손에 남은 칩은 1개당 1점씩 빼 줘요. 이렇게 계산한 합계가 가장 낮은 사람이 이겨요. 합계가 같으면 같은 순위로 함께 이겨요.</p>
+            <RuleShot shots={shots} name="game-end-ko" alt="게임이 끝난 화면. 빠져 있던 카드 9장이 공개되고, 아래에 내 카드가 연속끼리 묶여 있고 칩 개수와 카드 점수에서 칩을 뺀 최종 점수가 보여요.">
+              게임이 끝나면 빠져 있던 9장과 모두의 칩이 공개되고, 사람마다 카드 점수에서 칩을 뺀 합계가 나와요. 연속에서 흐린 카드는 세지 않아요.
+            </RuleShot>
           </>
         ),
       },
@@ -162,7 +176,16 @@ export const rulebook: Rulebook = {
                 <b>Take it:</b> collect the card and all the chips on it. The card goes face up in front of you for everyone to see. The next card is turned up, and you decide again on that one.
               </li>
             </ol>
+            <RuleShot shots={shots} name="decide-en" alt="The table: the face-down pile, the 22 on offer and 3 chips on it. Below, a line says taking it makes your total 4 better, and the No thanks! and Take it buttons.">
+              Theo’s turn in the example: 3 chips sit on the 22. The line above the buttons says what taking it would do to your total.
+            </RuleShot>
+            <RuleShot shots={shots} name="take-en" alt="After Theo took the 22 and its 3 chips: the next card, 9, is up and it is Theo’s turn again. Theo’s cards show 22, 23 and 24 as one run with 23 and 24 faded.">
+              Taken: the 22 joins 23 and 24 in one run (only 22 counts), and Theo decides again on the next card, a 9.
+            </RuleShot>
             <p>With no chips left you cannot say no, so you must take the card. The game ends when somebody takes the last card.</p>
+            <RuleShot shots={shots} name="no-chips-en" alt="A turn with no chips: the No thanks! button is greyed out and a line below says you have no chips, so you must take it.">
+              With no chips, No thanks! is locked and only Take it works.
+            </RuleShot>
           </>
         ),
       },
@@ -173,6 +196,9 @@ export const rulebook: Rulebook = {
           <>
             <p>Each card you hold costs its number in points, except that a run of consecutive numbers counts only its lowest card. Holding 27, 28, 29 and 30 costs just 27.</p>
             <p>Each chip still in your hand takes 1 point off. The lowest total wins; equal totals share the win.</p>
+            <RuleShot shots={shots} name="game-end-en" alt="The end of the game: the 9 cards set aside are shown; below, your cards grouped in runs, your chips and your final total of card points minus chips.">
+              At the end the 9 cards set aside and everyone’s chips are shown, with each total: card points minus chips. Faded cards in a run do not count.
+            </RuleShot>
           </>
         ),
       },

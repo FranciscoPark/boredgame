@@ -1468,6 +1468,27 @@ input[type='checkbox'] {
   border-bottom: var(--rule-hair) solid var(--color-rule);
   text-align: left;
 }
+/* A screenshot beside the rule it shows (RuleShot.tsx). The picture is always the Paper look, so it gets a
+ * frame of its own (a thin rule and the theme's card corners) rather than blending into the page. */
+.rule-shot {
+  display: grid;
+  gap: var(--space-2xs);
+  justify-items: start;
+  margin: var(--space-2xs) 0 var(--space-xs);
+}
+.rule-shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: min(var(--radius-card), 12px);
+  background-color: var(--color-paper-2);
+}
+.rule-shot figcaption {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  max-width: 60ch;
+}
 .toc ol {
   list-style: decimal;
   display: flex;

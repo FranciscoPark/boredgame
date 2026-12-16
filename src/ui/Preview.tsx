@@ -18,7 +18,22 @@ import { useGameClient } from './Rulebook.tsx';
  * (engine.view(state, -1)), every seat played by the computer.
  * For building a screen quickly and for design checks (Hallmark's render tier)
  * in every theme. Nothing here is saved or sent anywhere.
+ *
+ * The rulebook screenshots (scripts/rule-shots.mjs) hand the sandbox a ready
+ * state instead: window.__BOREDGAME_SCENE__ = { state, me, names, players,
+ * options } is set before the page loads. That state is drawn as it is and
+ * nothing moves by itself (no computer moves, no auto steps), so the picture
+ * shows exactly the situation the scene built (src/games/<id>/scenes.ts).
  */
+
+export interface InjectedScene {
+  state: unknown;
+  /** The viewer's seat (-1 watches as a spectator). */
+  me: number;
+  names: string[];
+  options?: Record<string, unknown>;
+}
+const injected = (): InjectedScene | null => (typeof window === 'undefined' ? null : ((window as { __BOREDGAME_SCENE__?: InjectedScene }).__BOREDGAME_SCENE__ ?? null));
 
 const engines = import.meta.glob<{ default: GameEngine }>('../games/*/engine.ts');
 const NAMES = ['Dana', 'Mina', 'Jun', 'Sora', 'Theo', 'Hana', 'Leo', 'Yuna', 'Max', 'Ari'];
@@ -44,13 +59,16 @@ export function Preview({ id, screen, steps }: { id: string; screen: 'lobby' | '
 
 function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client: GameClient; screen: 'lobby' | 'table' | 'over'; steps: number }) {
   const q = new URLSearchParams(location.search);
-  const n = Math.min(engine.maxPlayers, Math.max(engine.minPlayers, Number(q.get('players')) || Math.min(engine.maxPlayers, 4)));
-  const watch = q.get('watch') === '1';
-  const me = watch ? -1 : 0;
+  const scene = useMemo(injected, []);
+  const names = scene?.names ?? NAMES;
+  const n = scene ? scene.names.length : Math.min(engine.maxPlayers, Math.max(engine.minPlayers, Number(q.get('players')) || Math.min(engine.maxPlayers, 4)));
+  const watch = scene ? scene.me < 0 : q.get('watch') === '1';
+  const me = scene ? scene.me : watch ? -1 : 0;
   const random = useMemo(() => seeded(q.get('seed') ?? 'preview'), []); // eslint-disable-line react-hooks/exhaustive-deps
   const ctx = useCallback((): Ctx => ({ random, now: Date.now() }), [random]);
-  const options = engine.options.defaults;
+  const options = scene?.options ?? engine.options.defaults;
   const [state, setState] = useState<unknown>(() => {
+    if (scene) return scene.state;
     if (screen === 'lobby') return null;
     let s = engine.setup(NAMES.slice(0, n).map((name, i) => ({ name, isBot: i > 0 })), options, { random, now: 0 });
     const limit = screen === 'over' ? 100000 : steps;
@@ -58,13 +76,13 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
     return s;
   });
   const [error, setError] = useState<Toast | null>(null);
-  const [chat, setChat] = useState<RoomView['chat']>([{ id: 1, seat: 1, name: NAMES[1], text: 'gl hf', at: 0 }]);
+  const [chat, setChat] = useState<RoomView['chat']>(scene ? [] : [{ id: 1, seat: 1, name: NAMES[1], text: 'gl hf', at: 0 }]);
   const stateRef = useRef(state);
   stateRef.current = state;
 
   // Computer seats and auto steps move by themselves, a beat apart.
   useEffect(() => {
-    if (state === null || engine.result(state)) return;
+    if (scene || state === null || engine.result(state)) return;
     const auto = engine.autoStep?.delay(state);
     const botTurn = engine.pending(state).some((s) => s !== me);
     if (auto == null && !botTurn) return;
@@ -74,6 +92,7 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
 
   const send = useCallback(
     (msg: ClientMsg) => {
+      if (scene) return; // a scene is a still picture
       if (msg.t === 'chat') return setChat((c) => [...c, { id: c.length + 1, seat: 0, name: NAMES[0], text: msg.text, at: Date.now() }]);
       if (msg.t === 'start' || msg.t === 'rematch') return setState(engine.setup(NAMES.slice(0, n).map((name, i) => ({ name, isBot: i > 0 })), options, ctx()));
       if (msg.t === 'lobby') return setState(null);
@@ -92,8 +111,8 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
   const pending = state === null || result || engine.autoStep?.delay(state) != null ? [] : engine.pending(state);
   const seats: SeatView[] = Array.from({ length: n }, (_, i) => ({
     seat: i,
-    kind: i === 0 || i === 1 ? 'human' : 'bot',
-    name: NAMES[i],
+    kind: i === 0 || i === 1 || scene ? 'human' : 'bot',
+    name: names[i],
     connected: true,
     botControl: false,
     pending: pending.includes(i),
@@ -117,7 +136,7 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
     game: state === null ? null : engine.view(state, me),
     spectators: watch ? [{ name: 'Guest', you: true }] : [{ name: 'Guest', you: false }],
     result,
-    tally: result ? result.standings.filter((s) => s.rank === 1).map((s) => ({ name: NAMES[s.seat], wins: 1 })) : [],
+    tally: result ? result.standings.filter((s) => s.rank === 1).map((s) => ({ name: names[s.seat], wins: 1 })) : [],
     gameNo: 1,
     chat,
   };
