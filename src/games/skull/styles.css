@@ -75,6 +75,10 @@
   gap: var(--space-xs);
   align-content: start;
   justify-items: stretch;
+  /* The shell's button centres its content and uses the control font; a mat to flip lays out like any other mat. */
+  justify-content: stretch;
+  align-items: stretch;
+  font-family: inherit;
   text-align: left;
   min-width: 0;
   min-height: 0;

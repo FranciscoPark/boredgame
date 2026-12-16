@@ -109,7 +109,7 @@ export const rulebook: Rulebook = {
               <li>카드로 낼 돈이 모자라면 통행료와 똑같이 건물을 팔고 저당을 잡혀 마련하고, 그래도 모자라면 파산이에요.</li>
               <li>고를 게 없으면 (도시가 없거나, 바꿀 사람이 없거나) 아무 일도 없어요. 보기가 하나뿐이면 바로 그렇게 돼요.</li>
               <li>"가장 부자/가장 가난한 사람"은 총자산으로 따지고, 같으면 내 다음 차례인 사람이에요.</li>
-              <li>화면: 카드를 뽑으면 게임판 가운데에 카드가 펼쳐져요. 골라야 하는 카드는 오른쪽 상자(휴대폰은 게임판 아래)에 버튼이 나와요. 보관 카드는 그 아래 "보관한 카드"에서 써요. 마일리지는 게임판에서 칸을 누른 뒤 날아가요.</li>
+              <li>화면: 뽑은 카드는 게임판 아래 상자에 펼쳐지고, 골라야 하는 카드는 바로 그 아래에 버튼이 나와요. 넓은 화면에서는 카드가 게임판 가운데에 펼쳐지고, 버튼은 오른쪽 상자(창이 좁으면 게임판 아래)에 나와요. 보관 카드는 그 아래 "보관한 카드"에서 써요. 마일리지는 게임판에서 칸을 누른 뒤 날아가요.</li>
             </ul>
           </>
         ),
@@ -291,7 +291,7 @@ export const rulebook: Rulebook = {
               <li>A card payment you cannot cover works like a toll: sell and mortgage to raise it, and if even that falls short you are bankrupt.</li>
               <li>With nothing to choose from (no city, nobody to swap with) the card does nothing. With only one option it just happens.</li>
               <li>The richest and the poorest are by total worth; on a tie, whoever plays next after you.</li>
-              <li>On screen: a drawn card opens in the middle of the board. A card that asks you something shows its buttons in the box on the right (below the board on a phone). Kept cards are played from Your kept cards below it; for air miles, tap a space on the board, then fly.</li>
+              <li>On screen: a drawn card opens in the box under the board, and a card that asks you something shows its buttons right below it. On a wide screen the card opens in the middle of the board instead, and its buttons are in the box on the right (under the board when the window is narrower). Kept cards are played from Your kept cards below it; for air miles, tap a space on the board, then fly.</li>
             </ul>
           </>
         ),

@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import type { Lang } from '../core/meta.ts';
 import { en } from './i18n/en.ts';
 import { ko } from './i18n/ko.ts';
+import { resolveParticles } from './particles.ts';
 
 /*
  * A small i18n layer, as in tilewise: one flat dictionary per language,
@@ -90,6 +91,8 @@ export function translate(lang: Lang, key: string, params?: Params, game?: GameT
   let text = lookup(chain, key, params?.count);
   if (text === undefined) return key;
   if (params) text = text.replace(/\{([^{}\s]+)\}/g, (m, name) => (params[name] === undefined || params[name] === null ? m : String(params[name])));
+  // Korean: 을(를), (으)로 … take the form the word before them needs, now that the values are in.
+  if (lang === 'ko') text = resolveParticles(text);
   return text;
 }
 
