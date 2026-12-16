@@ -20,21 +20,20 @@ for (let g = 0; g < games; g++) {
   const ctx = { random, now: 0 };
   let s = engine.setup(Array.from({ length: n }, (_, i) => ({ name: `P${i}` })) as never, { rounds }, ctx);
   const drawn: [number, number, number][] = [];
-  let pendingDraw: { seat: number; id: number; worth: number; n: number } | null = null;
+  let pending: { seat: number; id: number; worth: number }[] = [];
   for (let step = 0; step < 100000 && s.phase !== 'over'; step++) {
     const seat = engine.pending(s)[0];
     const before = worthOf(s.cash, s.lands, s.current) ;
     const seq = s.seq;
     const r = engine.act(s, seat, botMove(s, seat), ctx);
     if (!r.ok) throw new Error(r.error);
-    const card = r.state.log.find((e) => e.k === 'card' && e.n > seq);
-    if (card) pendingDraw = { seat: card.s, id: card.c!, worth: before, n: card.n };
+    // Every card drawn by this action (a move card can land on another golden key).
+    for (const e of r.state.log) if (e.k === 'card' && e.n > seq) pending.push({ seat: e.s, id: e.c!, worth: before });
     s = r.state;
-    // measure when the drawer's turn passes
-    if (pendingDraw && (s.current !== pendingDraw.seat || s.phase === 'over' || s.out[pendingDraw.seat])) {
-      const after = s.out[pendingDraw.seat] ? 0 : worthOf(s.cash, s.lands, pendingDraw.seat);
-      drawn.push([pendingDraw.seat, pendingDraw.id, after - pendingDraw.worth]);
-      pendingDraw = null;
+    // Measure when the drawer's turn passes.
+    if (pending.length && (s.current !== pending[0].seat || s.phase === 'over' || s.out[pending[0].seat])) {
+      for (const p of pending) drawn.push([p.seat, p.id, (s.out[p.seat] ? 0 : worthOf(s.cash, s.lands, p.seat)) - p.worth]);
+      pending = [];
     }
   }
   const res = engine.result(s)!;

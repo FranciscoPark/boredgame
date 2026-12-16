@@ -298,3 +298,35 @@ describe('the newer cards and the contract', () => {
     expect(TO_FUND).toBe(-2);
   });
 });
+
+describe('review follow-ups', () => {
+  it('a game saved before the newer cards is upgraded: the missing fields and the 16 new cards join the deck', () => {
+    const s = game(3) as Partial<State> & State;
+    const old = { ...s, deck: s.deck.filter((c) => c < 16) } as Record<string, unknown>;
+    delete old.hands;
+    delete old.festival;
+    delete old.pick;
+    const v = engine.view(old as unknown as State, 0);
+    expect(v.hands).toEqual([[], [], []]);
+    expect(engine.check!(old as unknown as State)).toBeNull();
+    expect(play(old as unknown as State, 0, { type: 'roll' }).phase).not.toBe('over');
+  });
+
+  it('a festival ends when its city is traded away (and does not return with it)', () => {
+    let s = draw(id('festival'), own(game(3), 0, 4));
+    expect(s.festival).toEqual([{ seat: 0, space: 4 }]);
+    s = play(s, 0, { type: 'offer', to: 1, give: [4], get: [], cash: 0 });
+    s = play(s, 1, { type: 'accept' });
+    s = play(s, 0, { type: 'offer', to: 1, give: [], get: [4], cash: 0 });
+    expect(s.festival).toEqual([]);
+  });
+
+  it('the computer flies its air miles from where it stands: to a good city, counting the salary only when it passes Start', () => {
+    let s = game(3, { pos: [5, 0, 0], hands: [[MILES_CARD], [], []] });
+    s = { ...s, deck: s.deck.filter((c) => c !== MILES_CARD) };
+    const move = botMove(s, 0) as { type: string; space?: number };
+    expect(move.type).toBe('use');
+    expect(BOARD[move.space!].kind).toBe('city');
+    expect(engine.act(s, 0, move, ctx()).ok).toBe(true);
+  });
+});

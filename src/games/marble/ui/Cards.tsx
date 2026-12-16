@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { T } from '../../../ui/i18n.ts';
-import { type View, toll, tollNow } from '../engine.ts';
-import { BOARD, CARDS, COUPON_CARD, KEEP_CARDS, MAX_LEVEL, MILES_CARD, PASS_CARD, SHIELD_CARD } from '../engine/board.ts';
+import { type View, toll, tollNow, useError } from '../engine.ts';
+import { BOARD, CARDS, COUPON_CARD, KEEP_CARDS, MILES_CARD, PASS_CARD, SHIELD_CARD } from '../engine/board.ts';
 import { spaceName } from './Board.tsx';
 import './cards.css';
 
@@ -79,11 +79,14 @@ export function KeptCards({ v, me, mine, sel, t, act, onAim }: { v: View; me: nu
   const [mode, setMode] = useState<'coupon' | 'miles' | null>(null);
   const hand = (me >= 0 && v.hands?.[me]) || [];
   const myTurn = mine && v.current === me && (v.phase === 'roll' || v.phase === 'done');
-  const d = v.debts[0];
-  const canShield = mine && hand.includes(SHIELD_CARD) && v.phase === 'debt' && d?.from === me && d.why === 'toll';
-  const coupons = myTurn && hand.includes(COUPON_CARD) ? v.lands.flatMap((l, i) => (l && l.owner === me && !l.mortgaged && l.level < MAX_LEVEL ? [i] : [])) : [];
-  const canMiles = myTurn && v.phase === 'roll' && hand.includes(MILES_CARD) && v.island[me] < 0 && !v.tour[me];
+  // The engine's own rule for each card, so the buttons never offer what it would refuse.
+  const canShield = mine && !useError(v, me, SHIELD_CARD, undefined);
+  const coupons = mine ? v.lands.flatMap((_, i) => (!useError(v, me, COUPON_CARD, i) ? [i] : [])) : [];
+  const canMiles = mine && !useError(v, me, MILES_CARD, (v.pos[me] + 1) % v.lands.length);
   const live = (mode === 'coupon' && coupons.length > 0) || (mode === 'miles' && canMiles) ? mode : null;
+  useEffect(() => {
+    if (!myTurn) setMode(null); // a choice left open does not come back next turn
+  }, [myTurn]);
   useEffect(() => onAim(live === 'miles'), [live, onAim]);
   if (!hand.length) return null;
   const target = live === 'miles' && sel !== null && sel !== v.pos[me] ? sel : null;

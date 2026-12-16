@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
 import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, tollNow, wholeGroup } from './engine.ts';
@@ -40,6 +40,10 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const [sel, setSel] = useState<number | null>(null);
   const [trading, setTrading] = useState(false);
   const [aim, setAim] = useState(false);
+  const onAim = useCallback((on: boolean) => {
+    setAim(on);
+    if (on) setSel(null); // aiming the air miles starts from a fresh pick on the board
+  }, []);
   const who = actor(v);
   const mine = me >= 0 && room.phase === 'playing' && who === me;
   const manage = mine && (v.phase === 'roll' || v.phase === 'buy' || v.phase === 'done' || v.phase === 'debt');
@@ -77,7 +81,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
         <div className="mb-side">
           <section className={`mb-panel ${mine ? 'mine' : ''}`} data-testid="mb-panel" aria-live="polite">
             <Controls v={v} me={me} mine={mine} sel={sel} act={act} t={t} fmt={fmt} onTrade={() => setTrading(true)} trading={trading} />
-            <KeptCards v={v} me={me} mine={mine} sel={sel} t={t} act={act} onAim={setAim} />
+            <KeptCards v={v} me={me} mine={mine} sel={sel} t={t} act={act} onAim={onAim} />
             {mine && trading && (v.phase === 'roll' || v.phase === 'done') && (
               <TradeForm
                 v={v}

@@ -635,11 +635,13 @@ const engine: GameEngine<State, Action, View, Options> = {
   },
 
   act(state, seat, action, ctx) {
+    upgrade(state);
     if (!engine.pending(state).includes(seat)) return err('not-your-turn');
     const a = action as Partial<Action> & Record<string, unknown>;
     if (!a || typeof a !== 'object' || Array.isArray(a) || typeof a.type !== 'string') return err('bad-action');
     const s = clone(state);
     const me = seat;
+    s.festival = s.festival.filter((f) => s.lands[f.space]?.owner === f.seat); // a city traded away ends its festival
 
     // Money management: sell a building step, mortgage, lift a mortgage.
     if (a.type === 'sell' || a.type === 'mortgage' || a.type === 'redeem') {
@@ -801,6 +803,7 @@ const engine: GameEngine<State, Action, View, Options> = {
   },
 
   view(s, seat) {
+    upgrade(s);
     return {
       me: seat,
       names: s.names,
@@ -833,9 +836,10 @@ const engine: GameEngine<State, Action, View, Options> = {
     };
   },
 
-  bot: (s, seat) => botMove(s, seat),
+  bot: (s, seat) => botMove(upgrade(s), seat),
 
   legalActions(s, seat) {
+    upgrade(s);
     if (!engine.pending(s).includes(seat)) return [];
     const out: Action[] = [];
     const manage = () => {
@@ -918,6 +922,7 @@ const engine: GameEngine<State, Action, View, Options> = {
   },
 
   check(s) {
+    upgrade(s);
     const total = s.cash.reduce((a, b) => a + b, 0) + s.fund;
     if (total !== s.startMoney + s.bankNet) return `money not conserved: players+fund ${total}, start ${s.startMoney} + bank flows ${s.bankNet}`;
     if (s.cash.some((c) => !Number.isInteger(c) || c < 0)) return `negative or fractional cash ${s.cash.join(',')}`;
@@ -1090,7 +1095,7 @@ function flight(s: State, seat: number): number {
     if (sp.kind === 'city' && l) {
       if (l.owner < 0) score += affordable(p, sp.price!, mortgageValue(to), 50) ? sp.price! * (1 + groupPull(s, seat, to)) : -50;
       else if (l.owner === seat) score += !l.mortgaged && l.level < MAX_LEVEL && affordable(p, sp.house!, sellValue(to)) ? baseToll(to, l.level + 1) : 0;
-      else score -= toll(s.lands, to) * 2;
+      else score -= tollNow(s, to) * 2;
     } else if (sp.kind === 'fund') score += s.fund;
     else if (sp.kind === 'tax') score -= TAX;
     else if (sp.kind === 'island') score -= 150;
@@ -1171,6 +1176,17 @@ export function botMove(s: State, seat: number): Action {
 }
 
 /* ---------------------------------------------------------------- golden key cards 16..31: the newer kinds */
+
+/** A game saved before the newer cards (a room restored from disk): add their fields and the cards missing from the deck. */
+function upgrade(s: State): State {
+  if (s.hands) return s;
+  s.hands = s.names.map(() => []);
+  s.festival = [];
+  s.pick = null;
+  const have = new Set([...s.deck, ...(s.passHolder >= 0 ? [PASS_CARD] : [])]);
+  s.deck = [...s.deck, ...CARDS.map((_, i) => i).filter((i) => !have.has(i))];
+  return s;
+}
 
 /** The toll a visitor pays on `space` now, with a festival card doubling it. */
 export function tollNow(s: Pick<State, 'lands' | 'festival'>, space: number): number {
@@ -1346,7 +1362,7 @@ function chooseCard(s: State, me: number, pick: unknown, random: () => number) {
 }
 
 /** Why a kept card cannot be used now (null: it can). `space`: the city for the coupon, the destination for the miles. */
-function useError(s: State, me: number, card: unknown, space: unknown): string | null {
+export function useError(s: Pick<State, 'hands' | 'debts' | 'phase' | 'current' | 'lands' | 'island' | 'tour' | 'pos'>, me: number, card: unknown, space: unknown): string | null {
   if (!isInt(card) || !s.hands[me]?.includes(card)) return 'no-card';
   if (card === SHIELD_CARD) {
     const d = s.debts[0];
@@ -1472,7 +1488,7 @@ function botPick(s: State, seat: number): Action {
 function botShield(s: State, seat: number): Action | null {
   const d = s.debts[0];
   if (useError(s, seat, SHIELD_CARD, undefined)) return null;
-  const late = s.rounds > 0 && s.round >= s.rounds - 1;
+  const late = s.rounds > 0 && s.round >= s.rounds - 1 && d.amount >= 50;
   return d.amount >= 150 || d.amount > s.cash[seat] || late ? { type: 'use', card: SHIELD_CARD } : null;
 }
 
@@ -1484,17 +1500,16 @@ function botUse(s: State, seat: number): Action | null {
     if (cands.length) return { type: 'use', card: COUPON_CARD, space: cands.reduce((a, b) => (gain(b) > gain(a) ? b : a)) };
   }
   if (s.hands[seat].includes(MILES_CARD) && s.phase === 'roll') {
-    const to = flight(s, seat);
-    if (useError(s, seat, MILES_CARD, to)) return null;
-    const l = s.lands[to];
-    const sp = BOARD[to];
-    const p = purse(s, seat);
-    const good =
-      (l && l.owner < 0 && groupPull(s, seat, to) >= 1 && affordable(p, sp.price!, mortgageValue(to))) ||
-      (l && l.owner === seat && l.level >= 1 && l.level < MAX_LEVEL && !l.mortgaged) ||
-      (sp.kind === 'fund' && s.fund >= 300) ||
-      (s.rounds > 0 && s.round >= s.rounds);
-    if (good) return { type: 'use', card: MILES_CARD, space: to };
+    // From where the player stands: the salary is paid when the flight passes or lands on Start.
+    const value = (to: number) => spotValue(s, seat, to) + (to <= s.pos[seat] || to === 0 ? SALARY : 0);
+    // Worth a card only for a really good space (a city that pays off, a fat fund); in the last round, anything better than nothing.
+    const late = s.rounds > 0 && s.round >= s.rounds;
+    let to = -1;
+    for (let x = 0; x < SPACES; x++) {
+      if (useError(s, seat, MILES_CARD, x) || (!late && spotValue(s, seat, x) < 150)) continue;
+      if (to < 0 || value(x) > value(to)) to = x;
+    }
+    if (to >= 0 && value(to) > 0) return { type: 'use', card: MILES_CARD, space: to };
   }
   return null;
 }
