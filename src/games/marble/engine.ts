@@ -11,8 +11,9 @@
  *    a time: three houses, then a hotel. On someone else's city you pay its
  *    toll: price/10 × [1,3,8,16,26] by level, doubled when the owner holds the
  *    whole colour group; no toll on a mortgaged city.
- *  - Golden key spaces draw the top card of a 16-card deck (the card goes back
- *    under the deck; the island pass is kept until used).
+ *  - Golden key spaces draw the top card of a 32-card deck (the card goes back
+ *    under the deck; the island pass and three other cards are kept until used).
+ *    The newer card kinds live in their own block at the end of this file.
  *  - Desert island (corner): you are stranded. On each of your next turns pay
  *    100 to the charity fund and roll, use a pass, or roll for doubles. Doubles
  *    take you off (no extra roll); after the third miss you leave anyway with
@@ -37,6 +38,10 @@ import {
   BOARD,
   CARDS,
   CITIES,
+  COUPON_CARD,
+  KEEP_CARDS,
+  MILES_CARD,
+  SHIELD_CARD,
   GROUPS,
   ISLAND,
   ISLAND_FINE,
@@ -74,13 +79,15 @@ export interface Land {
 /** Who is owed: a seat, the bank, or the charity fund. */
 export const BANK = -1;
 export const TO_FUND = -2;
-export type DebtWhy = 'toll' | 'tax' | 'card' | 'birthday' | 'treat';
+export type DebtWhy = 'toll' | 'tax' | 'card' | 'birthday' | 'treat' | 'gift' | 'souvenir' | 'scoop';
 export interface Debt {
   from: number;
   to: number;
   amount: number;
   why: DebtWhy;
   space: number;
+  /** A toll its payer may still waive with the VIP pass: the game waits for them even when they can pay. */
+  waive?: boolean;
 }
 
 export interface Offer {
@@ -94,7 +101,7 @@ export interface Offer {
   cash: number;
 }
 
-export type Phase = 'roll' | 'buy' | 'build' | 'done' | 'debt' | 'trade' | 'over';
+export type Phase = 'roll' | 'buy' | 'build' | 'done' | 'debt' | 'trade' | 'over' | 'card';
 
 /** One line of the public game log. `n` is a running number; other fields depend on `k`. */
 export interface Ev {
@@ -151,6 +158,22 @@ export interface State {
   card: { id: number; seat: number; n: number } | null;
   /** Why the game ended. */
   end: 'last' | 'rounds' | null;
+  /** Kept golden key cards per seat (the island pass is in passHolder). Public. */
+  hands: number[][];
+  /** Cities whose toll is doubled by a festival card until their owner's next turn. */
+  festival: Festival[];
+  /** A golden key card waiting for its drawer's choice (phase 'card'). */
+  pick: CardPick | null;
+}
+
+export interface Festival {
+  seat: number;
+  space: number;
+}
+/** `options`: seats (-1 = do not swap) for a swap, spaces for a city choice, 0/1 for a two-way choice. */
+export interface CardPick {
+  id: number;
+  options: number[];
 }
 
 export type Action =
@@ -169,7 +192,9 @@ export type Action =
   | { type: 'bankrupt' }
   | { type: 'offer'; to: number; give: number[]; get: number[]; cash: number }
   | { type: 'accept' }
-  | { type: 'decline' };
+  | { type: 'decline' }
+  | { type: 'choose'; pick: number }
+  | { type: 'use'; card: number; space?: number };
 
 /** Everything is public except the order of the golden key deck. */
 export interface View {
@@ -198,6 +223,9 @@ export interface View {
   log: Ev[];
   card: State['card'];
   end: State['end'];
+  hands: number[][];
+  festival: Festival[];
+  pick: CardPick | null;
 }
 
 const LOG_SIZE = 14;
@@ -221,6 +249,9 @@ function clone(s: State): State {
     trade: s.trade ? { ...s.trade, give: [...s.trade.give], get: [...s.trade.get] } : null,
     log: [...s.log],
     card: s.card ? { ...s.card } : null,
+    hands: s.hands.map((h) => [...h]),
+    festival: s.festival.map((f) => ({ ...f })),
+    pick: s.pick ? { ...s.pick, options: [...s.pick.options] } : null,
   };
 }
 
@@ -305,6 +336,7 @@ function nextTurn(s: State): State {
   while (s.out[next]);
   if (next <= s.current) s.round += 1;
   s.current = next;
+  s.festival = s.festival.filter((f) => f.seat !== next);
   s.doubles = 0;
   s.again = false;
   s.trades = 0;
@@ -334,7 +366,8 @@ function settle(s: State): State {
       continue;
     }
     if (d.to >= 0 && s.out[d.to]) d.to = BANK;
-    if (s.cash[d.from] < d.amount) {
+    if (d.waive && !s.hands[d.from].includes(SHIELD_CARD)) d.waive = false;
+    if (s.cash[d.from] < d.amount || d.waive) {
       s.phase = 'debt';
       return s;
     }
@@ -388,12 +421,12 @@ function land(s: State): State {
         }
         return afterMove(s);
       }
-      const amount = toll(s.lands, p);
+      const amount = tollNow(s, p);
       if (amount === 0) {
         log(s, { k: 'free', s: seat, sp: p, to: l.owner });
         return afterMove(s);
       }
-      return owe(s, [{ from: seat, to: l.owner, amount, why: 'toll', space: p }]);
+      return owe(s, [{ from: seat, to: l.owner, amount, why: 'toll', space: p, waive: s.hands[seat].includes(SHIELD_CARD) }]);
     }
     case 'key':
       return draw(s);
@@ -421,7 +454,7 @@ function draw(s: State): State {
   const seat = s.current;
   const id = s.deck[0];
   s.deck = s.deck.slice(1);
-  if (id !== PASS_CARD) s.deck.push(id);
+  if (id !== PASS_CARD && !KEEP_CARDS.includes(id)) s.deck.push(id);
   s.card = { id, seat, n: s.seq + 1 };
   log(s, { k: 'card', s: seat, c: id });
   const c = CARDS[id];
@@ -458,6 +491,8 @@ function draw(s: State): State {
     case 'pass':
       s.passHolder = seat;
       return afterMove(s);
+    default:
+      return drawMore(s, id);
   }
 }
 
@@ -492,6 +527,9 @@ function goBankrupt(s: State, seat: number): State {
     s.passHolder = -1;
     s.deck.push(PASS_CARD);
   }
+  s.deck.push(...s.hands[seat]);
+  s.hands[seat] = [];
+  s.festival = s.festival.filter((f) => f.seat !== seat);
   s.out[seat] = true;
   s.outOrder.push(seat);
   s.island[seat] = -1;
@@ -583,6 +621,9 @@ const engine: GameEngine<State, Action, View, Options> = {
       seq: 0,
       card: null,
       end: null,
+      hands: players.map(() => []),
+      festival: [],
+      pick: null,
     };
   },
 
@@ -594,11 +635,13 @@ const engine: GameEngine<State, Action, View, Options> = {
   },
 
   act(state, seat, action, ctx) {
+    upgrade(state, ctx.random);
     if (!engine.pending(state).includes(seat)) return err('not-your-turn');
     const a = action as Partial<Action> & Record<string, unknown>;
     if (!a || typeof a !== 'object' || Array.isArray(a) || typeof a.type !== 'string') return err('bad-action');
     const s = clone(state);
     const me = seat;
+    s.festival = s.festival.filter((f) => s.lands[f.space]?.owner === f.seat); // a city traded away ends its festival
 
     // Money management: sell a building step, mortgage, lift a mortgage.
     if (a.type === 'sell' || a.type === 'mortgage' || a.type === 'redeem') {
@@ -629,7 +672,13 @@ const engine: GameEngine<State, Action, View, Options> = {
       return ok(s);
     }
 
+    if (a.type === 'use') return useCard(s, me, a);
+
     switch (s.phase) {
+      case 'card':
+        if (a.type !== 'choose') return err('bad-action');
+        return chooseCard(s, me, a.pick, ctx.random);
+
       case 'roll': {
         if (a.type === 'offer') return offer(s, me, a);
         if (s.tour[me]) {
@@ -722,6 +771,7 @@ const engine: GameEngine<State, Action, View, Options> = {
         if (a.type === 'pay') {
           const d = s.debts[0];
           if (s.cash[me] < d.amount) return err('no-cash');
+          d.waive = false;
           return ok(settle(s));
         }
         if (a.type === 'bankrupt') {
@@ -753,6 +803,7 @@ const engine: GameEngine<State, Action, View, Options> = {
   },
 
   view(s, seat) {
+    upgrade(s);
     return {
       me: seat,
       names: s.names,
@@ -779,12 +830,16 @@ const engine: GameEngine<State, Action, View, Options> = {
       log: s.log.map((e) => ({ ...e })),
       card: s.card ? { ...s.card } : null,
       end: s.end,
+      hands: s.hands.map((h) => [...h]),
+      festival: s.festival.map((f) => ({ ...f })),
+      pick: s.pick ? { ...s.pick, options: [...s.pick.options] } : null,
     };
   },
 
-  bot: (s, seat) => botMove(s, seat),
+  bot: (s, seat) => botMove(upgrade(s), seat),
 
   legalActions(s, seat) {
+    upgrade(s);
     if (!engine.pending(s).includes(seat)) return [];
     const out: Action[] = [];
     const manage = () => {
@@ -842,7 +897,11 @@ const engine: GameEngine<State, Action, View, Options> = {
         out.push({ type: 'decline' });
         if (!offerError(s, s.trade!)) out.push({ type: 'accept' });
         break;
+      case 'card':
+        for (const pick of s.pick!.options) out.push({ type: 'choose', pick });
+        break;
     }
+    out.push(...cardUses(s, seat));
     return out;
   },
 
@@ -863,6 +922,7 @@ const engine: GameEngine<State, Action, View, Options> = {
   },
 
   check(s) {
+    upgrade(s);
     const total = s.cash.reduce((a, b) => a + b, 0) + s.fund;
     if (total !== s.startMoney + s.bankNet) return `money not conserved: players+fund ${total}, start ${s.startMoney} + bank flows ${s.bankNet}`;
     if (s.cash.some((c) => !Number.isInteger(c) || c < 0)) return `negative or fractional cash ${s.cash.join(',')}`;
@@ -883,7 +943,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       if (s.island[i] >= 0 && s.pos[i] !== ISLAND) return `seat ${i} stranded away from the island`;
       if (s.tour[i] && s.pos[i] !== TOUR) return `seat ${i} waits to fly away from the airport`;
     }
-    const cards = [...s.deck, ...(s.passHolder >= 0 ? [PASS_CARD] : [])].sort((a, b) => a - b);
+    const cards = [...s.deck, ...(s.passHolder >= 0 ? [PASS_CARD] : []), ...s.hands.flat()].sort((a, b) => a - b);
     if (cards.length !== CARDS.length || cards.some((c, i) => c !== i)) return `golden key cards lost or doubled: ${cards.join(',')}`;
     if (s.passHolder >= 0 && s.out[s.passHolder]) return 'a bankrupt player holds the pass';
     if (new Set(s.outOrder).size !== s.outOrder.length || s.outOrder.some((i) => !s.out[i])) return 'bankruptcy order is wrong';
@@ -898,7 +958,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       if (s.out.filter((o) => !o).length < 2) return 'one player left but the game goes on';
     }
     if (s.trades > TRADES_PER_TURN) return 'too many offers this turn';
-    return null;
+    return checkCards(s);
   },
 };
 
@@ -931,7 +991,7 @@ function danger(s: State, seat: number): number {
   let most = 0;
   for (const c of CITIES) {
     const l = s.lands[c]!;
-    if (l.owner >= 0 && l.owner !== seat) most = Math.max(most, toll(s.lands, c));
+    if (l.owner >= 0 && l.owner !== seat) most = Math.max(most, tollNow(s, c));
   }
   return most;
 }
@@ -1035,7 +1095,7 @@ function flight(s: State, seat: number): number {
     if (sp.kind === 'city' && l) {
       if (l.owner < 0) score += affordable(p, sp.price!, mortgageValue(to), 50) ? sp.price! * (1 + groupPull(s, seat, to)) : -50;
       else if (l.owner === seat) score += !l.mortgaged && l.level < MAX_LEVEL && affordable(p, sp.house!, sellValue(to)) ? baseToll(to, l.level + 1) : 0;
-      else score -= toll(s.lands, to) * 2;
+      else score -= tollNow(s, to) * 2;
     } else if (sp.kind === 'fund') score += s.fund;
     else if (sp.kind === 'tax') score -= TAX;
     else if (sp.kind === 'island') score -= 150;
@@ -1059,7 +1119,11 @@ export function botMove(s: State, seat: number): Action {
       const enough = o.cash >= 0 || affordable(purse({ ...s, lands: after }, seat), -o.cash, 0);
       return gain >= 0 && enough ? { type: 'accept' } : { type: 'decline' };
     }
+    case 'card':
+      return botPick(s, seat);
     case 'debt': {
+      const shield = botShield(s, seat);
+      if (shield) return shield;
       if (s.cash[seat] >= s.debts[0].amount) return { type: 'pay' };
       // Selling everything would not cover it: the end is the same, skip the selling.
       if (liquidation(s, seat) < owedBy(s, seat)) return { type: 'bankrupt' };
@@ -1072,9 +1136,9 @@ export function botMove(s: State, seat: number): Action {
         const p = purse(s, seat);
         const forSale = CITIES.filter((c) => s.lands[c]!.owner < 0).length;
         if (forSale >= 4 && p.cash - ISLAND_FINE >= p.reserve + 200) return s.passHolder === seat ? { type: 'pass' } : { type: 'fine' };
-        return { type: 'roll' };
+        return botUse(s, seat) ?? { type: 'roll' };
       }
-      return redeemMove(s, seat) ?? { type: 'roll' };
+      return redeemMove(s, seat) ?? botUse(s, seat) ?? { type: 'roll' };
     }
     case 'buy': {
       const c = s.pos[seat];
@@ -1086,7 +1150,7 @@ export function botMove(s: State, seat: number): Action {
       return affordable(purse(s, seat), BOARD[c].house!, sellValue(c)) ? { type: 'build' } : { type: 'skip' };
     }
     case 'done': {
-      const red = redeemMove(s, seat);
+      const red = redeemMove(s, seat) ?? botUse(s, seat);
       if (red) return red;
       // Every third round, offer to buy the one city that would complete a colour group: its trade value (buildings
       // at cost) plus half its price, but never more than the city and its tolls are worth to me.
@@ -1109,6 +1173,351 @@ export function botMove(s: State, seat: number): Action {
     default:
       return { type: 'end' };
   }
+}
+
+/* ---------------------------------------------------------------- golden key cards 16..31: the newer kinds */
+
+/** A game saved before the newer cards (a room restored from disk): add their fields and the cards missing from the deck. */
+function upgrade(s: State, random?: () => number): State {
+  if (!s.hands) {
+    s.hands = s.names.map(() => []);
+    s.festival = [];
+    s.pick = null;
+  }
+  // The new cards join the deck only with the server's randomness (on the first move), shuffled in with
+  // the rest, so nobody can work out the next draws from the source.
+  if (random) {
+    const have = new Set([...s.deck, ...(s.passHolder >= 0 ? [PASS_CARD] : []), ...s.hands.flat()]);
+    const missing = CARDS.map((_, i) => i).filter((i) => !have.has(i));
+    if (missing.length) s.deck = shuffle(random, [...s.deck, ...missing]);
+  }
+  return s;
+}
+
+/** The toll a visitor pays on `space` now, with a festival card doubling it. */
+export function tollNow(s: Pick<State, 'lands' | 'festival'>, space: number): number {
+  const owner = s.lands[space]?.owner ?? -1;
+  const party = owner >= 0 && s.festival.some((f) => f.space === space && f.seat === owner);
+  return toll(s.lands, space) * (party ? 2 : 1);
+}
+
+/** Seats other than `seat` still in, in turn order after `seat` (ties go to whoever plays next). */
+function othersInOrder(s: State, seat: number): number[] {
+  const n = s.names.length;
+  return alive(s)
+    .filter((i) => i !== seat)
+    .sort((a, b) => ((a - seat + n) % n) - ((b - seat + n) % n));
+}
+
+/** Nothing to do: the card is shown and the turn goes on. */
+function nothing(s: State): State {
+  log(s, { k: 'card-none', s: s.current });
+  return afterMove(s);
+}
+
+/** Wait for the drawer to choose; with nothing to choose from the card does nothing, with one option it just happens. */
+function ask(s: State, id: number, options: number[], always = false): State {
+  if (!options.length) return nothing(s);
+  if (options.length === 1 && !always) return resolveCard(s, id, options[0], null);
+  s.pick = { id, options };
+  s.phase = 'card';
+  return s;
+}
+
+function drawMore(s: State, id: number): State {
+  const seat = s.current;
+  const here = s.pos[seat];
+  const c = CARDS[id];
+  const others = othersInOrder(s, seat);
+  const worth = (i: number) => worthOf(s.cash, s.lands, i);
+  switch (c.k) {
+    case 'nearest':
+      for (let k = 1; k < SPACES; k++) {
+        const to = (here + k) % SPACES;
+        if (isCity(to) && s.lands[to]!.owner < 0) {
+          advanceTo(s, seat, to);
+          return land(s);
+        }
+      }
+      return nothing(s);
+    case 'across':
+      advanceTo(s, seat, (here + SPACES / 2) % SPACES);
+      return land(s);
+    case 'wrongTurn':
+      for (let k = 1; k < SPACES; k++) {
+        const to = (here - k + SPACES) % SPACES;
+        const l = s.lands[to];
+        if (l && l.owner >= 0 && l.owner !== seat && tollNow(s, to) > 0) {
+          s.pos[seat] = to; // backwards: no salary
+          return land(s);
+        }
+      }
+      return nothing(s);
+    case 'swap':
+      return ask(
+        s,
+        id,
+        [...others.filter((o) => s.island[o] < 0 && !s.tour[o] && s.pos[o] !== ISLAND && s.pos[o] !== here), -1],
+        true,
+      );
+    case 'poorest': {
+      if (!others.length) return nothing(s);
+      const to = others.reduce((a, b) => (worth(b) < worth(a) ? b : a));
+      return owe(s, [{ from: seat, to, amount: c.amount, why: 'gift', space: here }]);
+    }
+    case 'richest': {
+      if (!others.length) return nothing(s);
+      const from = others.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+      if (worth(seat) >= worth(from)) return owe(s, [{ from: seat, to: TO_FUND, amount: c.fine, why: 'card', space: here }]);
+      return owe(s, [{ from, to: seat, amount: c.amount, why: 'scoop', space: here }]);
+    }
+    case 'perCity': {
+      const debts = others.map((o) => ({ from: o, to: seat, amount: c.amount * owned(s, o).length, why: 'souvenir' as const, space: here }));
+      if (!debts.some((d) => d.amount > 0)) return nothing(s);
+      return owe(s, debts);
+    }
+    case 'festival':
+      return ask(s, id, owned(s, seat).filter((x) => !s.lands[x]!.mortgaged));
+    case 'forgive': {
+      const mortgaged = owned(s, seat).filter((x) => s.lands[x]!.mortgaged);
+      if (mortgaged.length) return ask(s, id, mortgaged);
+      bank(s, seat, c.instead);
+      log(s, { k: 'forgive-none', s: seat, a: c.instead });
+      return afterMove(s);
+    }
+    case 'demolish':
+      return ask(s, id, owned(s, seat).filter((x) => s.lands[x]!.level > 0));
+    case 'customs': {
+      const amount = Math.floor((s.cash[seat] * c.percent) / 100 / 10) * 10;
+      if (amount <= 0) return nothing(s);
+      return owe(s, [{ from: seat, to: TO_FUND, amount, why: 'card', space: here }]);
+    }
+    case 'magician':
+      return ask(s, id, [0, 1], true);
+    case 'missed':
+      return ask(s, id, s.cash[seat] >= c.amount ? [0, 1] : [1]);
+    case 'shield':
+    case 'coupon':
+    case 'miles':
+      s.hands[seat] = [...s.hands[seat], id];
+      return afterMove(s);
+    default:
+      return afterMove(s);
+  }
+}
+
+/** Carry out a card with the drawer's choice. `random` is there only for the magician's die. */
+function resolveCard(s: State, id: number, pick: number, random: (() => number) | null): State {
+  const seat = s.current;
+  const c = CARDS[id];
+  switch (c.k) {
+    case 'swap': {
+      if (pick < 0) return nothing(s);
+      const mine = s.pos[seat];
+      s.pos[seat] = s.pos[pick];
+      s.pos[pick] = mine;
+      log(s, { k: 'swap', s: seat, to: pick, sp: s.pos[seat] });
+      return land(s);
+    }
+    case 'festival':
+      s.festival = [...s.festival.filter((f) => f.seat !== seat), { seat, space: pick }];
+      log(s, { k: 'festival', s: seat, sp: pick });
+      return afterMove(s);
+    case 'forgive':
+      s.lands[pick]!.mortgaged = false;
+      log(s, { k: 'forgive', s: seat, sp: pick });
+      return afterMove(s);
+    case 'demolish': {
+      const l = s.lands[pick]!;
+      l.level -= 1;
+      bank(s, seat, sellValue(pick));
+      log(s, { k: 'demolish', s: seat, sp: pick, a: sellValue(pick), c: l.level });
+      return afterMove(s);
+    }
+    case 'magician': {
+      if (pick === 0 || !random) {
+        bank(s, seat, c.safe);
+        log(s, { k: 'magic-safe', s: seat, a: c.safe });
+        return afterMove(s);
+      }
+      const die = 1 + randomInt(random, 6);
+      if (die >= 4) {
+        bank(s, seat, c.win);
+        log(s, { k: 'magic-win', s: seat, a: c.win, d: [die] });
+        return afterMove(s);
+      }
+      log(s, { k: 'magic-lose', s: seat, a: c.lose, d: [die] });
+      return owe(s, [{ from: seat, to: TO_FUND, amount: c.lose, why: 'card', space: s.pos[seat] }]);
+    }
+    case 'missed':
+      if (pick === 0) return owe(s, [{ from: seat, to: TO_FUND, amount: c.amount, why: 'card', space: s.pos[seat] }]);
+      toIsland(s, seat);
+      log(s, { k: 'island', s: seat });
+      return afterMove(s);
+    default:
+      return afterMove(s);
+  }
+}
+
+function chooseCard(s: State, me: number, pick: unknown, random: () => number) {
+  const p = s.pick;
+  if (!p || me !== s.current) return err<State>('not-now');
+  if (!isInt(pick) || !p.options.includes(pick)) return err<State>('bad-choice');
+  s.pick = null;
+  return ok(resolveCard(s, p.id, pick, random));
+}
+
+/** Why a kept card cannot be used now (null: it can). `space`: the city for the coupon, the destination for the miles. */
+export function useError(s: Pick<State, 'hands' | 'debts' | 'phase' | 'current' | 'lands' | 'island' | 'tour' | 'pos'>, me: number, card: unknown, space: unknown): string | null {
+  if (!isInt(card) || !s.hands[me]?.includes(card)) return 'no-card';
+  if (card === SHIELD_CARD) {
+    const d = s.debts[0];
+    return s.phase === 'debt' && d && d.from === me && d.why === 'toll' ? null : 'not-now';
+  }
+  if (s.current !== me || (s.phase !== 'roll' && s.phase !== 'done')) return 'not-now';
+  if (card === COUPON_CARD) {
+    if (!isInt(space) || !isCity(space)) return 'bad-space';
+    const l = s.lands[space]!;
+    if (l.owner !== me) return 'not-owner';
+    if (l.mortgaged) return 'mortgaged';
+    return l.level >= MAX_LEVEL ? 'bad-space' : null;
+  }
+  if (card === MILES_CARD) {
+    if (s.phase !== 'roll' || s.island[me] >= 0 || s.tour[me]) return 'not-now';
+    return isInt(space) && space >= 0 && space < SPACES && space !== s.pos[me] ? null : 'bad-space';
+  }
+  return 'no-card';
+}
+
+/** Play a kept card: the VIP pass on a toll, the builder's coupon or the air miles on your turn. */
+function useCard(s: State, me: number, a: Record<string, unknown>) {
+  const e = useError(s, me, a.card, a.space);
+  if (e) return err<State>(e);
+  const card = a.card as number;
+  s.hands[me] = s.hands[me].filter((c) => c !== card);
+  s.deck.push(card);
+  if (card === SHIELD_CARD) {
+    const d = s.debts.shift()!;
+    log(s, { k: 'use-shield', s: me, to: d.to, a: d.amount, sp: d.space });
+    return ok(settle(s));
+  }
+  const to = a.space as number;
+  if (card === COUPON_CARD) {
+    const l = s.lands[to]!;
+    l.level += 1;
+    log(s, { k: 'use-coupon', s: me, sp: to, c: l.level });
+    return ok(s);
+  }
+  s.again = false;
+  s.dice = null;
+  log(s, { k: 'use-miles', s: me, sp: to });
+  advanceTo(s, me, to);
+  return ok(land(s));
+}
+
+/** A few legal uses of kept cards (for legalActions; not every city or space). */
+function cardUses(s: State, seat: number): Action[] {
+  const out: Action[] = [];
+  for (const card of s.hands[seat] ?? []) {
+    if (card === SHIELD_CARD && !useError(s, seat, card, undefined)) out.push({ type: 'use', card });
+    if (card === COUPON_CARD) {
+      const c = owned(s, seat).find((x) => !useError(s, seat, card, x));
+      if (c !== undefined) out.push({ type: 'use', card, space: c });
+    }
+    if (card === MILES_CARD) {
+      const to = (s.pos[seat] + 1) % SPACES;
+      if (!useError(s, seat, card, to)) out.push({ type: 'use', card, space: to });
+    }
+  }
+  return out;
+}
+
+function checkCards(s: State): string | null {
+  if (s.hands.length !== s.names.length) return 'a hand per seat';
+  for (let i = 0; i < s.names.length; i++) {
+    if (s.hands[i].some((c) => !KEEP_CARDS.includes(c))) return `seat ${i} keeps a card that is not a keeper`;
+    if (s.out[i] && s.hands[i].length) return `bankrupt seat ${i} keeps cards`;
+  }
+  if (s.festival.some((f) => s.out[f.seat] || !isCity(f.space))) return 'a festival for a bankrupt seat or not on a city';
+  if ((s.phase === 'card') !== (s.pick !== null)) return 'card choice and phase disagree';
+  return null;
+}
+
+/* The computer player and the new cards. */
+
+/** How good it is for `seat` to stand on `to` right now (used for the seat swap). */
+function spotValue(s: State, seat: number, to: number): number {
+  const p = purse(s, seat);
+  const sp = BOARD[to];
+  const l = s.lands[to];
+  if (sp.kind === 'city' && l) {
+    if (l.owner < 0) return affordable(p, sp.price!, mortgageValue(to), 50) ? (sp.price! * (1 + groupPull(s, seat, to))) / 2 : 0;
+    if (l.owner === seat) return !l.mortgaged && l.level < MAX_LEVEL && affordable(p, sp.house!, sellValue(to)) ? baseToll(to, l.level + 1) : 0;
+    return -tollNow(s, to) * 2;
+  }
+  if (sp.kind === 'fund') return s.fund;
+  if (sp.kind === 'tax') return -TAX;
+  if (sp.kind === 'tour') return 100;
+  return 0;
+}
+
+function botPick(s: State, seat: number): Action {
+  const p = s.pick!;
+  const c = CARDS[p.id];
+  const best = (score: (o: number) => number) => p.options.reduce((a, b) => (score(b) > score(a) ? b : a));
+  switch (c.k) {
+    case 'swap':
+      return { type: 'choose', pick: best((o) => (o < 0 ? 20 : spotValue(s, seat, s.pos[o]))) };
+    case 'festival':
+      return { type: 'choose', pick: best((x) => toll(s.lands, x) * 1000 + BOARD[x].price!) };
+    case 'forgive':
+      return { type: 'choose', pick: best((x) => BOARD[x].price!) };
+    case 'demolish': {
+      const drop = (x: number) => toll(s.lands, x) - toll(s.lands.map((l, i) => (i === x ? { ...l!, level: l!.level - 1 } : l)), x);
+      return { type: 'choose', pick: best((x) => -drop(x)) };
+    }
+    case 'magician': {
+      const q = purse(s, seat);
+      return { type: 'choose', pick: q.cash - c.lose >= q.reserve ? 1 : 0 };
+    }
+    case 'missed': {
+      const q = purse(s, seat);
+      const forSale = CITIES.filter((x) => s.lands[x]!.owner < 0).length;
+      return { type: 'choose', pick: p.options.includes(0) && forSale >= 4 && q.cash - c.amount >= q.reserve ? 0 : 1 };
+    }
+    default:
+      return { type: 'choose', pick: p.options[0] };
+  }
+}
+
+/** The VIP pass: worth it on a big toll, or one that cannot be paid from cash. */
+function botShield(s: State, seat: number): Action | null {
+  const d = s.debts[0];
+  if (useError(s, seat, SHIELD_CARD, undefined)) return null;
+  const late = s.rounds > 0 && s.round >= s.rounds - 1 && d.amount >= 50;
+  return d.amount >= 150 || d.amount > s.cash[seat] || late ? { type: 'use', card: SHIELD_CARD } : null;
+}
+
+/** The builder's coupon at once on the step that adds the most toll; the air miles when the flight lands somewhere good. */
+function botUse(s: State, seat: number): Action | null {
+  if (s.hands[seat].includes(COUPON_CARD)) {
+    const gain = (x: number) => (baseToll(x, s.lands[x]!.level + 1) - baseToll(x, s.lands[x]!.level)) * (wholeGroup(s.lands, x) ? 2 : 1);
+    const cands = owned(s, seat).filter((x) => !useError(s, seat, COUPON_CARD, x));
+    if (cands.length) return { type: 'use', card: COUPON_CARD, space: cands.reduce((a, b) => (gain(b) > gain(a) ? b : a)) };
+  }
+  if (s.hands[seat].includes(MILES_CARD) && s.phase === 'roll') {
+    // From where the player stands: the salary is paid when the flight passes or lands on Start.
+    const value = (to: number) => spotValue(s, seat, to) + (to <= s.pos[seat] || to === 0 ? SALARY : 0);
+    // Worth a card only for a really good space (a city that pays off, a fat fund); in the last round, anything better than nothing.
+    const late = s.rounds > 0 && s.round >= s.rounds;
+    let to = -1;
+    for (let x = 0; x < SPACES; x++) {
+      if (useError(s, seat, MILES_CARD, x) || (!late && spotValue(s, seat, x) < 150)) continue;
+      if (to < 0 || value(x) > value(to)) to = x;
+    }
+    if (to >= 0 && value(to) > 0) return { type: 'use', card: MILES_CARD, space: to };
+  }
+  return null;
 }
 
 export default engine;

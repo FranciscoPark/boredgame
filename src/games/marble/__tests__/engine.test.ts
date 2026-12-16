@@ -37,13 +37,13 @@ const topCard = (s: State, id: number): State => ({ ...s, deck: [id, ...s.deck.f
 const total = (s: State) => s.cash.reduce((a, b) => a + b, 0) + s.fund;
 
 describe('the board and the deck', () => {
-  it('has 32 spaces, corners in place, 22 cities in 8 groups and 16 golden keys', () => {
+  it('has 32 spaces, corners in place, 22 cities in 8 groups and 32 golden keys', () => {
     expect(BOARD).toHaveLength(32);
     expect([BOARD[0].kind, BOARD[ISLAND].kind, BOARD[FUND].kind, BOARD[TOUR].kind]).toEqual(['start', 'island', 'fund', 'tour']);
     expect(CITIES).toHaveLength(22);
     expect(GROUPS.map((g) => g.length)).toEqual([2, 3, 3, 3, 3, 3, 3, 2]);
     expect(BOARD.filter((s) => s.kind === 'key')).toHaveLength(5);
-    expect(CARDS).toHaveLength(16);
+    expect(CARDS).toHaveLength(32);
     expect(new Set(CITIES.map((c) => BOARD[c].code)).size).toBe(22);
     // Prices never fall along the board.
     for (let i = 1; i < CITIES.length; i++) expect(BOARD[CITIES[i]].price!).toBeGreaterThanOrEqual(BOARD[CITIES[i - 1]].price!);

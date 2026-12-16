@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { T } from '../../../ui/i18n.ts';
-import { type Land, type View, toll } from '../engine.ts';
+import { type Land, type View, tollNow } from '../engine.ts';
 import { BOARD, MAX_LEVEL, SPACES } from '../engine/board.ts';
 import { CityFlag, countryName } from './Flag.tsx';
 
@@ -87,7 +87,7 @@ export function Board({ view, t, lang, selected, target, onSelect, children, ove
                   <CityFlag i={i} t={t} />
                 </span>
                 <span className="mb-code">{sp.code}</span>
-                <span className="mb-sub">{short(owner >= 0 ? toll(view.lands, i) : sp.price!)}</span>
+                <span className="mb-sub">{short(owner >= 0 ? tollNow(view, i) : sp.price!)}</span>
                 {land && <Pips land={land} t={t} />}
               </>
             ) : (

@@ -1,4 +1,20 @@
 import type { Rulebook } from '../../ui/gameClient.ts';
+import { CARDS } from './engine/board.ts';
+import { text } from './ui/text.ts';
+
+/** Every golden key card, in the words the screen uses (so the rulebook never drifts from the cards). */
+function KeyList({ lang }: { lang: 'ko' | 'en' }) {
+  const words = text[lang] as Record<string, string>;
+  return (
+    <ol className="rules-cards">
+      {CARDS.map((_, i) => (
+        <li key={i}>
+          <strong>{words[`marble.card.${i}`]}</strong> {words[`marble.card.${i}.text`]}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 /** World trader rulebook: our own words, matching engine.ts rule for rule. */
 export const rulebook: Rulebook = {
@@ -12,7 +28,7 @@ export const rulebook: Rulebook = {
           <ul>
             <li>2~6명. 모두 출발 칸에서 현금 1,500으로 시작해요. 첫 차례는 1번 자리예요.</li>
             <li>게임판은 32칸이에요. 네 모서리(출발, 무인도, 사회복지기금, 세계여행), 8개 색 그룹의 도시 22곳, 황금열쇠 5칸, 여행세 1칸.</li>
-            <li>황금열쇠 16장을 섞어 쌓아 둬요. 순서는 아무도 몰라요.</li>
+            <li>황금열쇠 32장을 섞어 쌓아 둬요. 순서는 아무도 몰라요.</li>
             <li>방장은 게임 길이를 정해요: 10, 20, 30바퀴, 또는 끝까지. 다섯 명이면 20바퀴가 한 시간쯤이에요.</li>
           </ul>
         ),
@@ -29,7 +45,7 @@ export const rulebook: Rulebook = {
                 <li>주인 없는 도시: 땅값을 내고 살 수 있어요. 사지 않으면 그대로 넘어가요 (경매는 없어요).</li>
                 <li>내 도시: 건물을 한 단계씩 지을 수 있어요. 집 1채, 2채, 3채, 그다음 호텔. 한 번에 여러 단계도 돼요. 산 차례에는 짓지 못하고, 다음에 다시 멈출 때부터 지어요.</li>
                 <li>남의 도시: 통행료를 내요. 저당 잡힌 도시는 통행료가 없어요.</li>
-                <li>황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 무인도 탈출권만 쓸 때까지 갖고 있어요.</li>
+                <li>황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 보관 카드 네 장(무인도 탈출권, VIP 패스, 건축 쿠폰, 마일리지 항공권)은 쓸 때까지 갖고 있어요.</li>
                 <li>여행세: 사회복지기금에 100을 내요.</li>
               </ul>
             </li>
@@ -47,6 +63,23 @@ export const rulebook: Rulebook = {
             <li>사회복지기금: 벌금, 세금, 일부 황금열쇠 돈이 여기 모여요. 멈추면 모인 돈을 모두 가져가요.</li>
             <li>세계여행: 다음 차례에 주사위 대신 원하는 칸으로 날아가요. 출발을 지나면 월급을 받아요. 여기 멈추면 더블 보너스는 끝나요.</li>
           </ul>
+        ),
+      },
+      {
+        id: 'keys',
+        title: '황금열쇠 카드',
+        body: (
+          <>
+            <p>32장이 한 장씩 있어요. 좋은 카드와 나쁜 카드가 고르게 섞여 있고, 몇 장은 내가 골라요.</p>
+            <KeyList lang="ko" />
+            <ul>
+              <li>보관 카드는 모두에게 보여요 (플레이어 목록의 꼬리표). 쓰고 나면 맨 아래로 돌아가요. 파산하면 들고 있던 카드도 맨 아래로 돌아가요.</li>
+              <li>카드로 낼 돈이 모자라면 통행료와 똑같이 건물을 팔고 저당을 잡혀 마련하고, 그래도 모자라면 파산이에요.</li>
+              <li>고를 게 없으면 (도시가 없거나, 바꿀 사람이 없거나) 아무 일도 없어요. 보기가 하나뿐이면 바로 그렇게 돼요.</li>
+              <li>"가장 부자/가장 가난한 사람"은 총자산으로 따지고, 같으면 내 다음 차례인 사람이에요.</li>
+              <li>화면: 카드를 뽑으면 게임판 가운데에 카드가 펼쳐져요. 골라야 하는 카드는 오른쪽 상자(휴대폰은 게임판 아래)에 버튼이 나와요. 보관 카드는 그 아래 "보관한 카드"에서 써요. 마일리지는 게임판에서 칸을 누른 뒤 날아가요.</li>
+            </ul>
+          </>
         ),
       },
       {
@@ -134,7 +167,7 @@ export const rulebook: Rulebook = {
           <ul>
             <li>2 to 6 players. Everyone starts on Start with 1,500 in cash. Seat 1 goes first.</li>
             <li>The board has 32 spaces: four corners (Start, Desert island, Charity fund, World tour), 22 cities in 8 colour groups, 5 golden key spaces and a travel tax.</li>
-            <li>The 16 golden key cards are shuffled into a face-down pile. Nobody knows the order.</li>
+            <li>The 32 golden key cards are shuffled into a face-down pile. Nobody knows the order.</li>
             <li>The host picks the length: 10, 20 or 30 rounds, or to the last player. With five players 20 rounds take about an hour.</li>
           </ul>
         ),
@@ -151,7 +184,7 @@ export const rulebook: Rulebook = {
                 <li>A city nobody owns: you may buy it at its price. If you don’t, nothing happens (there is no auction).</li>
                 <li>Your own city: you may build, one step at a time: 1, 2, 3 houses, then a hotel. Several steps at once is fine. Not on the turn you buy it: building starts the next time you land there.</li>
                 <li>Someone else’s city: pay the toll. A mortgaged city charges nothing.</li>
-                <li>Golden key: draw the top card and do what it says. It goes back under the pile, except the island pass, which you keep until you use it.</li>
+                <li>Golden key: draw the top card and do what it says. It goes back under the pile, except the four keepers (island pass, VIP pass, builder’s coupon, air miles), which you keep until you use them.</li>
                 <li>Travel tax: pay 100 into the charity fund.</li>
               </ul>
             </li>
@@ -169,6 +202,23 @@ export const rulebook: Rulebook = {
             <li>Charity fund: fines, the tax and some golden key payments collect here. Land on it to take the whole fund.</li>
             <li>World tour: next turn, instead of rolling, fly to any space. Passing Start pays the salary. Landing here ends a doubles run.</li>
           </ul>
+        ),
+      },
+      {
+        id: 'keys',
+        title: 'Golden key cards',
+        body: (
+          <>
+            <p>There are 32 cards, one of each. Good and bad ones are evenly mixed, and a few let you choose.</p>
+            <KeyList lang="en" />
+            <ul>
+              <li>Kept cards are public (tags in the seat list). Once used they go back under the pile; a player who goes bankrupt puts theirs back under the pile too.</li>
+              <li>A card payment you cannot cover works like a toll: sell and mortgage to raise it, and if even that falls short you are bankrupt.</li>
+              <li>With nothing to choose from (no city, nobody to swap with) the card does nothing. With only one option it just happens.</li>
+              <li>The richest and the poorest are by total worth; on a tie, whoever plays next after you.</li>
+              <li>On screen: a drawn card opens in the middle of the board. A card that asks you something shows its buttons in the box on the right (below the board on a phone). Kept cards are played from Your kept cards below it; for air miles, tap a space on the board, then fly.</li>
+            </ul>
+          </>
         ),
       },
       {

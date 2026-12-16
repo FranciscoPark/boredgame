@@ -26,6 +26,8 @@ export const greedy: Policy = (s, seat) => {
       return s.cash[seat] >= BOARD[s.pos[seat]].house! ? { type: 'build' } : { type: 'skip' };
     case 'trade':
       return { type: 'decline' };
+    case 'card':
+      return botMove(s, seat); // reads the golden key card and picks sensibly; never plays kept cards
     case 'debt': {
       if (s.cash[seat] >= s.debts[0].amount) return { type: 'pay' };
       const built = mine.find((c) => s.lands[c]!.level > 0);
@@ -245,6 +247,16 @@ export function versusGreedy(players: number, rounds: number, games: number, pol
   };
 }
 
+/** Share of wins by seat (seat 0 plays first) in all-computer games: the first player should not run away with it. */
+export function seatWins(players: number, rounds: number, games: number, policy: Policy = bot): number[] {
+  const wins = Array(players).fill(0);
+  for (let g = 0; g < games; g++) {
+    const r = playGame(Array(players).fill(policy), rounds, `seats-${players}-${rounds}-${g}`);
+    for (const w of r.winners) wins[w] += 1 / r.winners.length;
+  }
+  return wins.map((w) => w / games);
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const games = Number(process.argv[2]) || 400;
   const policy = process.argv[3] === 'greedy' ? greedy : bot;
@@ -276,4 +288,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         `${n} ${String(r).padStart(4)} | ${pct(x.greedyWins).padStart(4)} (${pct(x.fair)}) ${pct(x.greedyBankrupt).padStart(5)} | ${pct(x.botBankrupt).padStart(4)} ${pct(x.botBankrupt20).padStart(5)} | ${x.greedyWorth} vs ${x.botWorth}`,
       );
     }
+  console.log(`\nWins by seat, all-computer games (${games} per row; seat 1 plays first)`);
+  for (const r of [20, 0])
+    for (let n = 2; n <= 6; n++)
+      console.log(`${n} ${String(r || 'none').padStart(4)} | ${seatWins(n, r, games, policy).map(pct).join(' ')} (fair ${pct(1 / n)})`);
 }
