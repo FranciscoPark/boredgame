@@ -22,6 +22,8 @@ const YUL = 17;
 const MUC = 25;
 const ZRH = 26;
 const SHA = 28;
+/** Golden key 27: the street magician. */
+const MAGICIAN = 27;
 
 /** Stage the board: `seat` has bought `city` and built `level` steps on it, paid to the bank. */
 function own(s: State, seat: number, city: number, level = 0, mortgaged = false): State {
@@ -92,6 +94,19 @@ export const scenes: Scene<State>[] = [
     clip: BOARD_AND_BOX,
   },
   {
+    // A golden key: the street magician card asks for a choice (take 50, or roll one die for 200 or a 100 fine).
+    id: 'key',
+    players: 4,
+    me: DANA,
+    build: (b) => {
+      const s = table(b, 900);
+      // The deck order is the game's secret: put that card on top, then Dana rolls 1 and 2 from Porto onto the key space.
+      const deck = [MAGICIAN, ...s.deck.filter((c) => c !== MAGICIAN)];
+      return roll(b, { ...at(s, DANA, s.pos), deck }, DANA, 1, 2);
+    },
+    clip: BOARD_AND_BOX,
+  },
+  {
     // Not enough cash for the toll (the example: 250 against 288): mortgage a city from its card, then pay.
     id: 'debt',
     players: 4,
@@ -132,7 +147,7 @@ export const scenes: Scene<State>[] = [
       return { ...at(s, SORA, [OPO, 7, 20, TOUR]), tour: [false, false, false, true] };
     },
     clicks: [`[data-testid="mb-cell-${SHA}"]`],
-    clip: ['[data-testid="mb-board"]', '[data-testid="mb-card"]'],
+    clip: BOARD_AND_BOX,
   },
   {
     // Even selling everything cannot cover it: bankrupt.

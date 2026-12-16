@@ -62,7 +62,12 @@ export const rulebook: Rulebook = {
                     예시: 준이 오슬로, 더블린, 빈을 모두 가져서 통행료가 두 배(288)예요. 더블이었으니 민아는 한 번 더 굴려요.
                   </RuleShot>
                 </li>
-                <li>황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 보관 카드 네 장(무인도 탈출권, VIP 패스, 건축 쿠폰, 마일리지 항공권)은 쓸 때까지 갖고 있어요.</li>
+                <li>
+                  황금열쇠: 맨 위 카드를 뽑아 적힌 대로 해요. 카드는 맨 아래로 돌아가요. 보관 카드 네 장(무인도 탈출권, VIP 패스, 건축 쿠폰, 마일리지 항공권)은 쓸 때까지 갖고 있어요.
+                  <RuleShot shots={shots} name="key-ko" alt="다나가 황금열쇠 칸에 멈춰 거리의 마술사 카드를 뽑은 화면. 50을 받을지, 주사위를 굴려 200을 받거나 100을 낼지 고르는 버튼이 있어요.">
+                    황금열쇠 카드에 따라 고를 것이 있으면 상자에 선택 버튼이 나와요.
+                  </RuleShot>
+                </li>
                 <li>여행세: 사회복지기금에 100을 내요.</li>
               </ul>
             </li>
@@ -85,7 +90,7 @@ export const rulebook: Rulebook = {
             <li>사회복지기금: 벌금, 세금, 일부 황금열쇠 돈이 여기 모여요. 멈추면 모인 돈을 모두 가져가요.</li>
             <li>
               세계여행: 다음 차례에 주사위 대신 원하는 칸으로 날아가요. 출발을 지나면 월급을 받아요. 여기 멈추면 더블 보너스는 끝나요.
-              <RuleShot shots={shots} name="tour-ko" alt="세계여행 칸에 있는 소라의 차례. 게임판에서 상하이 칸을 눌러 카드가 열렸고, 날아가기 버튼이 있어요.">
+              <RuleShot shots={shots} name="tour-ko" alt="세계여행 칸에 있는 소라의 차례. 게임판에서 상하이 칸을 골랐고, 상자에 상하이로 날아가기 버튼이 있어요.">
                 세계여행 다음 차례: 갈 칸을 누르고 날아가기를 눌러요.
               </RuleShot>
             </li>
@@ -239,7 +244,12 @@ export const rulebook: Rulebook = {
                     The example: Jun owns Oslo, Dublin and Vienna, so the toll doubles to 288. It was a double, so Mina rolls again.
                   </RuleShot>
                 </li>
-                <li>Golden key: draw the top card and do what it says. It goes back under the pile, except the four keepers (island pass, VIP pass, builder’s coupon, air miles), which you keep until you use them.</li>
+                <li>
+                  Golden key: draw the top card and do what it says. It goes back under the pile, except the four keepers (island pass, VIP pass, builder’s coupon, air miles), which you keep until you use them.
+                  <RuleShot shots={shots} name="key-en" alt="Dana stopped on a golden key space and drew the street magician card, with buttons to take 50, or roll one die to win 200 or pay 100.">
+                    When a golden key card offers a choice, the box shows a button for each option.
+                  </RuleShot>
+                </li>
                 <li>Travel tax: pay 100 into the charity fund.</li>
               </ul>
             </li>
@@ -262,7 +272,7 @@ export const rulebook: Rulebook = {
             <li>Charity fund: fines, the tax and some golden key payments collect here. Land on it to take the whole fund.</li>
             <li>
               World tour: next turn, instead of rolling, fly to any space. Passing Start pays the salary. Landing here ends a doubles run.
-              <RuleShot shots={shots} name="tour-en" alt="Sora’s turn at the world tour airport: Shanghai was tapped on the board, its card is open with a Fly button.">
+              <RuleShot shots={shots} name="tour-en" alt="Sora’s turn at the world tour airport: Shanghai is picked on the board, and the box has a Fly to Shanghai button.">
                 The turn after the world tour: tap the space to go to, then Fly.
               </RuleShot>
             </li>
@@ -299,7 +309,7 @@ export const rulebook: Rulebook = {
               <RuleShot shots={shots} name="debt-en" alt="Mina owes a toll of 288 with 250 in cash. The box says she can raise 310 in all, and the card of her city Hanoi is open with its Mortgage button.">
                 The example: 250 in cash cannot cover 288. Open your city’s card to mortgage it or sell buildings, then pay.
               </RuleShot>
-              <RuleShot shots={shots} name="bankrupt-en" alt="Sora owes 780 for Zurich with a hotel; even selling everything cannot cover it, and the Bankrupt button shows.">
+              <RuleShot shots={shots} name="bankrupt-en" alt="Sora owes 780 for Zurich with a hotel; even selling everything cannot cover it, and the Declare bankruptcy button shows.">
                 When even selling and mortgaging everything is not enough, you are bankrupt.
               </RuleShot>
             </li>
