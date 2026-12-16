@@ -11,8 +11,8 @@
  */
 import type { Ctx } from '../../../core/engine.ts';
 import { seeded } from '../../../core/random.ts';
-import engine, { type Action, type State, ROUND_OPTIONS, botMove, worthOf } from '../engine.ts';
-import { BOARD, CITIES, ISLAND_FINE, MAX_LEVEL } from '../engine/board.ts';
+import engine, { type Action, type State, ROUND_OPTIONS, botMove, tradeValue, worthOf } from '../engine.ts';
+import { BOARD, CITIES, GROUPS, ISLAND_FINE, MAX_LEVEL, TRADES_PER_TURN } from '../engine/board.ts';
 
 export type Policy = (s: State, seat: number) => Action;
 
@@ -51,6 +51,53 @@ export const greedy: Policy = (s, seat) => {
 };
 
 export const bot: Policy = (s, seat) => botMove(s, seat);
+
+const probe = { random: seeded('probe'), now: 0 };
+/** The computer player `to` would accept this offer from `seat`. */
+const accepts = (s: State, seat: number, o: { to: number; give: number[]; get: number[]; cash: number }) => {
+  const r = engine.act(s, seat, { type: 'offer', ...o }, probe);
+  return r.ok && botMove(r.state, o.to).type === 'accept';
+};
+/** The best cash `seat` can get (sign -1: the most the computer pays) or give (sign 1: the least it takes), or null. */
+function bestCash(s: State, seat: number, o: { to: number; give: number[]; get: number[] }, sign: 1 | -1): number | null {
+  const payer = sign === 1 ? seat : o.to;
+  let [lo, hi] = [0, s.cash[payer]];
+  if (sign === 1 ? !accepts(s, seat, { ...o, cash: hi }) : !accepts(s, seat, { ...o, cash: 0 })) return null;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    const yes = accepts(s, seat, { ...o, cash: sign * mid });
+    if (sign === 1) yes ? (hi = mid) : (lo = mid);
+    else yes ? (lo = mid) : (hi = mid);
+  }
+  return sign === 1 ? hi : lo;
+}
+
+/**
+ * A player out to farm the computer players through trades, knowing exactly what they accept (stronger than any
+ * human, who has 3 offers a turn to find out): greedy otherwise, in the last 3 rounds it sells any city (buildings and
+ * all) for more than it counts in total worth, and it buys the city that completes one of its own groups whenever it
+ * keeps some cash. Selling earlier does worse: the computer pays for tolls it then collects. Selling late is the most
+ * a seat can squeeze out of the computer's prices.
+ */
+export const trader: Policy = (s, seat) => {
+  if ((s.phase === 'roll' || s.phase === 'done') && !s.tour[seat] && s.island[seat] < 0 && s.trades < TRADES_PER_TURN) {
+    for (const to of s.names.map((_, i) => i)) {
+      if (to === seat || s.out[to]) continue;
+      const late = s.rounds > 0 && s.round > s.rounds - 3;
+      for (const c of late ? CITIES.filter((x) => s.lands[x]!.owner === seat) : []) {
+        const bid = bestCash(s, seat, { to, give: [c], get: [] }, -1);
+        if (bid !== null && bid > tradeValue(s, c)) return { type: 'offer', to, give: [c], get: [], cash: -bid };
+      }
+      for (const group of GROUPS) {
+        const missing = group.filter((c) => s.lands[c]!.owner !== seat);
+        if (missing.length !== 1 || s.lands[missing[0]]!.owner !== to) continue;
+        const ask = bestCash(s, seat, { to, give: [], get: missing }, 1);
+        if (ask !== null && s.cash[seat] - ask >= 300) return { type: 'offer', to, give: [], get: missing, cash: ask };
+      }
+    }
+  }
+  return greedy(s, seat);
+};
 
 export interface GameStats {
   rounds: number;
@@ -161,8 +208,8 @@ export interface Duel {
   botWorth: number;
 }
 
-/** One greedy player (seat rotates) against computer players. */
-export function versusGreedy(players: number, rounds: number, games: number, policy: Policy = bot): Duel {
+/** One greedy player (seat rotates) against computer players; `human` plays that seat instead of the greedy player when given. */
+export function versusGreedy(players: number, rounds: number, games: number, policy: Policy = bot, human: Policy = greedy): Duel {
   let wins = 0;
   let botOut = 0;
   let botOut20 = 0;
@@ -170,18 +217,18 @@ export function versusGreedy(players: number, rounds: number, games: number, pol
   const gw: number[] = [];
   const bw: number[] = [];
   for (let g = 0; g < games; g++) {
-    const human = g % players;
-    const pol = Array.from({ length: players }, (_, i) => (i === human ? greedy : policy));
+    const seat = g % players;
+    const pol = Array.from({ length: players }, (_, i) => (i === seat ? human : policy));
     const r = playGame(pol, rounds, `duel-${players}-${rounds}-${g}`);
-    if (r.winners.includes(human)) wins++;
-    if (r.outRound[human]) greedyOut++;
+    if (r.winners.includes(seat)) wins++;
+    if (r.outRound[seat]) greedyOut++;
     for (let i = 0; i < players; i++) {
-      if (i === human || !r.outRound[i]) continue;
+      if (i === seat || !r.outRound[i]) continue;
       botOut++;
       if (r.outRound[i] <= 20) botOut20++;
     }
-    gw.push(r.worth[human]);
-    bw.push(Math.max(...r.worth.filter((_, i) => i !== human)));
+    gw.push(r.worth[seat]);
+    bw.push(Math.max(...r.worth.filter((_, i) => i !== seat)));
   }
   const bots = games * (players - 1);
   return {
@@ -217,6 +264,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const x = versusGreedy(n, r, games, policy);
       console.log(
         `${n} ${String(r || 'none').padStart(4)} | ${pct(x.greedyWins).padStart(4)} (${pct(x.fair)}) ${pct(x.greedyBankrupt).padStart(5)} | ${pct(x.botBankrupt).padStart(4)} ${pct(x.botBankrupt20).padStart(5)} | ${x.greedyWorth} vs ${x.botWorth}`,
+      );
+    }
+  const tradeGames = Math.ceil(games / 2);
+  console.log(`\nOne trader (greedy, plus selling late and buying whole groups at exactly what the computer players accept) against computer players (${tradeGames} per row)`);
+  console.log('players rounds | trader wins (fair)  trader bankrupt | computer bankrupt  by r20 | median worth trader vs best computer');
+  for (let n = 2; n <= 6; n++)
+    for (const r of ROUND_OPTIONS.filter((x) => x > 0)) {
+      const x = versusGreedy(n, r, tradeGames, policy, trader);
+      console.log(
+        `${n} ${String(r).padStart(4)} | ${pct(x.greedyWins).padStart(4)} (${pct(x.fair)}) ${pct(x.greedyBankrupt).padStart(5)} | ${pct(x.botBankrupt).padStart(4)} ${pct(x.botBankrupt20).padStart(5)} | ${x.greedyWorth} vs ${x.botWorth}`,
       );
     }
 }

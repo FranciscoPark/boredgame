@@ -434,6 +434,7 @@ function OfferView({ o, v, t, fmt }: { o: Offer; v: View; t: T; fmt: (n: number)
             <CityFlag i={c} t={t} />
             {spaceName(c, t)}
             {v.lands[c]?.mortgaged && <small>{t('marble.mortgaged')}</small>}
+            <CityTerms c={c} v={v} t={t} fmt={fmt} />
           </span>
         ))}
         {cash > 0 && <span className="mb-chip static">{t('marble.t.cashLine', { a: fmt(cash) })}</span>}
@@ -446,6 +447,7 @@ function OfferView({ o, v, t, fmt }: { o: Offer; v: View; t: T; fmt: (n: number)
       <p>{t('marble.t.offer', { from: v.names[o.from], to: v.names[o.to] })}</p>
       {side(o.from, o.give, o.cash)}
       {side(o.to, o.get, -o.cash)}
+      {[...o.give, ...o.get].some((c) => (v.lands[c]?.level ?? 0) > 0) && <p className="hint" data-testid="mb-offer-buildings">{t('marble.t.buildings')}</p>}
     </div>
   );
 }
@@ -457,7 +459,7 @@ function TradeForm({ v, me, t, fmt, onCancel, onSend }: { v: View; me: number; t
   const [get, setGet] = useState<number[]>([]);
   const [amount, setAmount] = useState(0);
   const [iPay, setIPay] = useState(true);
-  const tradable = (seat: number) => v.lands.flatMap((l, i) => (l && l.owner === seat && l.level === 0 ? [i] : []));
+  const tradable = (seat: number) => v.lands.flatMap((l, i) => (l && l.owner === seat ? [i] : []));
   const toggle = (list: number[], set: (x: number[]) => void, c: number) => set(list.includes(c) ? list.filter((x) => x !== c) : [...list, c]);
   const payer = iPay ? me : to;
   const cash = Math.max(0, Math.min(Math.round(amount) || 0, v.cash[payer] ?? 0));
@@ -473,6 +475,7 @@ function TradeForm({ v, me, t, fmt, onCancel, onSend }: { v: View; me: number; t
             <CityFlag i={c} t={t} />
             {spaceName(c, t)}
             {v.lands[c]?.mortgaged && <small>{t('marble.mortgaged')}</small>}
+            <CityTerms c={c} v={v} t={t} fmt={fmt} />
           </button>
         ))}
       </div>
@@ -566,3 +569,13 @@ export default defineGame<View, Options>({
     return note ? t(`marble.note.${note}`) : null;
   },
 });
+
+/** What a city in a trade comes with: its building level and the toll it charges now. */
+function CityTerms({ c, v, t, fmt }: { c: number; v: View; t: T; fmt: (n: number) => string }) {
+  const level = v.lands[c]?.level ?? 0;
+  return (
+    <small className="mb-terms" data-testid={`mb-terms-${c}`} data-level={level}>
+      {level > 0 ? <b>{t(`marble.lv${level}`)}</b> : t(`marble.lv${level}`)} · {t('marble.t.toll', { a: fmt(toll(v.lands, c)) })}
+    </small>
+  );
+}

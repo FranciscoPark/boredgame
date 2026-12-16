@@ -67,7 +67,8 @@ export const rulebook: Rulebook = {
         body: (
           <ul>
             <li>내 차례에 (굴리기 전이나 차례를 마치기 전) 다른 한 사람에게 거래를 제안할 수 있어요. 한 차례에 3번까지.</li>
-            <li>건물 없는 도시와 현금을 주고받아요. 저당은 도시와 함께 넘어가요.</li>
+            <li>도시와 현금을 주고받아요. 건물이 있는 도시도 돼요: 건물은 같은 단계 그대로 도시와 함께 새 주인에게 넘어가고, 통행료도 새 주인이 받아요. 저당은 도시와 함께 넘어가요 (저당 잡힌 도시에는 건물이 없어요).</li>
+            <li>거래 창과 받은 제안에는 도시마다 건물 단계와 지금 통행료가 나와요. 같은 색 그룹을 모두 가지면 통행료가 두 배가 되는 것도 새 주인을 따라가요.</li>
             <li>상대가 받아들이면 바로 바뀌고, 거절하면 아무 일도 없어요.</li>
           </ul>
         ),
@@ -188,7 +189,8 @@ export const rulebook: Rulebook = {
         body: (
           <ul>
             <li>On your turn (before you roll, or before you end it) you may make one other player an offer, up to 3 offers a turn.</li>
-            <li>Offers swap cities without buildings and cash. A mortgage goes with its city.</li>
+            <li>Offers swap cities and cash. A city with buildings can be traded too: the buildings go with it to the new owner at the same level, and so does its toll. A mortgage goes with its city (a mortgaged city has no buildings).</li>
+            <li>The offer form and the offer box show each city’s building level and its toll now. Doubling for a whole colour group follows the new owner.</li>
             <li>If they accept, the swap happens at once; if they decline, nothing changes.</li>
           </ul>
         ),
