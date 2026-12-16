@@ -83,3 +83,14 @@
   color: var(--color-accent-ink);
   font-size: var(--text-sm);
 }
+/* On a phone the board hides its centre card (styles.css); the action box shows it instead. */
+.mb .mb-key.side {
+  display: none;
+}
+@media (max-width: 560px) {
+  .mb .mb-key.side {
+    display: grid;
+    max-width: none;
+    margin-bottom: var(--space-xs);
+  }
+}

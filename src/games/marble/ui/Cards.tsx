@@ -23,14 +23,14 @@ export function cardTone(id: number): Tone {
   return 'good';
 }
 
-/** The golden key just drawn, in the middle of the board: while its choice is open and for a few log lines after. */
-export function KeyReveal({ v, t }: { v: View; t: T }) {
+/** The golden key just drawn, in the middle of the board (or, `side`, in the action box on a phone, where the board is too small): while its choice is open and for a few log lines after. */
+export function KeyReveal({ v, t, side = false }: { v: View; t: T; side?: boolean }) {
   if (!v.card) return null;
   const fresh = v.phase === 'card' || v.log.slice(-6).some((e) => e.k === 'card' && e.n === v.card!.n);
   if (!fresh) return null;
   const tone = cardTone(v.card.id);
   return (
-    <div key={v.card.n} className={`mb-key tone-${tone}`} data-testid="mb-key" data-card={v.card.id}>
+    <div key={v.card.n} className={`mb-key tone-${tone} ${side ? 'side' : ''}`} data-testid={side ? 'mb-key-side' : 'mb-key'} data-card={v.card.id}>
       <span className="mb-key-label">
         {t('marble.lastKey')} · {v.names[v.card.seat]}
       </span>

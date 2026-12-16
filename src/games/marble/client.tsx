@@ -80,6 +80,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
 
         <div className="mb-side">
           <section className={`mb-panel ${mine ? 'mine' : ''}`} data-testid="mb-panel" aria-live="polite">
+            <KeyReveal v={v} t={t} side />
             <Controls v={v} me={me} mine={mine} sel={sel} act={act} t={t} fmt={fmt} onTrade={() => setTrading(true)} trading={trading} />
             <KeptCards v={v} me={me} mine={mine} sel={sel} t={t} act={act} onAim={onAim} />
             {mine && trading && (v.phase === 'roll' || v.phase === 'done') && (
