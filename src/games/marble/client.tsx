@@ -67,7 +67,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
         <Festivals v={v} t={t} fmt={fmt} />
       </div>
       <div className="mb-wrap">
-        <Board view={v} t={t} lang={lang} selected={sel} target={flying || aim} onSelect={(i) => setSel(sel === i ? null : i)} overlay={<Stage deal={fx.deal} wallet={fx.wallet} v={v} t={t} fmt={fmt} />}>
+        <Board view={v} t={t} lang={lang} selected={sel} target={flying || aim} onSelect={(i) => setSel(sel === i ? null : i)} overlay={<Stage deal={fx.deal} wallet={fx.wallet} marks={fx.marks} layer={fx.layer} v={v} t={t} fmt={fmt} />}>
           <Dice dice={v.dice} t={t} />
           {v.log.length > 0 && (
             <p className="mb-last" aria-live="polite" data-testid="mb-last">
