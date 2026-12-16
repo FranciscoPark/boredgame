@@ -1048,3 +1048,271 @@
     display: none;
   }
 }
+
+/* A declined offer: the contract comes up with one signature, the other side's ✕, a shake and a
+   Declined stamp across the middle, then it is pushed back. Shorter than a signed one, and grey. */
+.mb-deed.refused {
+  --stamp-at: 560ms;
+  animation:
+    mb-deed-in 200ms var(--ease-out) both,
+    mb-refuse-shake 320ms ease-out calc(var(--stamp-at) + 60ms),
+    mb-refuse-out 300ms ease-in calc(var(--life, 1700ms) - 320ms) forwards;
+}
+.mb-deed.refused .mb-chips,
+.mb-deed.refused h4 {
+  animation: mb-void 240ms ease-out var(--stamp-at) forwards;
+}
+.mb-deed.refused .mb-stamp {
+  right: 50%;
+  bottom: 42%;
+  translate: 50% 50%;
+  rotate: -9deg;
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-card) 82%, transparent);
+  font-size: clamp(0.9rem, 4.4cqi, 1.5rem);
+}
+.mb-sig.no {
+  align-content: end;
+}
+.mb-sig.no b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 130px;
+  min-height: 1.7em;
+  border-bottom: var(--rule-hair) solid var(--color-rule-2);
+  color: var(--color-bad);
+  font-size: 1.4em;
+  line-height: 1;
+  opacity: 0;
+  animation: mb-stamp 260ms cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--stamp-at) - 140ms) forwards;
+}
+@keyframes mb-refuse-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-6px) rotate(-1deg);
+  }
+  55% {
+    transform: translateX(5px) rotate(0.8deg);
+  }
+  80% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes mb-refuse-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9) rotate(4deg);
+  }
+}
+@keyframes mb-void {
+  to {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+}
+
+/* Bankruptcy: a card in the player's colour with a Bankrupt stamp, their cities listed and struck off
+   one by one in step with the spaces clearing on the board (.mb-ghost). */
+.mb-deed.broke {
+  --stamp-at: 260ms;
+}
+.mb-deed.broke > .mb-band {
+  background: var(--seat);
+}
+.mb-deed.broke h4 .mb-pawn {
+  vertical-align: 0.12em;
+}
+.mb-deed.broke .mb-stamp {
+  right: 4%;
+  bottom: auto;
+  top: 14%;
+  font-size: clamp(0.95rem, 4.6cqi, 1.6rem);
+}
+.mb .mb-deed .mb-chip.mb-gone {
+  animation: mb-gone 260ms ease-in var(--at, 400ms) forwards;
+}
+@keyframes mb-gone {
+  to {
+    opacity: 0.4;
+    filter: grayscale(1);
+    text-decoration: line-through;
+  }
+}
+.mb-ghost {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 18%;
+  border-radius: calc(var(--radius-face) / 2);
+  background: color-mix(in oklab, var(--seat) 62%, transparent);
+  box-shadow: inset 0 0 0 2px var(--seat);
+  will-change: transform, opacity;
+}
+.mb-ghost.mortgaged {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--color-face-ink) 14%, transparent) 6px 8px);
+}
+.mb-ghost .mb-pips {
+  margin: 0;
+}
+
+/* Off the island (paid the fine, rolled doubles, after three tries, or with a kept card): one tag over
+   the island naming the player and how. A kept golden key flips out first. */
+.mb-mark {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: min(220px, 70%);
+  z-index: 2;
+  animation: mb-mark var(--life, 1700ms) var(--ease-out) forwards;
+}
+.mb-keycard {
+  position: relative;
+  width: clamp(54px, 9cqi, 76px);
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+  animation: mb-key-flip 620ms var(--ease-out) both;
+}
+.mb-keycard > span {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius-face) / 1.5);
+  backface-visibility: hidden;
+  box-shadow: var(--shadow-card);
+}
+.mb-keycard-back {
+  background: var(--color-back);
+  background-image: var(--back-texture);
+  border: 2px solid var(--mb-coin);
+  transform: rotateY(180deg);
+}
+.mb-keycard-face {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  border: 2px solid var(--mb-coin);
+  text-align: center;
+  overflow: hidden;
+}
+.mb-keycard-face small {
+  font-size: 0.625rem;
+  font-weight: 800;
+  color: var(--mb-coin-edge);
+}
+.mb-keycard-face strong {
+  font-size: 0.75rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.mb-exit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px 3px 4px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--seat);
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  animation: mb-exit-in 260ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.mb-keycard + .mb-exit {
+  animation-delay: 520ms;
+}
+.mb-exit > span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+.mb-exit strong,
+.mb-exit small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mb-exit strong {
+  font-size: clamp(0.75rem, 2.4cqi, 0.9rem);
+}
+.mb-exit small {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.mb-exit .mb-pawn {
+  flex: none;
+  --pawn: 20px;
+}
+@keyframes mb-mark {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes mb-key-flip {
+  0% {
+    transform: translateY(24px) scale(0.4) rotateY(180deg);
+  }
+  35% {
+    transform: translateY(-6px) scale(1.05) rotateY(180deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes mb-exit-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-deed.refused,
+  .mb-mark,
+  .mb-keycard,
+  .mb-exit {
+    animation: none;
+  }
+  .mb-deed.refused .mb-chips,
+  .mb-deed.refused h4,
+  .mb .mb-deed .mb-chip.mb-gone,
+  .mb-sig.no b {
+    animation-delay: 0s !important;
+  }
+}
+@media (max-width: 560px) {
+  .mb-mark {
+    max-width: min(170px, 80%);
+  }
+  .mb-exit strong {
+    font-size: 0.75rem;
+  }
+  .mb-exit small {
+    font-size: 0.6875rem;
+  }
+}

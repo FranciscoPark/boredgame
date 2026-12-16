@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { pick, seeded } from '../../../core/random.ts';
 import engine, { type State, type View } from '../engine.ts';
-import { type Beat, MAX_FRESH, readBeat, seenAfter } from '../ui/motion.ts';
+import { CARDS, PASS_CARD } from '../engine/board.ts';
+import { type Beat, MAX_FRESH, playedCard, readBeat, seenAfter } from '../ui/motion.ts';
 import { walletLines } from '../ui/Fx.tsx';
 
 /** Plays real games (bots and random legal moves) and hands every consecutive pair of spectator views to `see`. */
@@ -58,13 +59,38 @@ describe('world trader motion: reading the log', () => {
       expect(fund).toBe(next.fund - prev.fund);
       for (const d of beat.deals) {
         kinds.add(`deal-${d.kind}`);
-        for (const c of d.toA) expect(next.lands[c]!.owner).toBe(d.a);
-        for (const c of d.toB) expect(next.lands[c]!.owner).toBe(d.b);
+        if (d.kind === 'buy' || d.kind === 'trade') {
+          for (const c of d.toA) expect(next.lands[c]!.owner).toBe(d.a);
+          for (const c of d.toB) expect(next.lands[c]!.owner).toBe(d.b);
+        }
         if (d.kind === 'trade') expect(d.toA.length + d.toB.length).toBeGreaterThan(0);
+        if (d.kind === 'refused') {
+          // Nothing moved, and the card shows the offer that was on the table.
+          expect(next.lands).toEqual(prev.lands);
+          expect(prev.trade).toMatchObject({ from: d.a, to: d.b, get: d.toA, give: d.toB, cash: d.cash });
+        }
+        if (d.kind === 'bankrupt') {
+          expect(next.out[d.a]).toBe(true);
+          expect(d.toB).toEqual(beat.cleared!.map((c) => c.sp));
+          for (const c of beat.cleared!) {
+            expect(prev.lands[c.sp]).toMatchObject({ owner: d.a, level: c.level });
+            expect(next.lands[c.sp]!.owner).toBe(-1);
+          }
+          // Every city the player held before went back.
+          expect(prev.lands.filter((l) => l?.owner === d.a).length).toBe(d.toB.length);
+        }
       }
+      for (const e of beat.exits ?? []) {
+        kinds.add(`exit-${e.how}`);
+        expect(prev.island[e.s]).toBeGreaterThanOrEqual(0);
+        expect(next.island[e.s]).toBe(-1);
+        expect(e.sp).toBe(prev.pos[e.s]);
+        if (e.how === 'card') expect(next.passHolder).not.toBe(e.s);
+      }
+      for (const p of beat.plays ?? []) kinds.add(`play-${p.card}`);
     });
     expect(beats).toBeGreaterThan(100);
-    for (const k of ['salary', 'buy', 'build', 'toll', 'tax', 'card', 'fund', 'fine', 'deal-buy', 'deal-trade', 'bankrupt']) expect(kinds, k).toContain(k);
+    for (const k of ['salary', 'buy', 'build', 'toll', 'tax', 'card', 'fund', 'fine', 'deal-buy', 'deal-trade', 'deal-refused', 'deal-bankrupt', 'bankrupt', 'exit-fine', 'exit-card', 'exit-double', 'exit-leave', `play-${PASS_CARD}`]) expect(kinds, k).toContain(k);
   }, 120_000);
 
   it('the first view, a rematch, a gap and a burst show nothing (old events never replay)', () => {
@@ -106,5 +132,13 @@ describe('world trader motion: reading the log', () => {
     ]);
     expect(walletLines(beat, 1).map((l) => l.amount)).toEqual([-20]);
     expect(walletLines(beat, -1)).toEqual([]);
+  });
+
+  it('reads a kept card from any use-<kind> line, so new keep-for-later cards need no change', () => {
+    expect(playedCard({ n: 1, k: 'use-pass', s: 0 })).toBe(PASS_CARD);
+    expect(CARDS[PASS_CARD].k).toBe('pass');
+    expect(playedCard({ n: 1, k: 'use-whatever', s: 0, c: 3 })).toBe(3);
+    expect(playedCard({ n: 1, k: 'use-nothing-like-it', s: 0 })).toBeNull();
+    expect(playedCard({ n: 1, k: 'fine', s: 0 })).toBeNull();
   });
 });

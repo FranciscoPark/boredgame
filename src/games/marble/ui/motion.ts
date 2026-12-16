@@ -1,7 +1,10 @@
 /**
  * What moved between two views, read from the public game log: money flows (who paid whom, how much,
- * why) and deals (a city bought, cities traded). The screen turns these into coins, popups and a
- * signing card. Pure, so it is tested without a browser.
+ * why), deals (a city bought, cities traded, an offer declined, a bankruptcy and the cities it handed
+ * back), island exits and kept golden key cards played. The screen turns these into coins, popups,
+ * cards and tags. Where a line does not carry it (a declined offer's terms, the cities a bankruptcy
+ * cleared, who left the island) it comes from comparing the two views. Pure, so it is tested without
+ * a browser.
  *
  * Only new log lines count (n above the last one seen). The first view, a rematch (the log starts
  * over), a gap (lines the log no longer holds) or a burst of many lines at once (coming back after a
@@ -27,7 +30,8 @@ export interface Flow {
 }
 
 export interface Deal {
-  kind: 'buy' | 'trade';
+  /** 'refused': an offer turned down (b said no; nothing moved). 'bankrupt': a is out, toB went back to the bank. */
+  kind: 'buy' | 'trade' | 'refused' | 'bankrupt';
   n: number;
   /** Buyer, or the proposer of a trade. */
   a: number;
@@ -41,9 +45,45 @@ export interface Deal {
   cash: number;
 }
 
+/** How a player got off the desert island. */
+export type ExitHow = 'fine' | 'card' | 'double' | 'leave';
+
+/** A player who was stranded in the view before and is free in this one. */
+export interface Exit {
+  n: number;
+  s: number;
+  /** The space they left (where the moment shows). */
+  sp: number;
+  how: ExitHow;
+  /** The kept card played, when how is 'card'. */
+  card?: number;
+  /** The fine paid, or the dice rolled. */
+  a?: number;
+  d?: number[];
+}
+
+/** A kept golden key card played from the hand (a `use-<card kind>` line). */
+export interface Play {
+  n: number;
+  s: number;
+  card: number;
+}
+
+/** A city a bankrupt player lost, as it was before it went back to the bank. */
+export interface Cleared {
+  sp: number;
+  owner: number;
+  level: number;
+  mortgaged: boolean;
+}
+
 export interface Beat {
   flows: Flow[];
   deals: Deal[];
+  /** Island exits, plays of kept cards, and the cities a bankruptcy cleared (in board order). Optional so older callers and tests stay valid. */
+  exits?: Exit[];
+  plays?: Play[];
+  cleared?: Cleared[];
   /** Each seat's cash change, straight from the two views. */
   deltas: number[];
 }
@@ -98,6 +138,17 @@ export function flowOf(e: Ev): Flow | null {
   return null;
 }
 
+/**
+ * The kept card a line plays, if any. Lines named `use-<card kind>` (today `use-pass`) play the card of
+ * that kind; a line may also name the card itself in `c`. New keep-for-later cards need no change here.
+ */
+export function playedCard(e: Ev): number | null {
+  if (!e.k.startsWith('use-')) return null;
+  if (e.c !== undefined && CARDS[e.c]) return e.c;
+  const i = CARDS.findIndex((c) => c.k === e.k.slice(4));
+  return i >= 0 ? i : null;
+}
+
 const maxN = (v: View) => v.log.at(-1)?.n ?? 0;
 
 /** Where the reader stands after `next`: the last log line it has seen. */
@@ -126,7 +177,31 @@ export function readBeat(prev: View | null, next: View, seen: number): Beat | nu
       const moved = (from: number, to: number) => next.lands.flatMap((l, i) => (l && isCity(i) && prev.lands[i]?.owner === from && l.owner === to ? [i] : []));
       deals.push({ kind: 'trade', n: e.n, a, b, toA: moved(b, a), toB: moved(a, b), cash: e.a ?? 0 });
     }
+    // The line only says who said no; the terms are the offer the view before still held.
+    if (e.k === 'declined' && e.to !== undefined) {
+      const o = prev.trade;
+      const same = o && o.from === e.to && o.to === e.s;
+      deals.push({ kind: 'refused', n: e.n, a: e.to, b: e.s, toA: same ? [...o.get] : [], toB: same ? [...o.give] : [], cash: same ? o.cash : 0 });
+    }
   }
+
+  const plays: Play[] = [];
+  for (const e of fresh) {
+    const card = playedCard(e);
+    if (card !== null) plays.push({ n: e.n, s: e.s, card });
+  }
+  // Island exits come from the views (stranded before, free now); the seat's line says how.
+  const exits: Exit[] = [];
+  next.island.forEach((now, s) => {
+    if (now >= 0 || (prev.island[s] ?? -1) < 0 || next.out[s]) return;
+    const line = [...fresh].reverse().find((e) => e.s === s && (e.k === 'fine' || e.k === 'escape' || e.k === 'leave' || playedCard(e) !== null));
+    const n = line?.n ?? fresh.at(-1)!.n;
+    const sp = prev.pos[s];
+    if (line?.k === 'fine') exits.push({ n, s, sp, how: 'fine', a: line.a });
+    else if (line?.k === 'escape') exits.push({ n, s, sp, how: 'double', d: line.d });
+    else if (line && playedCard(line) !== null) exits.push({ n, s, sp, how: 'card', card: playedCard(line)! });
+    else exits.push({ n, s, sp, how: 'leave', d: line?.d });
+  });
 
   // The cash the views show is the truth. What the lines do not explain (a bankruptcy pays its
   // creditors without a line each) becomes flows too, so every change on screen has a motion.
@@ -139,8 +214,15 @@ export function readBeat(prev: View | null, next: View, seen: number): Beat | nu
   const rest = deltas.map((d, s) => d - explained[s]);
   const broke = fresh.find((e) => e.k === 'bankrupt');
   const n = fresh.at(-1)!.n;
+  const cleared: Cleared[] = [];
   if (broke) {
     const b = broke.s;
+    // The cities that went back to the bank: owned by the bankrupt player before, by nobody now.
+    next.lands.forEach((l, i) => {
+      const was = prev.lands[i];
+      if (l && was && isCity(i) && was.owner === b && l.owner < 0) cleared.push({ sp: i, owner: b, level: was.level, mortgaged: was.mortgaged });
+    });
+    deals.push({ kind: 'bankrupt', n: broke.n, a: b, b: BANK, toA: [], toB: cleared.map((c) => c.sp), cash: 0 });
     const payouts: Flow[] = [];
     // What the fund gained beyond the lines came out of the bankrupt player too.
     let fund = next.fund - prev.fund;
@@ -166,6 +248,6 @@ export function readBeat(prev: View | null, next: View, seen: number): Beat | nu
     if (r < 0) flows.push({ from: s, to: 'bank', amount: -r, why: broke?.s === s ? 'bankrupt' : 'other', n });
   });
 
-  if (!flows.length && !deals.length) return null;
-  return { flows, deals, deltas };
+  if (!flows.length && !deals.length && !exits.length && !plays.length) return null;
+  return { flows, deals, deltas, exits, plays, cleared };
 }
