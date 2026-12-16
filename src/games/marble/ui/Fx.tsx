@@ -6,17 +6,16 @@
  * see the same thing, and nothing replays on load or reconnect.
  */
 import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { T } from '../../../ui/i18n.ts';
 import { BANK, type View } from '../engine.ts';
 import { BOARD, FUND } from '../engine/board.ts';
-import { money, spaceName } from './Board.tsx';
+import { spaceName } from './Board.tsx';
 import { CityFlag } from './Flag.tsx';
 import { type Beat, type Deal, type Flow, type Party, readBeat, seenAfter } from './motion.ts';
 
 /** How long a signing card stays (ms); the CSS timeline in styles.css fits inside it. */
 export const DEAL_MS = 2800;
-/** A shorter stay when another card waits behind it. */
-const DEAL_RUSH_MS = 1600;
 const FLIGHT_MS = 680;
 const WALLET_MS = 2600;
 
@@ -78,7 +77,8 @@ export function useFx(v: View, me: number, root: RefObject<HTMLElement | null>, 
     // A hidden tab would bank every effect and play them all at once on return: drop them instead.
     if (!beat || (typeof document !== 'undefined' && document.hidden)) return;
     if (layer.current && root.current) fly(layer.current, root.current, beat, me, fmt, reduced());
-    if (beat.deals.length) setDeals((q) => (q.length + beat.deals.length > 3 ? [q[0], ...beat.deals].filter(Boolean).slice(0, 3) : [...q, ...beat.deals]));
+    // The card showing stays; at most two wait behind it (the newest), so a fast run of deals never piles up.
+    if (beat.deals.length) setDeals((q) => (q.length ? [q[0], ...[...q.slice(1), ...beat.deals].slice(-2)] : beat.deals.slice(-3)));
     const lines = walletLines(beat, me);
     if (lines.length) {
       setWallet((w) => [...w, ...lines].slice(-3));
@@ -89,11 +89,11 @@ export function useFx(v: View, me: number, root: RefObject<HTMLElement | null>, 
   const head = deals[0];
   useEffect(() => {
     if (!head) return;
-    const id = setTimeout(() => setDeals((q) => q.slice(1)), deals.length > 1 ? DEAL_RUSH_MS : DEAL_MS);
+    const id = setTimeout(() => setDeals((q) => q.slice(1)), DEAL_MS);
     return () => clearTimeout(id);
   }, [head]);
 
-  return { layer, deal: head ?? null, rush: deals.length > 1, wallet };
+  return { layer, deal: head ?? null, wallet };
 }
 
 /* ---------------------------------------------------------------- coins and popups (plain DOM, no re-render) */
@@ -121,6 +121,11 @@ const coinCount = (a: number) => Math.max(1, Math.min(5, Math.floor(Math.log10(M
 
 function fly(layer: HTMLElement, root: HTMLElement, beat: Beat, me: number, fmt: (n: number) => string, still: boolean) {
   const box = layer.getBoundingClientRect();
+  const points = new Map<Party, Pt | null>();
+  const at = (p: Party) => {
+    if (!points.has(p)) points.set(p, anchor(root, box, p));
+    return points.get(p)!;
+  };
   const pops = new Map<string, { party: Party; amount: number; delay: number; mine: boolean }>();
   const pop = (party: Party, amount: number, delay: number) => {
     if (party === 'bank') return;
@@ -132,20 +137,20 @@ function fly(layer: HTMLElement, root: HTMLElement, beat: Beat, me: number, fmt:
   };
   beat.flows.forEach((f, i) => {
     const delay = i * 140;
-    const a = anchor(root, box, f.from);
-    const b = anchor(root, box, f.to);
+    const a = at(f.from);
+    const b = at(f.to);
     if (a && b && !still) coins(layer, a, b, f.amount, delay);
     pop(f.from, -f.amount, delay);
     pop(f.to, f.amount, still ? delay : delay + FLIGHT_MS - 120);
   });
   const stack = new Map<string, number>();
   for (const p of pops.values()) {
-    const at = anchor(root, box, p.party);
-    if (!at || !p.amount) continue;
+    const pt = at(p.party);
+    if (!pt || !p.amount) continue;
     const k = String(p.party);
     const row = stack.get(k) ?? 0;
     stack.set(k, row + 1);
-    popup(layer, at, row, p.amount, fmt, p.mine, p.party === 'fund', p.delay, still);
+    popup(layer, pt, row, p.amount, fmt, p.mine, p.party === 'fund', p.delay, still);
   }
 }
 
@@ -220,10 +225,8 @@ export function useCount(value: number, ms = 700): number {
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      now.current = value;
-    };
+    // Interrupted mid-count: now.current holds the figure on screen, and the next count starts from there.
+    return () => cancelAnimationFrame(raf);
   }, [value, ms]);
   return shown;
 }
@@ -274,10 +277,9 @@ function Signature({ seat, name, step }: { seat: number; name: string; step: num
 }
 
 /** The card's lifetime, for its fade-out (styles.css). */
-const life = (rush: boolean) => ({ '--life': `${rush ? DEAL_RUSH_MS : DEAL_MS}ms` }) as CSSProperties;
+const life = { '--life': `${DEAL_MS}ms` } as CSSProperties;
 
-function Deed({ d, v, t, lang, rush }: { d: Deal; v: View; t: T; lang: string; rush: boolean }) {
-  const fmt = (n: number) => money(n, lang);
+function Deed({ d, v, t, fmt }: { d: Deal; v: View; t: T; fmt: (n: number) => string }) {
   const name = (s: number) => (s === BANK ? t('marble.bank') : (v.names[s] ?? ''));
   const city = (c: number) => (
     <span key={c} className="mb-chip static">
@@ -289,7 +291,7 @@ function Deed({ d, v, t, lang, rush }: { d: Deal; v: View; t: T; lang: string; r
   if (d.kind === 'buy') {
     const c = d.toA[0];
     return (
-      <div className="mb-deed buy" style={life(rush)} data-testid="mb-deed" data-kind="buy" data-space={c}>
+      <div className="mb-deed buy" style={life} data-testid="mb-deed" data-kind="buy" data-space={c}>
         <span className={`mb-band g${BOARD[c].group}`} />
         <p className="mb-deed-kicker">{t('marble.fx.deed')}</p>
         <h4>
@@ -315,7 +317,7 @@ function Deed({ d, v, t, lang, rush }: { d: Deal; v: View; t: T; lang: string; r
     </div>
   );
   return (
-    <div className="mb-deed trade" style={life(rush)} data-testid="mb-deed" data-kind="trade">
+    <div className="mb-deed trade" style={life} data-testid="mb-deed" data-kind="trade">
       <p className="mb-deed-kicker">{t('marble.fx.contract')}</p>
       <h4>
         {name(d.a)} ⇄ {name(d.b)}
@@ -333,27 +335,41 @@ function Deed({ d, v, t, lang, rush }: { d: Deal; v: View; t: T; lang: string; r
   );
 }
 
-/** Over the board centre: the wallet toast (top) and the signing card (middle). */
-export function Stage({ deal, rush, wallet, v, t, lang }: { deal: Deal | null; rush: boolean; wallet: WalletLine[]; v: View; t: T; lang: string }) {
-  if (!deal && !wallet.length) return null;
+/** Over the board centre: the wallet toast (top) and the signing card (middle). On a phone the toast is
+ * docked at the foot of the screen instead: it is portalled to <body>, because the board is a size
+ * container and would otherwise be the box a fixed element is placed in. */
+export function Stage({ deal, wallet, v, t, fmt }: { deal: Deal | null; wallet: WalletLine[]; v: View; t: T; fmt: (n: number) => string }) {
   const other = (p: Party) => (p === 'bank' ? t('marble.bank') : p === 'fund' ? t('marble.theFund') : (v.names[p] ?? ''));
+  const lines = (where: 'board' | 'dock') => (
+    <div className={`mb-wallet ${where}`} data-testid={`mb-wallet-${where}`} aria-hidden="true">
+      {wallet.map((w) => (
+        <div key={w.id} className={`mb-wallet-line ${w.amount > 0 ? 'up' : 'down'}`}>
+          <i className="mb-coin still" />
+          <strong>
+            {w.amount > 0 ? '+' : '−'}
+            {fmt(Math.abs(w.amount))}
+          </strong>
+          <span>{t(w.amount > 0 ? 'marble.fx.got' : 'marble.fx.paid', { why: t(`marble.fx.${w.why}`), name: other(w.other) })}</span>
+        </div>
+      ))}
+    </div>
+  );
+  if (!deal && !wallet.length) return null;
   return (
     <div className="mb-stage" aria-hidden="true">
-      {wallet.length > 0 && (
-        <div className="mb-wallet" data-testid="mb-wallet">
-          {wallet.map((w) => (
-            <div key={w.id} className={`mb-wallet-line ${w.amount > 0 ? 'up' : 'down'}`}>
-              <i className="mb-coin still" />
-              <strong>
-                {w.amount > 0 ? '+' : '−'}
-                {money(Math.abs(w.amount), lang)}
-              </strong>
-              <span>{t(w.amount > 0 ? 'marble.fx.got' : 'marble.fx.paid', { why: t(`marble.fx.${w.why}`), name: other(w.other) })}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {deal && <Deed key={deal.n} d={deal} v={v} t={t} lang={lang} rush={rush} />}
+      {wallet.length > 0 && lines('board')}
+      {wallet.length > 0 && typeof document !== 'undefined' && createPortal(lines('dock'), document.body)}
+      {deal && <Deed key={deal.n} d={deal} v={v} t={t} fmt={fmt} />}
     </div>
+  );
+}
+
+/** The charity fund figure: counts in its own small component so the whole screen does not re-render per frame. */
+export function Fund({ value, t, fmt }: { value: number; t: T; fmt: (n: number) => string }) {
+  const shown = useCount(value);
+  return (
+    <p className="mb-fund" data-testid="mb-fund" data-value={value}>
+      {t('marble.fund', { a: fmt(shown) })}
+    </p>
   );
 }

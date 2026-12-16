@@ -131,19 +131,25 @@ export function readBeat(prev: View | null, next: View, seen: number): Beat | nu
   const n = fresh.at(-1)!.n;
   if (broke) {
     const b = broke.s;
+    const payouts: Flow[] = [];
     // What the fund gained beyond the lines came out of the bankrupt player too.
     let fund = next.fund - prev.fund;
     for (const f of flows) fund += (f.from === 'fund' ? f.amount : 0) - (f.to === 'fund' ? f.amount : 0);
     if (fund > 0) {
-      flows.push({ from: b, to: 'fund', amount: fund, why: 'bankrupt', n });
+      payouts.push({ from: b, to: 'fund', amount: fund, why: 'bankrupt', n });
       rest[b] += fund;
     }
     rest.forEach((r, s) => {
       if (s === b || r <= 0) return;
-      flows.push({ from: b, to: s, amount: r, why: 'bankrupt', n });
+      payouts.push({ from: b, to: s, amount: r, why: 'bankrupt', n });
       rest[b] += r;
       rest[s] = 0;
     });
+    // In order: the bank buys everything back first, then the creditors are paid from it.
+    if (rest[b] > 0) flows.push({ from: 'bank', to: b, amount: rest[b], why: 'bankrupt', n });
+    if (rest[b] < 0) payouts.push({ from: b, to: 'bank', amount: -rest[b], why: 'bankrupt', n });
+    rest[b] = 0;
+    flows.push(...payouts);
   }
   rest.forEach((r, s) => {
     if (r > 0) flows.push({ from: 'bank', to: s, amount: r, why: broke?.s === s ? 'bankrupt' : 'other', n });

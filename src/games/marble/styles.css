@@ -637,6 +637,9 @@
  * Colours come from the theme tokens, so every theme (and any later one) keeps its own look. */
 .mb {
   position: relative;
+}
+.mb,
+.mb-wallet.dock {
   --mb-coin: color-mix(in oklab, var(--color-accent) 45%, #e9b72c);
   --mb-coin-edge: color-mix(in oklab, var(--mb-coin) 55%, var(--color-ink));
 }
@@ -761,6 +764,16 @@
   width: max-content;
   max-width: 100%;
   z-index: 1;
+}
+.mb-wallet.dock {
+  display: none;
+  position: fixed;
+  top: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+  z-index: var(--z-toast);
+  font-family: var(--font-body);
 }
 .mb-wallet-line {
   display: flex;
@@ -995,11 +1008,17 @@
 }
 @media (max-width: 560px) {
   /* On a phone the board may be scrolled away while you use the controls: your own money shows at the foot of the screen. */
-  .mb-wallet {
-    position: fixed;
-    top: auto;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    max-width: calc(100vw - 32px);
+  .mb-wallet.board {
+    display: none;
+  }
+  .mb-wallet.dock {
+    display: grid;
+  }
+  .mb-wallet.dock .mb-wallet-line {
+    font-size: 0.875rem;
+  }
+  .mb-wallet.dock .mb-wallet-line strong {
+    font-size: 1.25rem;
   }
   .mb-deed {
     max-height: 100%;

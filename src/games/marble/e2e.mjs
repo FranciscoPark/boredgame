@@ -91,7 +91,7 @@ export default async function marble(t) {
       await ana.page.click(`[data-testid="mb-mine-${mine}"]`);
       if (!g.lands[mine].mortgaged) {
         await ana.page.click('[data-testid="mb-mortgage"]');
-        await ana.page.waitForFunction((c) => document.querySelector('[data-testid="mb-cash-0"]').textContent.replace(/\D/g, '') !== String(c), cashBefore);
+        await ana.page.waitForFunction((c) => document.querySelector('[data-testid="mb-cash-0"]').dataset.value !== String(c), cashBefore);
         t.check(t.lastRoom(ana).game.lands[mine].mortgaged, 'Ana mortgaged a city from its card and got the cash');
       }
       await ana.page.click('[data-testid="mb-trade"]');
