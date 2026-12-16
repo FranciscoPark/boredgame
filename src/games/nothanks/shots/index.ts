@@ -16,7 +16,7 @@ export const shots: Shots = {
   'decide-en': { src: s_decide_en, w: 708, h: 714 },
   'take-ko': { src: s_take_ko, w: 708, h: 936 },
   'take-en': { src: s_take_en, w: 708, h: 936 },
-  'no-chips-ko': { src: s_no_chips_ko, w: 708, h: 714 },
+  'no-chips-ko': { src: s_no_chips_ko, w: 708, h: 672 },
   'no-chips-en': { src: s_no_chips_en, w: 708, h: 714 },
   'pile-ko': { src: s_pile_ko, w: 708, h: 714 },
   'pile-en': { src: s_pile_en, w: 708, h: 714 },
