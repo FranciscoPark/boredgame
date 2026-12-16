@@ -292,30 +292,53 @@
   }
 }
 
-/* Colour groups: mixed from the theme's value marks, so each theme keeps its own palette. */
+/* Colour groups: ten hues spread round the wheel in steps of 108 degrees, so neighbouring groups are far apart in hue,
+ * and alternately dark and light, so they differ in lightness too (for colour-blind players, and in greyscale). Each
+ * theme sets the lightness and the strength; __tests__/colours.test.ts checks every group on the board has one. */
+.mb {
+  --mb-gd: 52%;
+  --mb-gl: 80%;
+  --mb-gc: 0.14;
+}
+[data-theme='arcade'] .mb {
+  --mb-gd: 56%;
+  --mb-gl: 84%;
+  --mb-gc: 0.17;
+}
+[data-theme='rulebook'] .mb {
+  --mb-gd: 45%;
+  --mb-gl: 75%;
+  --mb-gc: 0.1;
+}
 .mb .g0 {
-  --g: color-mix(in oklab, var(--color-mark-2) 55%, var(--color-ink));
+  --g: oklch(var(--mb-gd) var(--mb-gc) 30);
 }
 .mb .g1 {
-  --g: color-mix(in oklab, var(--color-mark-1) 45%, var(--color-face));
+  --g: oklch(var(--mb-gl) var(--mb-gc) 138);
 }
 .mb .g2 {
-  --g: color-mix(in oklab, var(--color-mark-3) 50%, var(--color-mark-1));
+  --g: oklch(var(--mb-gd) var(--mb-gc) 246);
 }
 .mb .g3 {
-  --g: var(--color-mark-2);
+  --g: oklch(var(--mb-gl) var(--mb-gc) 354);
 }
 .mb .g4 {
-  --g: var(--color-mark-3);
+  --g: oklch(var(--mb-gd) var(--mb-gc) 102);
 }
 .mb .g5 {
-  --g: color-mix(in oklab, var(--color-mark-2) 50%, var(--color-good));
+  --g: oklch(var(--mb-gl) var(--mb-gc) 210);
 }
 .mb .g6 {
-  --g: var(--color-good);
+  --g: oklch(var(--mb-gd) var(--mb-gc) 318);
 }
 .mb .g7 {
-  --g: var(--color-mark-1);
+  --g: oklch(var(--mb-gl) var(--mb-gc) 66);
+}
+.mb .g8 {
+  --g: oklch(var(--mb-gd) var(--mb-gc) 174);
+}
+.mb .g9 {
+  --g: oklch(var(--mb-gl) var(--mb-gc) 282);
 }
 .mb .seat-0 {
   --seat: var(--color-seat-0);
