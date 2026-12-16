@@ -77,6 +77,16 @@ export function flowOf(e: Ev): Flow | null {
     case 'pay-birthday':
     case 'pay-treat':
       return { ...base, from: e.s, to: party(e.to), amount: a, why: e.k.slice(4) as Why };
+    // Golden keys 16..31: payments between players, and the bank paying out.
+    case 'pay-gift':
+    case 'pay-souvenir':
+    case 'pay-scoop':
+      return { ...base, from: e.s, to: party(e.to), amount: a, why: 'card' };
+    case 'magic-safe':
+    case 'magic-win':
+    case 'forgive-none':
+    case 'demolish':
+      return { ...base, from: 'bank', to: e.s, amount: a, why: 'card' };
     case 'traded':
       if (!a || e.to === undefined) return null;
       return a > 0 ? { ...base, from: e.s, to: e.to, amount: a, why: 'trade' } : { ...base, from: e.to, to: e.s, amount: -a, why: 'trade' };
