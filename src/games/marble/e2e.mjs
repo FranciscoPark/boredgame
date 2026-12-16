@@ -237,7 +237,8 @@ export default async function marble(t) {
   // Rematch: the same players (in a newly drawn order), a fresh board.
   await ana.page.click('[data-testid="rematch"]');
   for (const p of players) await p.page.waitForSelector('[data-testid="mb"][data-round="1"]');
-  const again = t.lastRoom(bo);
+  // The rematch's first view (a computer player drawn to go first may already have bought a city by now).
+  const again = bo.frames.map((f) => JSON.parse(f)).find((m) => m.t === 'room' && m.room.gameNo === 2)?.room ?? t.lastRoom(bo);
   t.check(again.gameNo === 2 && again.game.cash.every((c) => c === START_CASH) && again.game.lands.every((l) => !l || l.owner === -1), 'the host started a rematch on a fresh board');
   const named = players.map((p) => [p.name, t.lastRoom(p).seats[seatOf(p)]?.name]);
   t.check(named.every(([n, s]) => n === s), `after the rematch everyone still sits under their own name (${named.map(([n, s]) => `${n}:${s}`).join(' ')})`);
