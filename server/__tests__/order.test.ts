@@ -35,12 +35,18 @@ function manager(opts: Partial<RoomOptions> = {}, mopts: ConstructorParameters<t
 class Client implements Conn {
   inbox: ServerMsg[] = [];
   room: Room | null = null;
-  constructor(private m: RoomManager) {}
+  /** Through a manager (room codes from node:crypto), or straight to one room (a fixed code). */
+  constructor(private m: RoomManager | Room) {}
   send(msg: ServerMsg) {
     this.inbox.push(msg);
   }
   do(msg: ClientMsg) {
-    this.room = this.m.dispatch(this, this.room, msg);
+    const m = this.m;
+    if (m instanceof Room) {
+      if (msg.t === 'join') m.join(this, msg.name, msg.token, msg.watch === true);
+      else m.handle(this, msg);
+      this.room = m;
+    } else this.room = m.dispatch(this, this.room, msg);
     return this;
   }
   get view(): RoomView {
@@ -102,9 +108,16 @@ function bareRoom(code: string, seed: string | undefined, names: string[], engin
   return room;
 }
 
+/*
+ * Nothing here may fail by bad luck: a room's play order is drawn from `${seed}-${code}-order`,
+ * and a manager draws its room codes from node:crypto, so a test whose assertions depend on the
+ * drawn orders uses a room with a fixed code (deterministic), and a test that runs on real
+ * randomness states how unlikely a false failure is.
+ */
 describe('play order', () => {
   it('lets every player go first about equally often, and draws every order', () => {
-    // World Trader: the engine always starts with seat 0, so the room's draw alone decides who goes first.
+    // Seeded, fixed codes: the same 1200 draws every run (the bounds are also wide enough for any
+    // fair shuffle). World Trader: the engine always starts with seat 0, so the room's draw alone decides who goes first.
     const first = new Map<string, number>();
     const orders = new Map<string, number>();
     const N = 1200;
@@ -124,8 +137,10 @@ describe('play order', () => {
   });
 
   it('draws from node:crypto without a seed (no fixed order in a real room)', () => {
+    // Real randomness: it fails only if one of the three never comes first in 200 fair draws,
+    // probability at most 3 x (2/3)^200, about 1e-35.
     const firsts = new Set<string>();
-    for (let i = 0; i < 60 && firsts.size < 3; i++) firsts.add(bareRoom(`C${String(i).padStart(4, '0')}`, undefined, NAMES).view(0).seats[0].name);
+    for (let i = 0; i < 200 && firsts.size < 3; i++) firsts.add(bareRoom(`C${String(i).padStart(4, '0')}`, undefined, NAMES).view(0).seats[0].name);
     expect(firsts.size).toBe(3);
   });
 
@@ -144,8 +159,11 @@ describe('play order', () => {
   });
 
   it('draws a new order at every rematch, and the computer players are drawn in with everyone', async () => {
-    const m = manager();
-    const { host, all } = table(m);
+    // A fixed room code with a seed: the 16 draws are the same every run, whatever the deals.
+    const room = new Room('REMAT', highcard, { ...DEFAULT_ROOM_OPTIONS, ...fast, seed: 'order' });
+    rooms.push(room);
+    const all = NAMES.map((name) => new Client(room).do({ t: 'join', room: 'REMAT', name }));
+    const host = all[0];
     host.do({ t: 'config', config: { options: { tricks: 3 }, fillBots: true, players: 4 } });
     const seen = new Set<string>();
     const firsts = new Set<string>();
@@ -174,13 +192,15 @@ describe('play order', () => {
     const ids = all.map((c) => ({ name: c.view.seats[c.view.you].name, ...c.joined }));
     // Bo chats in the lobby, at his join seat.
     all[1].do({ t: 'chat', text: 'hi from Bo' });
-    // Play games until Bo has moved seats, so the test shows something moving.
+    // Play games until Bo has moved seats, so the test shows something moving. The room code (so
+    // the draw) comes from node:crypto; Bo stays at seat 1 with probability 1/3 per game, so 60
+    // games all leaving him there is (1/3)^60, about 2e-29. It stops at the first move (most often game 1).
     let g = 0;
     do {
       host.do({ t: g++ === 0 ? 'start' : 'rematch' });
       if (all[1].view.you !== 1) break;
       await playOut(all);
-    } while (g < 20);
+    } while (g < 60);
     expect(all[1].view.you).not.toBe(1);
     const bo = all[1].view.you;
     // The chat line moved with him: same seat (so the same colour) as his name now.
