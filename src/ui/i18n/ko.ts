@@ -70,7 +70,7 @@ export const ko: Record<keyof typeof en, string> = {
   'lobby.invite': '초대 링크',
   'lobby.copy': '복사',
   'lobby.copied': '복사됨',
-  'lobby.inviteHint': '친구가 링크를 열거나, 첫 화면에서 코드 {code}를 입력하면 돼요.',
+  'lobby.inviteHint': '친구가 링크를 열거나, 첫 화면에서 코드 {code}을(를) 입력하면 돼요.',
   'lobby.lan': '같은 Wi-Fi에서는 {link}. 인터넷으로는 터널을 쓰세요 (README 참고).',
   'lobby.you': '나',
   'lobby.host': '방장',

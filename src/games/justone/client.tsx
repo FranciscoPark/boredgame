@@ -500,7 +500,7 @@ export default defineGame<View, Options>({
       'justone.wrongCost': '틀리면 더미 맨 위 카드도 버려요. 넘기면 이 카드만 버려요.',
       'justone.wrongCostLast': '마지막 카드예요. 틀리면 맞힌 카드도 한 장 잃어요. 넘기면 이 카드만 버려요.',
       'justone.wrongCostNone': '마지막 카드예요. 틀리거나 넘기면 이 카드만 버려요.',
-      'justone.judgeYou': '{name} 님의 답은 “{guess}”예요. 제시어가 맞나요?',
+      'justone.judgeYou': '{name} 님의 답은 “{guess}”(이)에요. 제시어가 맞나요?',
       'justone.judgeWait': '“{guess}”(이)라고 답했어요. 다른 사람들이 판정하는 중이에요.',
       'justone.close': '제시어와 조금만 달라 보여요(복수형, 조사, 오타).',
       'justone.notClose': '제시어와 달라 보여요. 같은 단어를 다르게 적었을 때만 맞다고 해요.',
