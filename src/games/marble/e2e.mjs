@@ -21,6 +21,9 @@ async function step(p, { end = true } = {}) {
     return true;
   };
   if (await click('mb-decline')) return true;
+  // A golden key that asks for a choice (swap, festival, magician…): take the first option.
+  const choice = await page.$('[data-testid^="mb-choose-"]:not([disabled])');
+  if (choice) return (await choice.click().catch(() => {}), true);
   if (await click('mb-pay')) return true;
   if (await click('mb-bankrupt')) return true;
   if (await page.$('[data-testid="mb-fly"]')) {

@@ -95,9 +95,56 @@ export const redeemCost = (space: number) => Math.ceil((mortgageValue(space) * 1
 /** What the bank pays back for one building step (half its cost). */
 export const sellValue = (space: number) => BOARD[space].house! / 2;
 
+/* ---------------------------------------------------------------- the second half of the deck (cards 16..31) */
+
+/** The space of the city with this airport code (so card effects survive a bigger board). */
+export function cityAt(code: string): number {
+  const i = BOARD.findIndex((s) => s.code === code);
+  if (i < 0) throw new Error(`no city ${code}`);
+  return i;
+}
+
+/** Card kinds beyond simple money and moves: moving by a rule, other players, property, keep-for-later, a gamble. */
+export type MoreCardEffect =
+  | { k: 'nearest' } // advance to the nearest city for sale
+  | { k: 'across' } // fly to the space opposite on the board
+  | { k: 'swap' } // swap places with a player you choose (or not)
+  | { k: 'wrongTurn' } // back to the nearest rival city behind you, pay its toll
+  | { k: 'poorest'; amount: number } // give the poorest other player this much
+  | { k: 'richest'; amount: number; fine: number } // the richest other player pays you; if you are the richest, pay the fund `fine`
+  | { k: 'perCity'; amount: number } // every other player pays you this much per city they own
+  | { k: 'festival' } // tolls double in one of your cities until your next turn
+  | { k: 'forgive'; instead: number } // lift one mortgage free; none: the bank pays `instead`
+  | { k: 'demolish' } // the bank buys back one building step of yours (half price)
+  | { k: 'customs'; percent: number } // pay this share of your cash into the fund
+  | { k: 'magician'; safe: number; win: number; lose: number } // take `safe`, or roll one die: 4-6 win, 1-3 pay the fund
+  | { k: 'missed'; amount: number } // pay the fund, or go to the island
+  | { k: 'shield' } // keep: when you owe a toll, pay nothing
+  | { k: 'coupon' } // keep: on your turn, one free building step
+  | { k: 'miles' }; // keep: on your turn, fly anywhere instead of rolling
+
+const MORE_CARDS: MoreCardEffect[] = [
+  { k: 'nearest' }, // 16 scouting trip
+  { k: 'across' }, // 17 wrong plane
+  { k: 'swap' }, // 18 seat swap
+  { k: 'poorest', amount: 100 }, // 19 good deed
+  { k: 'richest', amount: 100, fine: 50 }, // 20 paparazzi
+  { k: 'perCity', amount: 10 }, // 21 souvenir orders
+  { k: 'shield' }, // 22 VIP pass (keep)
+  { k: 'festival' }, // 23 city festival
+  { k: 'coupon' }, // 24 builder's coupon (keep)
+  { k: 'forgive', instead: 50 }, // 25 loan forgiven
+  { k: 'demolish' }, // 26 redevelopment
+  { k: 'magician', safe: 50, win: 200, lose: 100 }, // 27 street magician
+  { k: 'miles' }, // 28 air miles (keep)
+  { k: 'customs', percent: 10 }, // 29 customs check
+  { k: 'wrongTurn' }, // 30 wrong turn
+  { k: 'missed', amount: 100 }, // 31 missed connection
+];
+
 /**
- * The golden key deck: 16 cards, one of each. Drawn from the top, put back at
- * the bottom, except the island pass which the player keeps until used.
+ * The golden key deck: 32 cards, one of each. Drawn from the top, put back at
+ * the bottom, except the cards a player keeps until used (KEEP_CARDS).
  */
 export type CardEffect =
   | { k: 'gain'; amount: number }
@@ -109,7 +156,8 @@ export type CardEffect =
   | { k: 'goto'; space: number }
   | { k: 'back'; steps: number }
   | { k: 'island' }
-  | { k: 'pass' };
+  | { k: 'pass' }
+  | MoreCardEffect;
 
 export const CARDS: CardEffect[] = [
   { k: 'goto', space: START }, // 0 a direct flight home: advance to Start
@@ -126,7 +174,16 @@ export const CARDS: CardEffect[] = [
   { k: 'pass' }, // 11 island escape pass (keep)
   { k: 'back', steps: 3 }, // 12 missed the stop: back 3 spaces
   { k: 'goto', space: TOUR }, // 13 to the world tour airport
-  { k: 'goto', space: 31 }, // 14 a trip to the most expensive city
+  { k: 'goto', space: cityAt('HKG') }, // 14 a trip to the most expensive city
   { k: 'goto', space: FUND }, // 15 volunteer at the charity fund
+  ...MORE_CARDS,
 ];
 export const PASS_CARD = 11;
+
+/* The new cards' seats in the deck, looked up by kind. */
+const cardOf = (k: CardEffect['k']) => CARDS.findIndex((c) => c.k === k);
+export const SHIELD_CARD = cardOf('shield');
+export const COUPON_CARD = cardOf('coupon');
+export const MILES_CARD = cardOf('miles');
+/** Cards a player keeps until used (besides the island pass, which has its own seat: passHolder). */
+export const KEEP_CARDS = [SHIELD_CARD, COUPON_CARD, MILES_CARD];

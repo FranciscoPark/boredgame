@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
-import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, toll, wholeGroup } from './engine.ts';
+import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, tollNow, wholeGroup } from './engine.ts';
 import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll, mortgageValue, redeemCost, sellValue } from './engine/board.ts';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
+import { CardChoice, Festivals, KeptCards, KeptTags, KeyReveal } from './ui/Cards.tsx';
 import { CityFlag, countryName } from './ui/Flag.tsx';
 import { Cash, Fund, Stage, useFx } from './ui/Fx.tsx';
 import { text } from './ui/text.ts';
@@ -31,12 +32,14 @@ function eventText(e: Ev, v: View, t: T, lang: string): string {
     d: e.d ? `${e.d[0]} + ${e.d[1]}` : '',
     level: e.c === undefined ? '' : t(`marble.lv${e.c}`),
     card: e.c === undefined ? '' : t(`marble.card.${e.c}`),
+    die: e.d ? String(e.d[0]) : '',
   });
 }
 
 function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const [sel, setSel] = useState<number | null>(null);
   const [trading, setTrading] = useState(false);
+  const [aim, setAim] = useState(false);
   const who = actor(v);
   const mine = me >= 0 && room.phase === 'playing' && who === me;
   const manage = mine && (v.phase === 'roll' || v.phase === 'buy' || v.phase === 'done' || v.phase === 'debt');
@@ -57,9 +60,10 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
           {v.rounds ? t('marble.round', { n: v.round, of: v.rounds }) : t('marble.roundOpen', { n: v.round })}
         </p>
         <Fund value={v.fund} t={t} fmt={fmt} />
+        <Festivals v={v} t={t} fmt={fmt} />
       </div>
       <div className="mb-wrap">
-        <Board view={v} t={t} lang={lang} selected={sel} target={flying} onSelect={(i) => setSel(sel === i ? null : i)} overlay={<Stage deal={fx.deal} wallet={fx.wallet} v={v} t={t} fmt={fmt} />}>
+        <Board view={v} t={t} lang={lang} selected={sel} target={flying || aim} onSelect={(i) => setSel(sel === i ? null : i)} overlay={<Stage deal={fx.deal} wallet={fx.wallet} v={v} t={t} fmt={fmt} />}>
           <Dice dice={v.dice} t={t} />
           {v.log.length > 0 && (
             <p className="mb-last" aria-live="polite" data-testid="mb-last">
@@ -67,18 +71,13 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
               {eventText(v.log[v.log.length - 1], v, t, lang)}
             </p>
           )}
-          {v.card && v.log.slice(-4).some((e) => e.k === 'card' && e.n === v.card!.n) && (
-            <div className="mb-key" data-testid="mb-key">
-              <span className="mb-key-label">{t('marble.lastKey')}</span>
-              <strong>{t(`marble.card.${v.card.id}`)}</strong>
-              <span>{t(`marble.card.${v.card.id}.text`)}</span>
-            </div>
-          )}
+          <KeyReveal v={v} t={t} />
         </Board>
 
         <div className="mb-side">
           <section className={`mb-panel ${mine ? 'mine' : ''}`} data-testid="mb-panel" aria-live="polite">
             <Controls v={v} me={me} mine={mine} sel={sel} act={act} t={t} fmt={fmt} onTrade={() => setTrading(true)} trading={trading} />
+            <KeptCards v={v} me={me} mine={mine} sel={sel} t={t} act={act} onAim={setAim} />
             {mine && trading && (v.phase === 'roll' || v.phase === 'done') && (
               <TradeForm
                 v={v}
@@ -159,7 +158,7 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View
   if (!mine) {
     const name = who >= 0 ? v.names[who] : '';
     const city = spaceName(v.pos[v.current], t);
-    const key = v.phase === 'debt' ? 'waitDebt' : v.phase === 'buy' ? 'waitBuy' : v.phase === 'build' ? 'waitBuild' : v.phase === 'done' ? 'waitEnd' : v.tour[v.current] ? 'waitFly' : 'waitRoll';
+    const key = v.phase === 'card' ? 'waitCard' : v.phase === 'debt' ? 'waitDebt' : v.phase === 'buy' ? 'waitBuy' : v.phase === 'build' ? 'waitBuild' : v.phase === 'done' ? 'waitEnd' : v.tour[v.current] ? 'waitFly' : 'waitRoll';
     return <p className="mb-prompt wait">{t(`marble.p.${key}`, { name, city })}</p>;
   }
 
@@ -273,6 +272,8 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View
           </div>
         </>
       );
+    case 'card':
+      return <CardChoice v={v} t={t} fmt={fmt} act={act} />;
     case 'debt': {
       const d = v.debts[0];
       const owed = v.debts.filter((x) => x.from === me).reduce((a, x) => a + x.amount, 0);
@@ -280,7 +281,7 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View
       const broke = can < owed;
       return (
         <>
-          <p className="mb-prompt">{broke ? t('marble.p.broke', { a: fmt(can) }) : t('marble.p.debt', { a: fmt(d.amount), to: creditor(d.to, v, t) })}</p>
+          <p className="mb-prompt">{broke ? t('marble.p.broke', { a: fmt(can) }) : t(cash >= d.amount ? 'marble.p.debtWaive' : 'marble.p.debt', { a: fmt(d.amount), to: creditor(d.to, v, t) })}</p>
           {!broke && <p className="hint">{t('marble.p.debtCan', { a: fmt(can) })}</p>}
           <div className="mb-actions">
             {!broke && (
@@ -351,7 +352,7 @@ function SpaceCard({ v, i, me, manage, flying, act, t, fmt, onClose }: { v: View
       </table>
       {owner >= 0 && (
         <>
-          <p className="mb-tollnow">{t('marble.tollNow', { a: fmt(toll(v.lands, i)) })}</p>
+          <p className="mb-tollnow">{t('marble.tollNow', { a: fmt(tollNow(v, i)) })}</p>
           {wholeGroup(v.lands, i) && <p className="hint">{t('marble.group')}</p>}
         </>
       )}
@@ -409,6 +410,7 @@ function Ledger({ v, me, t, fmt }: { v: View; me: number; t: T; fmt: (n: number)
                       {v.island[s] >= 0 && <small className="mb-tag">{t('marble.onIsland')}</small>}
                       {v.tour[s] && <small className="mb-tag">{t('marble.flying')}</small>}
                       {v.passHolder === s && <small className="mb-tag">{t('marble.hasPass')}</small>}
+                      <KeptTags v={v} seat={s} t={t} />
                     </>
                   )}
                 </span>
