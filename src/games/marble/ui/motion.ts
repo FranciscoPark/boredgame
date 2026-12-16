@@ -140,13 +140,14 @@ export function flowOf(e: Ev): Flow | null {
 
 /**
  * The kept card a line plays, if any. Lines named `use-<card kind>` (today `use-pass`) play the card of
- * that kind; a line may also name the card itself in `c`. New keep-for-later cards need no change here.
+ * that kind (use-pass, use-shield, use-coupon, use-miles); a line of an unknown kind may name the card in `c`. New keep-for-later cards need no change here.
  */
 export function playedCard(e: Ev): number | null {
   if (!e.k.startsWith('use-')) return null;
-  if (e.c !== undefined && CARDS[e.c]) return e.c;
+  // The kind decides first: some lines use `c` for something else (use-coupon puts the building level there).
   const i = CARDS.findIndex((c) => c.k === e.k.slice(4));
-  return i >= 0 ? i : null;
+  if (i >= 0) return i;
+  return e.c !== undefined && CARDS[e.c] ? e.c : null;
 }
 
 const maxN = (v: View) => v.log.at(-1)?.n ?? 0;

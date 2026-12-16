@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pick, seeded } from '../../../core/random.ts';
 import engine, { type State, type View } from '../engine.ts';
-import { CARDS, PASS_CARD } from '../engine/board.ts';
+import { CARDS, KEEP_CARDS, PASS_CARD } from '../engine/board.ts';
 import { type Beat, MAX_FRESH, playedCard, readBeat, seenAfter } from '../ui/motion.ts';
 import { walletLines } from '../ui/Fx.tsx';
 
@@ -90,7 +90,7 @@ describe('world trader motion: reading the log', () => {
       for (const p of beat.plays ?? []) kinds.add(`play-${p.card}`);
     });
     expect(beats).toBeGreaterThan(100);
-    for (const k of ['salary', 'buy', 'build', 'toll', 'tax', 'card', 'fund', 'fine', 'deal-buy', 'deal-trade', 'deal-refused', 'deal-bankrupt', 'bankrupt', 'exit-fine', 'exit-card', 'exit-double', 'exit-leave', `play-${PASS_CARD}`]) expect(kinds, k).toContain(k);
+    for (const k of ['salary', 'buy', 'build', 'toll', 'tax', 'card', 'fund', 'fine', 'deal-buy', 'deal-trade', 'deal-refused', 'deal-bankrupt', 'bankrupt', 'exit-fine', 'exit-card', 'exit-double', 'exit-leave', `play-${PASS_CARD}`, ...KEEP_CARDS.map((c) => `play-${c}`)]) expect(kinds, k).toContain(k);
   }, 120_000);
 
   it('the first view, a rematch, a gap and a burst show nothing (old events never replay)', () => {
@@ -138,6 +138,7 @@ describe('world trader motion: reading the log', () => {
     expect(playedCard({ n: 1, k: 'use-pass', s: 0 })).toBe(PASS_CARD);
     expect(CARDS[PASS_CARD].k).toBe('pass');
     expect(playedCard({ n: 1, k: 'use-whatever', s: 0, c: 3 })).toBe(3);
+    for (const c of KEEP_CARDS) expect(playedCard({ n: 1, k: `use-${CARDS[c].k}`, s: 0, c: 2 })).toBe(c); // c is not the card here
     expect(playedCard({ n: 1, k: 'use-nothing-like-it', s: 0 })).toBeNull();
     expect(playedCard({ n: 1, k: 'fine', s: 0 })).toBeNull();
   });
