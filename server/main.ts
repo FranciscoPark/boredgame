@@ -54,6 +54,8 @@ try {
   console.log(`  Over the internet: run  cloudflared tunnel --url http://localhost:${host.port}  in another terminal`);
   console.log('                     and share the https://….trycloudflare.com address it prints.\n');
   console.log('Pick a game in the browser, create a room, then send friends the room link.');
+  // A seed makes every room's dice and shuffles repeat (and start over after a restart): for tests only.
+  if (seed) console.log(`BOREDGAME_SEED is set: every room is dealt from a fixed seed, so dice and shuffles are predictable. Unset it for real games.\n`);
   console.log(dataDir ? `Rooms are saved in ${dataDir} and survive a restart (idle rooms expire after 24 h). Ctrl+C stops the server.\n` : 'Rooms live in memory only (BOREDGAME_DATA_DIR=off). Ctrl+C stops the server.\n');
   const stop = () => host.close().then(() => process.exit(0));
   process.on('SIGINT', stop);
