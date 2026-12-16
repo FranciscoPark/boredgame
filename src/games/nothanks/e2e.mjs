@@ -27,6 +27,10 @@ export default async function nothanks(t) {
   await ana.page.click('[data-testid="lobby-start"]');
   for (const p of [ana, bo, cy]) await p.page.waitForSelector('[data-testid="nt"]');
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computers)');
+  // The room drew a play order and reseated everyone in it: the strip lists seats 0, 1, 2, ... in that order.
+  const stripIds = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
+  t.check(stripIds.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), `the seat strip lists the players in play order (${stripIds.join(', ')})`);
+  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the newly drawn play order');
 
   const first = t.lastRoom(ana).game;
   t.check(first.myChips === 11 && first.chips === null && first.deckLeft === 23 && first.card >= 3 && first.card <= 35, 'five players: 11 chips each, 23 cards face down, one card on offer');
@@ -136,10 +140,16 @@ export default async function nothanks(t) {
 
   // Rematch: same seats, a new deal.
   await bo.page.click('[data-testid="ready"]');
-  await ana.page.waitForSelector('[data-testid="table-seat-1"] .chip.good');
+  await ana.page.waitForSelector(`[data-testid="table-seat-${seatOf(bo)}"] .chip.good`);
   await ana.page.click('[data-testid="rematch"]');
   await bo.page.waitForSelector('[data-testid="nt"][data-phase="play"]');
   t.check(t.lastRoom(bo).gameNo === 2 && t.lastRoom(bo).game.myChips === 11, 'the host started a rematch: fresh chips for everyone');
+  // The rematch drew a new order and reseated everyone: each page still sits as its own player.
+  for (let i = 0; i < 50 && ![ana, cy].every((p) => t.lastRoom(p).gameNo === 2); i++) await ana.page.waitForTimeout(100);
+  t.check(
+    [ana, bo, cy].every((p) => t.lastRoom(p).gameNo === 2 && t.lastRoom(p).seats[t.lastRoom(p).you]?.name === p.name),
+    'after the rematch every page still sits as its own player',
+  );
 
   const errors = [ana, bo, cy].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

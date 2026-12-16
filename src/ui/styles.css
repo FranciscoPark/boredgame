@@ -1251,6 +1251,30 @@ input[type='checkbox'] {
   font-weight: 700;
   color: var(--color-ink-2);
 }
+/* "New play order drawn": up for a few seconds after a game starts (Online.tsx OrderNotice). */
+.order-notice {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, var(--color-accent) 22%, var(--color-card));
+  color: var(--color-ink);
+  animation: order-in 0.3s ease-out;
+}
+.order-notice .order-names {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+@keyframes order-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-notice {
+    animation: none;
+  }
+}
 .screen {
   min-width: 0;
 }

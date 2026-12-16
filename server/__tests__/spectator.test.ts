@@ -111,7 +111,7 @@ describe('spectators', () => {
     for (let t = 0; t < 3; t++) {
       all[0].do({ t: 'act', action: { type: 'pick', card: all[0].game.hand[0] } });
       // One pick is in: the spectator sees that Ana has picked, not what.
-      expect(w.game.picked[0]).toBe(true);
+      expect(w.game.picked[all[0].view.you]).toBe(true);
       expect(w.game.shown).toBeNull();
       expect(w.game).toEqual(highcard.view(room.state, -1));
       for (const c of all.slice(1)) c.do({ t: 'act', action: { type: 'pick', card: c.game.hand[0] } });
@@ -161,7 +161,7 @@ describe('spectators', () => {
     expect(host.view.chat.map((l) => l.text)).toEqual(['go Ana!']);
     // Seated players chat as before.
     all[1].do({ t: 'chat', text: 'gg' });
-    expect(w.view.chat.at(-1)).toMatchObject({ seat: 1, text: 'gg' });
+    expect(w.view.chat.at(-1)).toMatchObject({ seat: all[1].view.you, name: 'P2', text: 'gg' });
     expect(w.view.chat.at(-1)?.spectator).toBeUndefined();
   });
 
@@ -235,11 +235,12 @@ describe('spectators', () => {
     const asWatcher = watcher(m, code, 'P2', seatToken);
     expect(asWatcher.joined.token).not.toBe(seatToken);
     expect(asWatcher.view.spectator).toBe(true);
-    expect(host.view.seats[1]).toMatchObject({ name: 'P2', connected: true });
+    const p2Seat = all[1].view.you;
+    expect(host.view.seats[p2Seat]).toMatchObject({ name: 'P2', connected: true });
     // The seat's own token still brings its player back to the seat.
     all[1].close();
     const p2 = new Client(m).do({ t: 'join', room: code, name: 'P2', token: seatToken });
-    expect(p2.view).toMatchObject({ you: 1, spectator: false });
+    expect(p2.view).toMatchObject({ you: p2Seat, spectator: false });
     // A second window of the same spectator replaces the first.
     const again = watcher(m, code, 'Cy', token);
     expect(back.lastError()?.code).toBe('replaced');

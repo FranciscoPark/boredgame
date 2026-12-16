@@ -28,6 +28,14 @@ export default async function highcard(t) {
   await ana.page.click('[data-testid="lobby-start"]');
   for (const p of [ana, bo, cy, di]) await p.page.waitForSelector('[data-testid="hc"]');
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (four friends and a computer player)');
+  // The room drew the play order: seats follow it, not the join order, and everyone is told.
+  const seatOf = (p) => t.lastRoom(p).you;
+  const named = (p) => t.lastRoom(p).seats.map((s) => s.name);
+  const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
+  t.check(strip.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), 'the seat strip lists the table in play order');
+  t.check([ana, bo, cy, di].every((p) => named(p)[seatOf(p)] === p.name), `everyone sits under their own name in the drawn order (${named(ana).join(' → ')})`);
+  const notice = await ana.page.waitForSelector('[data-testid="order-notice"]');
+  t.check((await notice.textContent()).includes(named(ana).join(' → ')), `the new play order is announced: ${(await notice.textContent()).trim()}`);
 
   // Hidden hands: each browser only ever receives its own hand.
   const hands = [ana, bo, cy, di].map((p) => t.lastRoom(p).game.hand);
@@ -42,9 +50,9 @@ export default async function highcard(t) {
 
   // A pick stays secret until everyone has picked.
   await ana.page.click(enabledCard);
-  await bo.page.waitForFunction(() => document.querySelector('[data-testid="hc-seat-0"] [role="img"]')?.getAttribute('aria-label') !== null);
+  await bo.page.waitForFunction((s) => document.querySelector(`[data-testid="hc-seat-${s}"] [role="img"]`)?.getAttribute('aria-label') !== null, seatOf(ana));
   const boView = t.lastRoom(bo).game;
-  t.check(boView.picked[0] === true && boView.shown === null && boView.myPick === null, 'the others see that Ana picked, not what');
+  t.check(boView.picked[seatOf(ana)] === true && boView.shown === null && boView.myPick === null, 'the others see that Ana picked, not what');
 
   const pickAll = async (players) => {
     for (const p of players) if (p.page && !p.page.isClosed() && (await p.page.$(enabledCard))) await p.page.click(enabledCard).catch(() => {});
@@ -54,25 +62,26 @@ export default async function highcard(t) {
   t.check(true, 'trick 1 revealed and scored');
 
   // Di drops mid-game. The others pick; after the away wait the computer picks for Di.
+  const diSeat = seatOf(di);
   await di.page.close();
-  await ana.page.waitForSelector('[data-testid="away-3"]');
+  await ana.page.waitForSelector(`[data-testid="away-${diSeat}"]`);
   t.check(true, 'the table shows Di as away');
   await pickAll([ana, bo, cy]);
-  await ana.page.waitForSelector('[data-testid="countdown-3"]');
+  await ana.page.waitForSelector(`[data-testid="countdown-${diSeat}"]`);
   t.check(true, 'a countdown runs for the away player');
   await ana.page.waitForFunction(() => document.querySelector('[data-testid="hc"]').dataset.trick === '2', null, { timeout: 20000 });
   t.check(true, 'the computer picked for Di when the wait ran out; the trick went on');
 
   // The host hands Di's seat to the computer; Di comes back on the same device and takes it back.
-  await ana.page.click('[data-testid="bot-seat-3"]');
-  await ana.page.waitForSelector('[data-testid="botctl-3"]');
+  await ana.page.click(`[data-testid="bot-seat-${diSeat}"]`);
+  await ana.page.waitForSelector(`[data-testid="botctl-${diSeat}"]`);
   t.check(true, 'the host handed the away seat to the computer');
   di.attach(await di.ctx.newPage());
   await di.page.goto(`${t.base}/?room=${code}`);
   await di.page.waitForSelector('[data-testid="reclaim"]');
   t.check(true, 'Di rejoined the same seat from the room link (no name or PIN needed)');
   await di.page.click('[data-testid="reclaim"]');
-  await ana.page.waitForSelector('[data-testid="botctl-3"]', { state: 'detached' });
+  await ana.page.waitForSelector(`[data-testid="botctl-${diSeat}"]`, { state: 'detached' });
   t.check(true, 'Di took the seat back');
 
   // Cy moves to another device with name + PIN; the old window is told.
@@ -115,11 +124,17 @@ export default async function highcard(t) {
 
   // Rematch: same seats, a new deal.
   await bo.page.click('[data-testid="ready"]');
-  await ana.page.waitForSelector('[data-testid="table-seat-1"] .chip.good');
+  await ana.page.waitForSelector(`[data-testid="table-seat-${seatOf(bo)}"] .chip.good`);
   t.check(true, 'a player marks ready for another game');
+  const tally = JSON.stringify(t.lastRoom(ana).tally);
   await ana.page.click('[data-testid="rematch"]');
   await bo.page.waitForSelector('[data-testid="hc"][data-trick="0"]');
   t.check(t.lastRoom(bo).gameNo === 2 && t.lastRoom(bo).phase === 'playing', 'the host started a rematch for everyone');
+  // The rematch drew its own order; each person is still themselves (seat, host, wins).
+  await ana.page.waitForFunction(() => document.querySelector('[data-testid="order-notice"]'));
+  t.check([ana, bo, phone, di].every((p) => named(p)[seatOf(p)] === (p === phone ? 'Cy' : p.name)), `after the rematch everyone sits under their own name (${named(ana).join(' → ')})`);
+  t.check(t.lastRoom(ana).hostSeat === seatOf(ana) && JSON.stringify(t.lastRoom(ana).tally) === tally, 'the host is still Ana and the win tally is unchanged');
+  t.check((await ana.page.textContent('[data-testid="order-notice"]')).includes(named(ana).join(' → ')), 'the rematch announces its play order');
 
   const errors = [ana, bo, cy, di, phone].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

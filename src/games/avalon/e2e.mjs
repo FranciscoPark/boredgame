@@ -77,27 +77,34 @@ export default async function avalon(t) {
   for (const p of [ana, bo, cy]) await p.page.waitForSelector('[data-testid="av"]');
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computer players)');
   t.check(await ana.page.isVisible('[data-testid="av-role"]'), 'each player sees their own role card');
+  // The play order is drawn at every start: seats follow the person, not the join order.
+  const seatOf = (p) => t.lastRoom(p).you;
+  const seat = { ana: seatOf(ana), bo: seatOf(bo), cy: seatOf(cy) };
+  t.check(new Set(Object.values(seat)).size === 3 && Object.values(seat).every((s) => s >= 0 && s < 5), `each friend has a seat in the drawn order (Ana ${seat.ana}, Bo ${seat.bo}, Cy ${seat.cy})`);
+  const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
+  t.check(strip.length === 5 && strip.every((id, i) => id === `table-seat-${i}`), `the seat strip lists the players in play order (${strip.join(', ')})`);
+  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the drawn play order');
   await t.shot(ana, 'avalon-night');
 
   // Cy drops during the role check. The others press Ready; the computer answers for Cy when the wait runs out.
   await cy.page.close();
-  await ana.page.waitForSelector('[data-testid="away-2"]');
+  await ana.page.waitForSelector(`[data-testid="away-${seat.cy}"]`);
   t.check(true, 'the table shows Cy as away');
   for (const p of [ana, bo]) await p.page.click('[data-testid="av-seen"]');
-  await ana.page.waitForSelector('[data-testid="countdown-2"]');
+  await ana.page.waitForSelector(`[data-testid="countdown-${seat.cy}"]`);
   t.check(true, 'a countdown runs for the away player');
   await ana.page.waitForFunction(() => document.querySelector('[data-testid="av"]')?.dataset.phase !== 'night', null, { timeout: 20000 });
   t.check(true, 'the computer pressed Ready for Cy; the first proposal began');
 
-  await ana.page.click('[data-testid="bot-seat-2"]');
-  await ana.page.waitForSelector('[data-testid="botctl-2"]');
+  await ana.page.click(`[data-testid="bot-seat-${seat.cy}"]`);
+  await ana.page.waitForSelector(`[data-testid="botctl-${seat.cy}"]`);
   t.check(true, 'the host handed the away seat to the computer');
   cy.attach(await cy.ctx.newPage());
   await cy.page.goto(`${t.base}/?room=${code}`);
   await cy.page.waitForSelector('[data-testid="reclaim"]');
   await cy.page.click('[data-testid="reclaim"]');
-  await ana.page.waitForSelector('[data-testid="botctl-2"]', { state: 'detached' });
-  t.check(await cy.page.isVisible('[data-testid="av-role"]'), 'Cy came back to the same seat and took it back');
+  await ana.page.waitForSelector(`[data-testid="botctl-${seat.cy}"]`, { state: 'detached' });
+  t.check((await cy.page.isVisible('[data-testid="av-role"]')) && seatOf(cy) === seat.cy, 'Cy came back to the same seat and took it back');
 
   await bo.page.click('[data-testid="open-rules"]');
   await bo.page.waitForSelector('[data-testid="drawer-rules"] [data-testid="rules-controls"]');
@@ -131,7 +138,7 @@ export default async function avalon(t) {
   // just before), so the proposal may pass 3 to 2: the record must show the two rejections and the outcome the votes give.
   const first = final.history[0];
   t.check(
-    !!first && first.votes[0] === false && first.votes[1] === false && first.approved === first.votes.filter(Boolean).length * 2 > first.votes.length,
+    !!first && first.votes[seat.ana] === false && first.votes[seat.bo] === false && first.approved === first.votes.filter(Boolean).length * 2 > first.votes.length,
     `the first proposal is in the record with Ana and Bo rejecting it (${first ? `${first.votes.filter(Boolean).length} for, ${first.approved ? 'approved' : 'rejected'}` : 'missing'})`,
   );
   const played = final.quests.filter(Boolean).length;
@@ -176,6 +183,12 @@ export default async function avalon(t) {
   await ana.page.click('[data-testid="rematch"]');
   await bo.page.waitForSelector('[data-testid="av"][data-phase="night"]');
   t.check(t.lastRoom(bo).gameNo === 2, 'the host started a rematch with new roles');
+  for (const p of [ana, bo, cy]) await p.page.waitForFunction(() => document.querySelector('[data-testid="av"]')?.dataset.phase === 'night');
+  const reseated = [ana, bo, cy].map((p) => {
+    const r = t.lastRoom(p);
+    return { name: p.name, gameNo: r.gameNo, seat: r.you, at: r.seats[r.you]?.name };
+  });
+  t.check(reseated.every((r) => r.gameNo === 2 && r.at === r.name), `after the rematch every player still sits under their own name (${reseated.map((r) => `${r.name}: seat ${r.seat}`).join(', ')})`);
 
   const errors = [ana, bo, cy].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

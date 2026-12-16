@@ -71,35 +71,62 @@ export default async function marble(t) {
   t.check(true, 'the host picked a 10-round game; the others see it');
   await ana.page.click('[data-testid="lobby-start"]');
   for (const p of [ana, bo, cy]) await p.page.waitForSelector('[data-testid="mb"]');
+  // The room drew a play order at the start and reseated everyone in it: read each person's seat
+  // from their own latest room view (never the join order).
+  const seatOf = (p) => t.lastRoom(p).you;
+  const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
+  t.check(strip.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), `the seat strip lists the players in play order (${strip.join(' ')})`);
+  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the newly drawn play order');
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computer players)');
   t.check((await ana.page.$$('[data-testid^="mb-cell-"]')).length === 32, 'the board has 32 spaces');
   const first = t.lastRoom(ana).game;
   t.check(first.cash.every((c) => c === 1500) && first.rounds === 10, 'everyone starts with 1,500; 10 rounds');
   await t.shot(ana, 'marble-table');
 
-  // Ana's first turn, through the buttons: roll, then deal with the space.
-  await ana.page.click('[data-testid="mb-roll"]');
-  await ana.page.waitForFunction(() => document.querySelector('[data-testid="mb-dice"]')?.dataset.dice !== '');
-  t.check(true, 'Ana rolled the dice');
+  // The first friend to move (whoever the drawn order puts first among the three), through the buttons:
+  // roll, then deal with the space. Computer players ahead of them move on their own.
+  const players = [ana, bo, cy];
+  let deadline = Date.now() + 30000;
+  let roller = null;
+  while (!roller && Date.now() < deadline) {
+    for (const p of players) {
+      const r = t.lastRoom(p);
+      if (r.game.current === r.you && (await p.page.$('[data-testid="mb-roll"]:not([disabled])'))) {
+        roller = p;
+        break;
+      }
+    }
+    if (!roller) await ana.page.waitForTimeout(150);
+  }
+  if (roller) {
+    const rs = seatOf(roller);
+    const before = t.lastRoom(roller).game.log.at(-1)?.n ?? 0;
+    await roller.page.click('[data-testid="mb-roll"]');
+    await roller.page.waitForFunction(() => document.querySelector('[data-testid="mb-dice"]')?.dataset.dice !== '');
+    const until = Date.now() + 10000;
+    while (!t.lastRoom(roller).game.log.some((e) => e.s === rs && e.n > before) && Date.now() < until) await roller.page.waitForTimeout(100);
+    t.check(t.lastRoom(roller).game.log.some((e) => e.s === rs && e.n > before), `${roller.name} rolled the dice on their first turn`);
+  } else t.check(false, 'a friend rolled the dice on their first turn');
 
   // Play until Ana owns a city and it is her move, then mortgage it and offer it to Bo, who accepts.
-  const players = [ana, bo, cy];
-  let deadline = Date.now() + 90000;
+  const A = seatOf(ana);
+  const B = seatOf(bo);
+  deadline = Date.now() + 90000;
   let traded = false;
   while (!traded && Date.now() < deadline) {
     const g = t.lastRoom(ana).game;
-    const mine = g.lands.findIndex((l) => l && l.owner === 0 && l.level === 0);
-    if (g.phase === 'done' && g.current === 0 && mine >= 0 && !g.out[1]) {
-      const cashBefore = g.cash[0];
+    const mine = g.lands.findIndex((l) => l && l.owner === A && l.level === 0);
+    if (g.phase === 'done' && g.current === A && mine >= 0 && !g.out[B]) {
+      const cashBefore = g.cash[A];
       await ana.page.click(`[data-testid="mb-mine-${mine}"]`);
       if (!g.lands[mine].mortgaged) {
         await ana.page.click('[data-testid="mb-mortgage"]');
-        await ana.page.waitForFunction((c) => document.querySelector('[data-testid="mb-cash-0"]').dataset.value !== String(c), cashBefore);
+        await ana.page.waitForFunction(([s, c]) => document.querySelector(`[data-testid="mb-cash-${s}"]`).dataset.value !== String(c), [A, cashBefore]);
         t.check(t.lastRoom(ana).game.lands[mine].mortgaged, 'Ana mortgaged a city from its card and got the cash');
       }
       await ana.page.click('[data-testid="mb-trade"]');
-      await ana.page.click('[data-testid="mb-partner-1"]');
-      const owned = g.lands.flatMap((l, i) => (l && l.owner === 0 ? [i] : []));
+      await ana.page.click(`[data-testid="mb-partner-${B}"]`);
+      const owned = g.lands.flatMap((l, i) => (l && l.owner === A ? [i] : []));
       const chips = await ana.page.$$eval('[data-testid^="mb-give-"]', (els) => els.map((e) => Number(e.dataset.testid.slice(8))));
       t.check(owned.every((c) => chips.includes(c)) && chips.length === owned.length, `the offer form lists every city Ana owns, built ones too (${owned.map((c) => `${c}:${g.lands[c].level}`).join(' ')})`);
       await ana.page.click(`[data-testid="mb-give-${mine}"]`);
@@ -111,9 +138,9 @@ export default async function marble(t) {
       const terms = await bo.page.$eval(`[data-testid="mb-offer"] [data-testid="mb-terms-${mine}"]`, (e) => [e.dataset.level, e.textContent]);
       t.check(terms[0] === '0' && /\D0$/.test(terms[1].trim()), `the offer shows the city's building level and toll (${terms[1]})`);
       await bo.page.click('[data-testid="mb-accept"]');
-      await ana.page.waitForFunction((c) => document.querySelector(`[data-testid="mb-cell-${c}"]`)?.dataset.owner === '1', mine);
+      await ana.page.waitForFunction(([c, b]) => document.querySelector(`[data-testid="mb-cell-${c}"]`)?.dataset.owner === String(b), [mine, B]);
       const after = t.lastRoom(ana).game;
-      t.check(after.lands[mine].owner === 1 && after.lands[mine].mortgaged, 'the trade moved the city (still mortgaged) to Bo');
+      t.check(after.lands[mine].owner === B && after.lands[mine].mortgaged, 'the trade moved the city (still mortgaged) to Bo');
       traded = true;
       break;
     }
@@ -131,8 +158,9 @@ export default async function marble(t) {
   t.check(typeof v.deckCount === 'number' && v.deckCount > 0, 'browsers only see how many cards are left');
 
   // Cy drops mid-game: the table shows Cy away and the computer moves for Cy when the wait runs out.
+  const C = seatOf(cy);
   await cy.page.close();
-  await ana.page.waitForSelector('[data-testid="away-2"]');
+  await ana.page.waitForSelector(`[data-testid="away-${C}"]`);
   t.check(true, 'the table shows Cy as away');
   deadline = Date.now() + 60000;
   const atDrop = t.lastRoom(ana).game.log.at(-1)?.n ?? 0;
@@ -140,7 +168,7 @@ export default async function marble(t) {
   while (Date.now() < deadline) {
     const g = t.lastRoom(ana).game;
     // Something Cy did after leaving (a roll, a payment…), and the turn has moved past Cy.
-    if (g.log.some((e) => e.s === 2 && e.n > atDrop) && g.current !== 2) {
+    if (g.log.some((e) => e.s === C && e.n > atDrop) && g.current !== C) {
       coveredForCy = true;
       break;
     }
@@ -154,8 +182,8 @@ export default async function marble(t) {
   cy.attach(await cy.ctx.newPage());
   await cy.page.goto(`${t.base}/?room=${code}`);
   await cy.page.waitForSelector('[data-testid="mb"]');
-  t.check(t.lastRoom(cy).you === 2, 'Cy came back to the same seat from the room link');
-  await ana.page.waitForSelector('[data-testid="away-2"]', { state: 'detached' });
+  t.check(t.lastRoom(cy).you === C, 'Cy came back to the same seat from the room link');
+  await ana.page.waitForSelector(`[data-testid="away-${C}"]`, { state: 'detached' });
   t.check(true, 'Cy is no longer away');
 
   // Phone width: the board and the controls fit.
@@ -191,11 +219,13 @@ export default async function marble(t) {
   t.check(/wins!|Shared win/.test(heading), `results heading: ${heading}`);
   await t.shot(ana, 'marble-results');
 
-  // Rematch: same seats, a fresh board.
+  // Rematch: the same players (in a newly drawn order), a fresh board.
   await ana.page.click('[data-testid="rematch"]');
-  await bo.page.waitForSelector('[data-testid="mb"][data-round="1"]');
+  for (const p of players) await p.page.waitForSelector('[data-testid="mb"][data-round="1"]');
   const again = t.lastRoom(bo);
   t.check(again.gameNo === 2 && again.game.cash.every((c) => c === 1500) && again.game.lands.every((l) => !l || l.owner === -1), 'the host started a rematch on a fresh board');
+  const named = players.map((p) => [p.name, t.lastRoom(p).seats[seatOf(p)]?.name]);
+  t.check(named.every(([n, s]) => n === s), `after the rematch everyone still sits under their own name (${named.map(([n, s]) => `${n}:${s}`).join(' ')})`);
 
   const errors = [ana, bo, cy].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

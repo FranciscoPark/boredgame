@@ -68,6 +68,18 @@ export interface GameClient<V = any, O = any> {
    * when it comes back. Without it the cue goes by who the game waits for (engine.pending).
    */
   turnOwner?: (view: V) => number | null;
+  /**
+   * The seats in the order they play, for a game that orders the table by its own rule (Dalmuti's
+   * ranks), first player first. Without it the play order is the seat order: the room draws a new
+   * one at every start and seats everyone in it.
+   */
+  playOrder?: (view: V) => number[] | null;
+  /**
+   * Who starts, for a game whose engine picks it at setup while everyone first acts at once
+   * (Avalon's first leader, Just One's first guesser). The "new play order" notice names them and
+   * lists the table from them. Without it the notice goes by the one seat the game waits for, if any.
+   */
+  firstPlayer?: (view: V) => number | null;
 }
 
 export const defineGame = <V, O = any>(client: GameClient<V, O>) => client;
