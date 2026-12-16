@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
 import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, toll, wholeGroup } from './engine.ts';
@@ -6,6 +6,7 @@ import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, TAX, TOLL_M
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
 import { CityFlag, countryName } from './ui/Flag.tsx';
+import { Cash, Fund, Stage, useFx } from './ui/Fx.tsx';
 import { text } from './ui/text.ts';
 import './styles.css';
 
@@ -45,19 +46,20 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
     if (!(mine && (v.phase === 'roll' || v.phase === 'done'))) setTrading(false);
   }, [mine, v.phase]);
   const fmt = (n: number) => money(n, lang);
+  const root = useRef<HTMLDivElement>(null);
+  const fx = useFx(v, me, root, fmt);
 
   return (
-    <div className="mb" data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
+    <div className="mb" ref={root} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
+      <div className="mb-fx" ref={fx.layer} aria-hidden="true" />
       <div className="mb-top">
         <p className="mb-round" data-testid="mb-round">
           {v.rounds ? t('marble.round', { n: v.round, of: v.rounds }) : t('marble.roundOpen', { n: v.round })}
         </p>
-        <p className="mb-fund" data-testid="mb-fund">
-          {t('marble.fund', { a: fmt(v.fund) })}
-        </p>
+        <Fund value={v.fund} t={t} fmt={fmt} />
       </div>
       <div className="mb-wrap">
-        <Board view={v} t={t} lang={lang} selected={sel} target={flying} onSelect={(i) => setSel(sel === i ? null : i)}>
+        <Board view={v} t={t} lang={lang} selected={sel} target={flying} onSelect={(i) => setSel(sel === i ? null : i)} overlay={<Stage deal={fx.deal} wallet={fx.wallet} v={v} t={t} fmt={fmt} />}>
           <Dice dice={v.dice} t={t} />
           {v.log.length > 0 && (
             <p className="mb-last" aria-live="polite" data-testid="mb-last">
@@ -412,7 +414,7 @@ function Ledger({ v, me, t, fmt }: { v: View; me: number; t: T; fmt: (n: number)
                 </span>
               </span>
               <span className="mb-cash">
-                <strong data-testid={`mb-cash-${s}`}>{fmt(v.cash[s])}</strong>
+                <Cash seat={s} value={v.cash[s]} fmt={fmt} />
                 <small>{t('marble.worth', { a: fmt(v.worth[s]) })}</small>
               </span>
             </li>
