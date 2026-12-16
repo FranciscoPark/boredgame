@@ -195,7 +195,7 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View
       if (v.island[me] >= 0) {
         return (
           <>
-            <p className="mb-prompt">{t('marble.p.island', { left: ISLAND_TRIES - v.island[me], a: fmt(ISLAND_FINE) })}</p>
+            <p className="mb-prompt">{t(v.passHolder === me ? 'marble.p.island' : 'marble.p.islandNoPass', { left: ISLAND_TRIES - v.island[me], a: fmt(ISLAND_FINE) })}</p>
             <div className="mb-actions">
               <button className="primary" onClick={() => act({ type: 'roll' })} data-testid="mb-roll">
                 {t('marble.b.rollIsland')}
