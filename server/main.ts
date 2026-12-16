@@ -4,10 +4,10 @@
  */
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { startHost } from './app.ts';
+import { DEFAULT_PORT, startHost } from './app.ts';
 import { loadGames } from './games.ts';
 
-const port = Number(process.env.PORT) || 5173;
+const port = Number(process.env.PORT) || DEFAULT_PORT;
 /** Optional: the pause (ms) before every computer move. */
 const botDelayMs = process.env.BOREDGAME_BOT_DELAY_MS ? Number(process.env.BOREDGAME_BOT_DELAY_MS) : undefined;
 /** Optional: seconds before the computer moves for an away player (default 20). The browser check uses a short one. */
