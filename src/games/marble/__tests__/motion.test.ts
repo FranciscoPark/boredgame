@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pick, seeded } from '../../../core/random.ts';
 import engine, { type State, type View } from '../engine.ts';
 import { CARDS, KEEP_CARDS, PASS_CARD } from '../engine/board.ts';
-import { type Beat, MAX_FRESH, playedCard, readBeat, seenAfter } from '../ui/motion.ts';
+import { type Beat, MAX_FRESH, playedCard, readBeat, seenAfter, splitBeat } from '../ui/motion.ts';
 import { walletLines } from '../ui/Fx.tsx';
 
 /** Plays real games (bots and random legal moves) and hands every consecutive pair of spectator views to `see`. */
@@ -141,5 +141,29 @@ describe('world trader motion: reading the log', () => {
     for (const c of KEEP_CARDS) expect(playedCard({ n: 1, k: `use-${CARDS[c].k}`, s: 0, c: 2 })).toBe(c); // c is not the card here
     expect(playedCard({ n: 1, k: 'use-nothing-like-it', s: 0 })).toBeNull();
     expect(playedCard({ n: 1, k: 'fine', s: 0 })).toBeNull();
+  });
+
+  it('plays trades and money moves at once, and holds what belongs to an arrival for the pawn', () => {
+    const beat: Beat = {
+      deltas: [0, 0],
+      flows: [
+        { from: 0, to: 1, amount: 50, why: 'toll', n: 3, sp: 5 },
+        { from: 'bank', to: 0, amount: 40, why: 'mortgage', n: 4, sp: 7 },
+        { from: 1, to: 0, amount: 30, why: 'trade', n: 5 },
+      ],
+      deals: [
+        { kind: 'buy', n: 6, a: 0, b: -1, toA: [5], toB: [], cash: 100 },
+        { kind: 'refused', n: 7, a: 0, b: 1, toA: [], toB: [], cash: 10 },
+      ],
+      exits: [{ n: 8, s: 1, sp: 8, how: 'double', d: [2, 2] }],
+    };
+    const { now, arrival } = splitBeat(beat);
+    expect(now!.flows.map((f) => f.why)).toEqual(['mortgage', 'trade']);
+    expect(now!.deals.map((d) => d.kind)).toEqual(['refused']);
+    expect(arrival!.flows.map((f) => f.why)).toEqual(['toll']);
+    expect(arrival!.deals.map((d) => d.kind)).toEqual(['buy']);
+    expect(arrival!.exits).toHaveLength(1);
+    expect(splitBeat({ deltas: [], flows: [beat.flows[1]], deals: [] }).arrival).toBeNull();
+    expect(splitBeat({ deltas: [], flows: [beat.flows[0]], deals: [] }).now).toBeNull();
   });
 });

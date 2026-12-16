@@ -252,3 +252,28 @@ export function readBeat(prev: View | null, next: View, seen: number): Beat | nu
   if (!flows.length && !deals.length && !exits.length && !plays.length) return null;
   return { flows, deals, deltas, exits, plays, cleared };
 }
+
+/** Money that does not come from landing somewhere: it plays at once, even while a pawn is walking. */
+const OFF_BOARD: ReadonlySet<Why> = new Set(['trade', 'mortgage', 'sell', 'redeem']);
+
+/**
+ * A beat in two parts: what plays at once (trades, a declined offer, mortgages, selling and lifting
+ * a mortgage) and what belongs to an arrival (tolls, taxes, a purchase and its deed, golden key money,
+ * salary, an island exit, a bankruptcy), which the screen holds until the pawn has arrived.
+ * Either part is null when empty.
+ */
+export function splitBeat(b: Beat): { now: Beat | null; arrival: Beat | null } {
+  const nowFlows = b.flows.filter((f) => OFF_BOARD.has(f.why));
+  const nowDeals = b.deals.filter((d) => d.kind === 'trade' || d.kind === 'refused');
+  const now: Beat = { flows: nowFlows, deals: nowDeals, deltas: b.deltas };
+  const arrival: Beat = {
+    flows: b.flows.filter((f) => !OFF_BOARD.has(f.why)),
+    deals: b.deals.filter((d) => !nowDeals.includes(d)),
+    deltas: b.deltas,
+    exits: b.exits,
+    plays: b.plays,
+    cleared: b.cleared,
+  };
+  const empty = (x: Beat) => !x.flows.length && !x.deals.length && !x.exits?.length && !x.plays?.length && !x.cleared?.length;
+  return { now: empty(now) ? null : now, arrival: empty(arrival) ? null : arrival };
+}

@@ -3,7 +3,8 @@
  * toast for the viewer's own money, cash figures that count, and a signing card for purchases and
  * trades, a refused card for a declined offer, a bankruptcy card with the lost cities clearing off the
  * board, and a tag by the island when a player gets off it (a kept golden key flipping out when they
- * play one). Everything is decoration on top of the screen (pointer-events: none, aria-hidden): play never
+ * play one). What belongs to an arrival (a toll, a purchase, golden key money, a bankruptcy) waits until
+ * the pawn has walked there (ui/Tokens.tsx: data-moving, then mb-settled); the rest plays at once. Everything is decoration on top of the screen (pointer-events: none, aria-hidden): play never
  * waits for it. It is driven by the log lines in each new view (ui/motion.ts), so players and spectators
  * see the same thing, and nothing replays on load or reconnect.
  */
@@ -14,7 +15,8 @@ import { BANK, type View } from '../engine.ts';
 import { BOARD, FUND, MAX_LEVEL } from '../engine/board.ts';
 import { spaceName } from './Board.tsx';
 import { CityFlag } from './Flag.tsx';
-import { type Beat, type Cleared, type Deal, type ExitHow, type Flow, type Party, readBeat, seenAfter } from './motion.ts';
+import { type Beat, type Cleared, type Deal, type ExitHow, type Flow, type Party, readBeat, seenAfter, splitBeat } from './motion.ts';
+import { GLIDE_MS, ROLL_MS, WALK_MS, plan } from './walk.ts';
 
 /** How long a signing card stays (ms); the CSS timeline in styles.css fits inside it. */
 export const DEAL_MS = 2800;
@@ -26,6 +28,8 @@ export const dealLife = (d: Deal) => (d.kind === 'refused' ? REFUSED_MS : d.kind
 const CLEAR_AT = 380;
 const CLEAR_RUN = 1300;
 const MARK_MS = 1700;
+/** The longest a move plays (dice, a walk, two glides) and a margin: arrival effects never wait longer for mb-settled. */
+export const ARRIVAL_WAIT_MS = ROLL_MS + WALK_MS + 2 * GLIDE_MS + 300;
 const KEY_MARK_MS = 2100;
 const FLIGHT_MS = 680;
 const WALLET_MS = 2600;
@@ -82,6 +86,8 @@ export function useFx(v: View, me: number, root: RefObject<HTMLElement | null>, 
   const [wallet, setWallet] = useState<WalletLine[]>([]);
   const [marks, setMarks] = useState<Mark[]>([]);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  /** Arrival effects waiting for mb-settled (unhooked on unmount). */
+  const waits = useRef(new Set<() => void>());
   const later = (fn: () => void, ms: number) => {
     const id = setTimeout(() => {
       timers.current.delete(id);
@@ -91,7 +97,12 @@ export function useFx(v: View, me: number, root: RefObject<HTMLElement | null>, 
   };
   useEffect(() => {
     const all = timers.current;
-    return () => all.forEach(clearTimeout);
+    const board = root.current?.querySelector('[data-testid="mb-board"]');
+    const pending = waits.current;
+    return () => {
+      all.forEach(clearTimeout);
+      for (const w of pending) board?.removeEventListener('mb-settled', w);
+    };
   }, []);
 
   useEffect(() => {
@@ -102,6 +113,32 @@ export function useFx(v: View, me: number, root: RefObject<HTMLElement | null>, 
     const beat = readBeat(before, v, last);
     // A hidden tab would bank every effect and play them all at once on return: drop them instead.
     if (!beat || (typeof document !== 'undefined' && document.hidden)) return;
+    // What belongs to an arrival waits while a pawn walks (the board carries data-moving, set by the pawn
+    // layer before this effect runs) until the board says mb-settled, or a timeout if it never does.
+    const { now, arrival } = splitBeat(beat);
+    // A new move finishes the one playing at once (the pawn layer jumps it to its end without mb-settled):
+    // what waited for that one plays now, before this beat.
+    if (before && plan(before.pos, v, last).hops.length) for (const w of [...waits.current]) w();
+    if (now) play(now);
+    if (!arrival) return;
+    const board = root.current?.querySelector<HTMLElement>('[data-testid="mb-board"]');
+    if (!board?.hasAttribute('data-moving') || reduced()) return play(arrival);
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      board.removeEventListener('mb-settled', go);
+      waits.current.delete(go);
+      play(arrival);
+    };
+    board.addEventListener('mb-settled', go);
+    waits.current.add(go);
+    later(go, ARRIVAL_WAIT_MS);
+  }, [v]);
+
+  /** Coins, popups, marks, cards and toasts for one beat, from where the pawns stand now. */
+  function play(beat: Beat) {
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (layer.current && root.current) {
       fly(layer.current, root.current, beat, me, fmt, reduced());
       if (beat.cleared?.length) clear(layer.current, beat.cleared, reduced());
@@ -118,7 +155,7 @@ export function useFx(v: View, me: number, root: RefObject<HTMLElement | null>, 
       setWallet((w) => [...w, ...lines].slice(-3));
       later(() => setWallet((w) => w.filter((x) => !lines.includes(x))), WALLET_MS);
     }
-  }, [v]);
+  }
 
   const head = deals[0];
   useEffect(() => {
@@ -135,6 +172,8 @@ export function useFx(v: View, me: number, root: RefObject<HTMLElement | null>, 
 interface Pt {
   x: number;
   y: number;
+  /** The party it marks (for tests). */
+  key?: string;
 }
 
 function anchor(root: HTMLElement, box: DOMRect, p: Party): Pt | null {
@@ -147,7 +186,7 @@ function anchor(root: HTMLElement, box: DOMRect, p: Party): Pt | null {
   if (!el) return null;
   const r = el.getBoundingClientRect();
   if (!r.width && !r.height) return null;
-  return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
+  return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top, key: String(p) };
 }
 
 /** 1 coin for small sums, up to 5 for big ones. */
@@ -279,6 +318,7 @@ function coins(layer: HTMLElement, a: Pt, b: Pt, amount: number, delay: number) 
 function popup(layer: HTMLElement, at: Pt, row: number, amount: number, fmt: (n: number) => string, mine: boolean, fund: boolean, delay: number, still: boolean) {
   const el = document.createElement('span');
   el.className = `mb-pop ${amount > 0 ? 'up' : 'down'}${mine ? ' me' : ''}${fund ? ' fund' : ''}`;
+  el.dataset.at = at.key;
   el.textContent = `${amount > 0 ? '+' : '−'}${fmt(Math.abs(amount))}`;
   el.style.left = `${at.x}px`;
   el.style.top = `${at.y - row * 22}px`;
