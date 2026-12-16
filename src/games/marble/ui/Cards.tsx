@@ -3,6 +3,7 @@ import type { T } from '../../../ui/i18n.ts';
 import { type View, toll, tollNow, useError } from '../engine.ts';
 import { BOARD, CARDS, COUPON_CARD, KEEP_CARDS, MILES_CARD, PASS_CARD, SHIELD_CARD } from '../engine/board.ts';
 import { spaceName } from './Board.tsx';
+import { CityFlag } from './Flag.tsx';
 import './cards.css';
 
 /**
@@ -62,6 +63,7 @@ export function CardChoice({ v, t, fmt, act }: { v: View; t: T; fmt: (n: number)
         {p.options.map((o, i) => (
           <button key={o} type="button" className={city || k === 'swap' ? `mb-chip ${o < 0 ? '' : 'on-pick'}` : i === 0 ? 'primary' : ''} onClick={() => act({ type: 'choose', pick: o })} data-testid={`mb-choose-${o}`}>
             {city && <span className={`mb-swatch g${BOARD[o].group}`} />}
+            {city && <CityFlag i={o} t={t} />}
             {k === 'swap' && o >= 0 && <i className={`mb-pawn seat-${o}`}>{o + 1}</i>}
             {label(o)}
           </button>
@@ -133,6 +135,7 @@ export function KeptCards({ v, me, mine, sel, t, act, onAim }: { v: View; me: nu
                 data-testid={`mb-coupon-${c}`}
               >
                 <span className={`mb-swatch g${BOARD[c].group}`} />
+                <CityFlag i={c} t={t} />
                 {spaceName(c, t)}
                 <small>→ {t(`marble.lv${v.lands[c]!.level + 1}`)}</small>
               </button>
