@@ -631,3 +631,385 @@
 .mb button:disabled {
   cursor: not-allowed;
 }
+
+/* ---------------------------------------------------------------- motion: money and deals (ui/Fx.tsx, ui/motion.ts)
+ * Decoration only: nothing here takes a click (pointer-events: none) and the log says the same in words.
+ * Colours come from the theme tokens, so every theme (and any later one) keeps its own look. */
+.mb {
+  position: relative;
+  --mb-coin: color-mix(in oklab, var(--color-accent) 45%, #e9b72c);
+  --mb-coin-edge: color-mix(in oklab, var(--mb-coin) 55%, var(--color-ink));
+}
+.mb-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 20;
+}
+.mb-coin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  border: 2px solid var(--mb-coin-edge);
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--mb-coin) 40%, #fff) 0 22%, var(--mb-coin) 48%);
+  box-shadow:
+    inset 0 0 0 3px color-mix(in oklab, var(--mb-coin) 80%, var(--color-ink)),
+    0 2px 4px color-mix(in oklab, var(--color-ink) 35%, transparent);
+  will-change: transform, opacity;
+}
+.mb-coin.still {
+  position: static;
+  flex: none;
+  margin: 0;
+  width: 1.1em;
+  height: 1.1em;
+}
+.mb-pop {
+  position: absolute;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  border: var(--rule-hair) solid color-mix(in oklab, var(--color-ink) 40%, transparent);
+  font-family: var(--font-figure);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: var(--shadow-face);
+  will-change: transform, opacity;
+}
+.mb-pop.up {
+  background: var(--color-good);
+  color: var(--color-good-ink);
+}
+.mb-pop.down {
+  background: var(--color-bad);
+  color: var(--color-bad-ink);
+}
+.mb-pop.fund {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+.mb-pop.me {
+  font-size: var(--text-md);
+  padding: 2px 10px;
+  outline: 2px solid var(--color-card);
+}
+
+/* The ledger figure counts; the change shows above it for a moment. */
+.mb-cash-fig {
+  position: relative;
+  transition: color var(--dur-short) var(--ease-out);
+}
+.mb-cash-fig.up {
+  color: var(--color-good);
+}
+.mb-cash-fig.down {
+  color: var(--color-bad);
+}
+.mb-delta {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  font-size: var(--text-xs);
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: mb-delta 1.5s var(--ease-out) forwards;
+}
+@keyframes mb-delta {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  15%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Over the board centre: the wallet toast and the signing card. */
+.mb-stage {
+  grid-row: 2 / 9;
+  grid-column: 2 / 9;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.mb-wallet {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  z-index: 1;
+}
+.mb-wallet-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 12px 3px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  color: var(--color-ink);
+  border: 2px solid var(--tone);
+  box-shadow: var(--shadow-card);
+  font-size: clamp(0.6875rem, 2.3cqi, 0.9rem);
+  font-weight: 700;
+  animation: mb-wallet 2.6s var(--ease-out) forwards;
+}
+.mb-wallet-line.up {
+  --tone: var(--color-good);
+}
+.mb-wallet-line.down {
+  --tone: var(--color-bad);
+}
+.mb-wallet-line strong {
+  font-family: var(--font-figure);
+  font-size: clamp(0.95rem, 4cqi, 1.45rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+}
+.mb-wallet-line span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes mb-wallet {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.9);
+  }
+  8% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.04);
+  }
+  14%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.mb-deed {
+  --stamp-at: 760ms;
+  position: relative;
+  display: grid;
+  gap: clamp(2px, 1cqi, 6px);
+  justify-items: center;
+  width: min(92%, 320px);
+  padding: clamp(6px, 2.4cqi, 14px) clamp(8px, 3cqi, 16px);
+  overflow: hidden;
+  border: var(--rule-hair) solid var(--color-face-edge);
+  border-radius: var(--radius-face);
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+  font-size: clamp(0.6875rem, 2.2cqi, 0.875rem);
+  animation:
+    mb-deed-in 240ms var(--ease-out) both,
+    mb-deed-out 240ms ease-in calc(var(--life, 2800ms) - 260ms) forwards;
+}
+.mb-deed.trade {
+  --stamp-at: 1120ms;
+}
+.mb-deed > .mb-band {
+  height: clamp(6px, 2cqi, 12px);
+  margin: calc(clamp(6px, 2.4cqi, 14px) * -1) calc(clamp(8px, 3cqi, 16px) * -1) 0;
+  width: calc(100% + 2 * clamp(8px, 3cqi, 16px));
+}
+.mb-deed-kicker {
+  font-size: 0.85em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.mb-deed h4 {
+  font-size: clamp(0.95rem, 4.4cqi, 1.5rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.mb-deed h4 small {
+  font-family: var(--font-figure);
+  font-size: 0.6em;
+  color: var(--color-muted);
+}
+.mb-deed-terms {
+  font-family: var(--font-figure);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mb-deed-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(4px, 1.6cqi, 10px);
+  width: 100%;
+}
+.mb-deed-side {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  justify-items: center;
+  min-width: 0;
+}
+.mb-deed-gets {
+  font-weight: 700;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.mb-deed .mb-chips {
+  justify-content: center;
+  gap: 3px;
+}
+.mb .mb-deed .mb-chip {
+  min-height: 0;
+  padding: 1px 6px;
+  font-size: 0.9em;
+}
+.mb-deed-sigs {
+  display: flex;
+  justify-content: center;
+  gap: clamp(8px, 4cqi, 24px);
+  width: 100%;
+}
+.mb-sig {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  flex: 0 1 46%;
+}
+.mb-sig svg {
+  width: 100%;
+  max-width: 130px;
+  height: auto;
+  border-bottom: var(--rule-hair) solid var(--color-rule-2);
+}
+.mb-sig path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--seat) 70%, var(--color-ink));
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mb-sign 520ms ease-in-out calc(200ms + var(--step, 0) * 440ms) forwards;
+}
+.mb-sig small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85em;
+  color: var(--color-muted);
+}
+.mb-stamp {
+  position: absolute;
+  right: 6%;
+  bottom: 10%;
+  padding: 2px 8px;
+  border: 3px double var(--color-bad);
+  border-radius: 6px;
+  color: var(--color-bad);
+  background: color-mix(in oklab, var(--color-card) 70%, transparent);
+  font-family: var(--font-display);
+  font-size: clamp(0.8rem, 3.6cqi, 1.25rem);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  rotate: -14deg;
+  opacity: 0;
+  animation: mb-stamp 300ms cubic-bezier(0.2, 1.5, 0.4, 1) var(--stamp-at) forwards;
+}
+@keyframes mb-deed-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92) rotate(-2deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mb-deed-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+@keyframes mb-sign {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mb-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Reduced motion: no flying, no drawing; the card and the toast simply appear and go. */
+@media (prefers-reduced-motion: reduce) {
+  .mb-deed,
+  .mb-wallet-line,
+  .mb-delta {
+    animation: none;
+  }
+  .mb-sig path,
+  .mb-stamp {
+    animation-delay: 0s !important;
+  }
+}
+@media (max-width: 560px) {
+  /* On a phone the board may be scrolled away while you use the controls: your own money shows at the foot of the screen. */
+  .mb-wallet {
+    position: fixed;
+    top: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 32px);
+  }
+  .mb-deed {
+    max-height: 100%;
+  }
+  .mb-coin {
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+  }
+  .mb-deed-sigs small {
+    display: none;
+  }
+}

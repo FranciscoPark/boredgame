@@ -49,7 +49,7 @@ function Pips({ land, t }: { land: Land; t: T }) {
   );
 }
 
-export function Board({ view, t, lang, selected, target, onSelect, children }: { view: View; t: T; lang: string; selected: number | null; target: boolean; onSelect: (i: number) => void; children: ReactNode }) {
+export function Board({ view, t, lang, selected, target, onSelect, children, overlay }: { view: View; t: T; lang: string; selected: number | null; target: boolean; onSelect: (i: number) => void; children: ReactNode; overlay?: ReactNode }) {
   return (
     <div className={`mb-board ${target ? 'targeting' : ''}`} aria-label={t('marble.board')} data-testid="mb-board">
       {Array.from({ length: SPACES }, (_, i) => {
@@ -106,6 +106,7 @@ export function Board({ view, t, lang, selected, target, onSelect, children }: {
         );
       })}
       <div className="mb-center">{children}</div>
+      {overlay}
     </div>
   );
 }

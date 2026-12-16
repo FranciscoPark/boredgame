@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { pick, seeded } from '../../../core/random.ts';
+import engine, { type State, type View } from '../engine.ts';
+import { type Beat, MAX_FRESH, readBeat, seenAfter } from '../ui/motion.ts';
+import { walletLines } from '../ui/Fx.tsx';
+
+/** Plays real games (bots and random legal moves) and hands every consecutive pair of spectator views to `see`. */
+function play(games: number, see: (prev: View, next: View, beat: Beat | null) => void) {
+  const random = seeded('fx');
+  const ctx = () => ({ random, now: 0 });
+  for (let g = 0; g < games; g++) {
+    const n = 2 + (g % 4);
+    let s: State = engine.setup(
+      Array.from({ length: n }, (_, i) => ({ name: `P${i}`, isBot: true })),
+      { rounds: 0 },
+      ctx(),
+    );
+    let prev = engine.view(s, -1);
+    for (let step = 0; step < 4000 && !engine.result(s); step++) {
+      const seat = engine.pending(s)[0];
+      const legal = engine.legalActions!(s, seat);
+      const a = random() < 0.5 ? engine.bot(s, seat, ctx()) : pick(random, legal);
+      const out = engine.act(s, seat, a, ctx());
+      if (!out.ok) continue;
+      s = out.state;
+      const next = engine.view(s, -1);
+      see(prev, next, readBeat(prev, next, seenAfter(prev)));
+      prev = next;
+    }
+  }
+}
+
+describe('world trader motion: reading the log', () => {
+  it('every cash change on screen comes with flows that add up to it, and nothing else moves', () => {
+    const kinds = new Set<string>();
+    let beats = 0;
+    play(60, (prev, next, beat) => {
+      const fresh = next.log.filter((e) => e.n > seenAfter(prev)).length;
+      const deltas = next.cash.map((c, i) => c - prev.cash[i]);
+      if (!beat) {
+        // Nothing is skipped silently: a step with no beat moved no money (or was a burst too big to show).
+        if (fresh <= MAX_FRESH) expect(deltas.every((d) => d === 0)).toBe(true);
+        return;
+      }
+      beats += 1;
+      expect(beat.deltas).toEqual(deltas);
+      const net = next.cash.map(() => 0);
+      let fund = 0;
+      for (const f of beat.flows) {
+        expect(f.amount).toBeGreaterThan(0);
+        kinds.add(f.why);
+        if (typeof f.from === 'number') net[f.from] -= f.amount;
+        if (typeof f.to === 'number') net[f.to] += f.amount;
+        if (f.from === 'fund') fund -= f.amount;
+        if (f.to === 'fund') fund += f.amount;
+      }
+      expect(net).toEqual(deltas);
+      expect(fund).toBe(next.fund - prev.fund);
+      for (const d of beat.deals) {
+        kinds.add(`deal-${d.kind}`);
+        for (const c of d.toA) expect(next.lands[c]!.owner).toBe(d.a);
+        for (const c of d.toB) expect(next.lands[c]!.owner).toBe(d.b);
+        if (d.kind === 'trade') expect(d.toA.length + d.toB.length).toBeGreaterThan(0);
+      }
+    });
+    expect(beats).toBeGreaterThan(100);
+    for (const k of ['salary', 'buy', 'build', 'toll', 'tax', 'card', 'fund', 'fine', 'deal-buy', 'deal-trade', 'bankrupt']) expect(kinds, k).toContain(k);
+  }, 120_000);
+
+  it('the first view, a rematch, a gap and a burst show nothing (old events never replay)', () => {
+    const random = seeded('fx-replay');
+    const ctx = () => ({ random, now: 0 });
+    let s: State = engine.setup(
+      ['A', 'B'].map((name) => ({ name, isBot: true })),
+      { rounds: 0 },
+      ctx(),
+    );
+    const views: View[] = [engine.view(s, -1)];
+    while (views.at(-1)!.log.length < 14) {
+      const seat = engine.pending(s)[0];
+      const out = engine.act(s, seat, engine.bot(s, seat, ctx()), ctx());
+      if (out.ok) views.push(engine.view((s = out.state), -1));
+    }
+    const last = views.at(-1)!;
+    expect(readBeat(null, last, 0)).toBeNull(); // loading the room mid-game
+    expect(readBeat(views[0], last, seenAfter(last))).toBeNull(); // nothing newer than what was seen
+    expect(readBeat(last, views[0], seenAfter(last))).toBeNull(); // a rematch starts the log over
+    const gap = { ...last, log: last.log.slice(-3) };
+    expect(readBeat(views[0], gap, gap.log[0].n - 2)).toBeNull(); // lines lost in between
+    const burst = { ...last, cash: last.cash.map((c) => c + 1) };
+    expect(readBeat(views[0], burst, seenAfter(views[0]))).toBeNull(); // coming back after a disconnect
+  });
+
+  it("sums the viewer's own money per reason for the wallet toast", () => {
+    const beat: Beat = {
+      deltas: [40, -20, -20],
+      deals: [],
+      flows: [
+        { from: 1, to: 0, amount: 20, why: 'birthday', n: 5 },
+        { from: 2, to: 0, amount: 20, why: 'birthday', n: 6 },
+      ],
+    };
+    expect(walletLines(beat, 0).map((l) => [l.amount, l.why, l.other])).toEqual([
+      [20, 'birthday', 1],
+      [20, 'birthday', 2],
+    ]);
+    expect(walletLines(beat, 1).map((l) => l.amount)).toEqual([-20]);
+    expect(walletLines(beat, -1)).toEqual([]);
+  });
+});
