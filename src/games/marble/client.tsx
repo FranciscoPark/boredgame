@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
-import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, toll, tollNow, wholeGroup } from './engine.ts';
-import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll, mortgageValue, redeemCost, sellValue } from './engine/board.ts';
+import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
+import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, SHIELD_CARD, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll, mortgageValue, redeemCost, sellValue } from './engine/board.ts';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
 import { CardChoice, Festivals, KeptCards, KeptTags, KeyReveal } from './ui/Cards.tsx';
@@ -284,13 +284,20 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View
       const owed = v.debts.filter((x) => x.from === me).reduce((a, x) => a + x.amount, 0);
       const can = liquidation({ cash: v.cash, lands: v.lands }, me);
       const broke = can < owed;
+      // A toll the VIP pass can waive: the pass comes first, ahead of paying or going bankrupt.
+      const shield = !useError(v, me, SHIELD_CARD, undefined);
       return (
         <>
-          <p className="mb-prompt">{broke ? t('marble.p.broke', { a: fmt(can) }) : t(cash >= d.amount ? 'marble.p.debtWaive' : 'marble.p.debt', { a: fmt(d.amount), to: creditor(d.to, v, t) })}</p>
+          <p className="mb-prompt">{shield ? t('marble.p.debtWaive', { a: fmt(d.amount), to: creditor(d.to, v, t) }) : broke ? t('marble.p.broke', { a: fmt(can) }) : t('marble.p.debt', { a: fmt(d.amount), to: creditor(d.to, v, t) })}</p>
           {!broke && <p className="hint">{t('marble.p.debtCan', { a: fmt(can) })}</p>}
           <div className="mb-actions">
+            {shield && (
+              <button className="primary" onClick={() => act({ type: 'use', card: SHIELD_CARD })} data-testid="mb-use-shield">
+                {t('marble.b.useShield')}
+              </button>
+            )}
             {!broke && (
-              <button className="primary" disabled={cash < d.amount} onClick={() => act({ type: 'pay' })} data-testid="mb-pay">
+              <button className={shield ? '' : 'primary'} disabled={cash < d.amount} onClick={() => act({ type: 'pay' })} data-testid="mb-pay">
                 {t('marble.b.pay', { a: fmt(d.amount) })}
               </button>
             )}

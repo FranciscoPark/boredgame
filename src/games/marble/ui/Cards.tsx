@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { T } from '../../../ui/i18n.ts';
 import { type View, toll, tollNow, useError } from '../engine.ts';
-import { BOARD, CARDS, COUPON_CARD, KEEP_CARDS, MILES_CARD, PASS_CARD, SHIELD_CARD } from '../engine/board.ts';
+import { BOARD, CARDS, COUPON_CARD, KEEP_CARDS, MILES_CARD, PASS_CARD } from '../engine/board.ts';
 import { spaceName } from './Board.tsx';
 import { CityFlag } from './Flag.tsx';
 import './cards.css';
@@ -74,7 +74,7 @@ export function CardChoice({ v, t, fmt, act }: { v: View; t: T; fmt: (n: number)
 }
 
 /**
- * Your kept cards and when you can play them: the VIP pass on a toll you owe, the builder's coupon
+ * Your kept cards and when you can play them (the VIP pass is offered with the debt controls): the builder's coupon
  * (then a city), the air miles before you roll (then a space on the board, as at the world tour).
  */
 export function KeptCards({ v, me, mine, sel, t, act, onAim }: { v: View; me: number; mine: boolean; sel: number | null; t: T; act: (a: unknown) => void; onAim: (on: boolean) => void }) {
@@ -82,7 +82,6 @@ export function KeptCards({ v, me, mine, sel, t, act, onAim }: { v: View; me: nu
   const hand = (me >= 0 && v.hands?.[me]) || [];
   const myTurn = mine && v.current === me && (v.phase === 'roll' || v.phase === 'done');
   // The engine's own rule for each card, so the buttons never offer what it would refuse.
-  const canShield = mine && !useError(v, me, SHIELD_CARD, undefined);
   const coupons = mine ? v.lands.flatMap((_, i) => (!useError(v, me, COUPON_CARD, i) ? [i] : [])) : [];
   const canMiles = mine && !useError(v, me, MILES_CARD, (v.pos[me] + 1) % v.lands.length);
   const live = (mode === 'coupon' && coupons.length > 0) || (mode === 'miles' && canMiles) ? mode : null;
@@ -103,11 +102,6 @@ export function KeptCards({ v, me, mine, sel, t, act, onAim }: { v: View; me: nu
         ))}
       </div>
       <div className="mb-actions">
-        {canShield && (
-          <button className="primary" onClick={() => act({ type: 'use', card: SHIELD_CARD })} data-testid="mb-use-shield">
-            {t('marble.b.useShield')}
-          </button>
-        )}
         {coupons.length > 0 && live !== 'coupon' && (
           <button onClick={() => setMode('coupon')} data-testid="mb-use-coupon">
             {t('marble.b.useCoupon')}

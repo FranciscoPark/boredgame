@@ -300,16 +300,25 @@ describe('the newer cards and the contract', () => {
 });
 
 describe('review follow-ups', () => {
-  it('a game saved before the newer cards is upgraded: the missing fields and the 16 new cards join the deck', () => {
-    const s = game(3) as Partial<State> & State;
-    const old = { ...s, deck: s.deck.filter((c) => c < 16) } as Record<string, unknown>;
-    delete old.hands;
-    delete old.festival;
-    delete old.pick;
-    const v = engine.view(old as unknown as State, 0);
-    expect(v.hands).toEqual([[], [], []]);
-    expect(engine.check!(old as unknown as State)).toBeNull();
-    expect(play(old as unknown as State, 0, { type: 'roll' }).phase).not.toBe('over');
+  it('a game saved before the newer cards is upgraded: the new fields at once, the 16 new cards shuffled in on the first move', () => {
+    const saved = () => {
+      const s = game(3);
+      const old = { ...s, deck: s.deck.filter((c) => c < 16) } as Record<string, unknown>;
+      delete old.hands;
+      delete old.festival;
+      delete old.pick;
+      return old as unknown as State;
+    };
+    const v = engine.view(saved(), 0); // a view needs no randomness: fields only
+    expect([v.hands, v.festival, v.pick, v.deckCount]).toEqual([[[], [], []], [], null, 16]);
+    const orders = ['a', 'b', 'c'].map((seed) => {
+      const s = play(saved(), 0, { type: 'roll' }, { random: seeded(seed), now: 0 });
+      return [...s.deck, ...(s.passHolder >= 0 ? [-1] : []), ...s.hands.flat().map(() => -1)];
+    });
+    for (const deck of orders) expect(deck).toHaveLength(CARDS.length); // play() also runs engine.check: no card lost or doubled
+    // Not simply appended in id order: the new cards are spread through the deck, differently each time.
+    for (const deck of orders) expect(deck.slice(-16)).not.toEqual(Array.from({ length: 16 }, (_, i) => 16 + i));
+    expect(new Set(orders.map((d) => d.join())).size).toBe(3);
   });
 
   it('a festival ends when its city is traded away (and does not return with it)', () => {

@@ -635,7 +635,7 @@ const engine: GameEngine<State, Action, View, Options> = {
   },
 
   act(state, seat, action, ctx) {
-    upgrade(state);
+    upgrade(state, ctx.random);
     if (!engine.pending(state).includes(seat)) return err('not-your-turn');
     const a = action as Partial<Action> & Record<string, unknown>;
     if (!a || typeof a !== 'object' || Array.isArray(a) || typeof a.type !== 'string') return err('bad-action');
@@ -1178,13 +1178,19 @@ export function botMove(s: State, seat: number): Action {
 /* ---------------------------------------------------------------- golden key cards 16..31: the newer kinds */
 
 /** A game saved before the newer cards (a room restored from disk): add their fields and the cards missing from the deck. */
-function upgrade(s: State): State {
-  if (s.hands) return s;
-  s.hands = s.names.map(() => []);
-  s.festival = [];
-  s.pick = null;
-  const have = new Set([...s.deck, ...(s.passHolder >= 0 ? [PASS_CARD] : [])]);
-  s.deck = [...s.deck, ...CARDS.map((_, i) => i).filter((i) => !have.has(i))];
+function upgrade(s: State, random?: () => number): State {
+  if (!s.hands) {
+    s.hands = s.names.map(() => []);
+    s.festival = [];
+    s.pick = null;
+  }
+  // The new cards join the deck only with the server's randomness (on the first move), shuffled in with
+  // the rest, so nobody can work out the next draws from the source.
+  if (random) {
+    const have = new Set([...s.deck, ...(s.passHolder >= 0 ? [PASS_CARD] : []), ...s.hands.flat()]);
+    const missing = CARDS.map((_, i) => i).filter((i) => !have.has(i));
+    if (missing.length) s.deck = shuffle(random, [...s.deck, ...missing]);
+  }
   return s;
 }
 
