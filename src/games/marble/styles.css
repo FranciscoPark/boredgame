@@ -443,6 +443,52 @@
   background: var(--g);
   flex: none;
 }
+/* Country flags (ui/Flag.tsx): inline SVG on a 3:2 box in the flags' own colours, so they read the same in every theme. */
+.mb .mb-fl {
+  display: inline-block;
+  flex: none;
+  width: auto;
+  height: 0.85em;
+  aspect-ratio: 3 / 2;
+  vertical-align: -0.08em;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-face-ink) 30%, transparent);
+}
+/* On a board space the flag sits on the colour band, sized with the board so it never moves the code or price. */
+.mb .mb-cell .mb-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mb .mb-cell .mb-fl {
+  height: clamp(7px, 2.3cqi, 15px);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-face-ink) 45%, transparent);
+}
+/* The side columns' spaces are wide and short: their band is too thin for a flag, so it goes beside the code, on the board's outer edge. */
+.mb .mb-cell:is(.side-l, .side-r) .mb-fl {
+  position: absolute;
+  top: max(2px, 18%);
+  height: clamp(6px, calc(2.6cqi - 3px), 14px);
+}
+.mb .mb-cell.side-l .mb-fl {
+  left: 1px;
+}
+.mb .mb-cell.side-r .mb-fl {
+  right: 1px;
+}
+.mb .mb-chip .mb-fl {
+  height: 12px;
+}
+.mb-prompt .mb-fl,
+.mb-last .mb-fl,
+.mb-card h3 .mb-fl {
+  margin-right: 0.3em;
+}
+.mb-card h3 .mb-country {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
 .mb-ledger ol {
   list-style: none;
   padding: 0;

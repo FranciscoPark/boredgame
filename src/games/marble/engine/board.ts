@@ -17,44 +17,46 @@ export interface Space {
   price?: number;
   /** Cities: the cost of one building step. */
   house?: number;
+  /** Cities: the ISO 3166-1 alpha-2 code of the country the city is in (its flag, `marble.country.<code>`). */
+  country?: string;
 }
 
-const city = (code: string, group: number, price: number, house: number): Space => ({ kind: 'city', code, group, price, house });
+const city = (code: string, group: number, price: number, house: number, country: string): Space => ({ kind: 'city', code, group, price, house, country });
 
 /** Spaces 0..31 clockwise from Start. Corners at 0, 8, 16, 24. */
 export const BOARD: Space[] = [
   { kind: 'start' },
-  city('HAN', 0, 60, 50),
+  city('HAN', 0, 60, 50, 'VN'),
   { kind: 'key' },
-  city('LIM', 0, 60, 50),
-  city('NBO', 1, 100, 50),
-  city('UIO', 1, 100, 50),
+  city('LIM', 0, 60, 50, 'PE'),
+  city('NBO', 1, 100, 50, 'KE'),
+  city('UIO', 1, 100, 50, 'EC'),
   { kind: 'key' },
-  city('TUN', 1, 120, 50),
+  city('TUN', 1, 120, 50, 'TN'),
   { kind: 'island' },
-  city('OPO', 2, 140, 100),
-  city('KRK', 2, 140, 100),
-  city('RIX', 2, 160, 100),
+  city('OPO', 2, 140, 100, 'PT'),
+  city('KRK', 2, 140, 100, 'PL'),
+  city('RIX', 2, 160, 100, 'LV'),
   { kind: 'key' },
-  city('OSL', 3, 180, 100),
-  city('DUB', 3, 180, 100),
-  city('VIE', 3, 200, 100),
+  city('OSL', 3, 180, 100, 'NO'),
+  city('DUB', 3, 180, 100, 'IE'),
+  city('VIE', 3, 200, 100, 'AT'),
   { kind: 'fund' },
-  city('YUL', 4, 220, 150),
-  city('KIX', 4, 220, 150),
+  city('YUL', 4, 220, 150, 'CA'),
+  city('KIX', 4, 220, 150, 'JP'),
   { kind: 'key' },
-  city('MEL', 4, 240, 150),
-  city('DXB', 5, 260, 150),
-  city('YYZ', 5, 260, 150),
-  city('BCN', 5, 280, 150),
+  city('MEL', 4, 240, 150, 'AU'),
+  city('DXB', 5, 260, 150, 'AE'),
+  city('YYZ', 5, 260, 150, 'CA'),
+  city('BCN', 5, 280, 150, 'ES'),
   { kind: 'tour' },
-  city('MUC', 6, 300, 200),
-  city('ZRH', 6, 300, 200),
+  city('MUC', 6, 300, 200, 'DE'),
+  city('ZRH', 6, 300, 200, 'CH'),
   { kind: 'tax' },
-  city('SHA', 6, 320, 200),
+  city('SHA', 6, 320, 200, 'CN'),
   { kind: 'key' },
-  city('SFO', 7, 350, 200),
-  city('HKG', 7, 400, 200),
+  city('SFO', 7, 350, 200, 'US'),
+  city('HKG', 7, 400, 200, 'CN'),
 ];
 
 export const SPACES = BOARD.length;
