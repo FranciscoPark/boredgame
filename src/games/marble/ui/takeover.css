@@ -1,4 +1,17 @@
-/* Takeover proposals (ui/Takeover.tsx). Theme tokens only, so every theme keeps its own look. */
+/* Hallmark · shape: app screen · genre: playful · theme: the shared tokens (src/ui/styles.css) · component: takeover proposals in world trader (ui/Takeover.tsx)
+ * states: the lander's card, the owner's answer, the counter price picker, the proposer's answer. Theme tokens only, so every theme keeps its own look. */
+
+/* The cards' own controls keep the shell's states (the same as styles.css restates for .mb). */
+.mb :where(.mb-to-card, .mb-to-answer) :where(button, input):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.mb :where(.mb-to-card, .mb-to-answer) button:active:not(:disabled) {
+  translate: 0 1px;
+}
+.mb :where(.mb-to-card, .mb-to-answer) :where(button, input):disabled {
+  cursor: not-allowed;
+}
 
 /* The lander's card and the owner's card: a title deed with its colour band on top. */
 .mb-to-card,
@@ -7,7 +20,7 @@
   overflow: hidden;
   display: grid;
   gap: var(--space-xs);
-  padding: 0 var(--space-sm) var(--space-sm);
+  padding: calc(8px + var(--space-xs)) var(--space-sm) var(--space-sm);
   border: 2px solid var(--color-accent-deep);
   border-radius: var(--radius-control);
   background: var(--color-card);
@@ -16,11 +29,13 @@
 .mb-to-answer > * {
   margin: 0;
 }
+/* The band spans the card's full top edge (absolutely placed: a grid item's negative margins fall short of it). */
 .mb-to-card > .mb-band,
 .mb-to-answer > .mb-band {
+  position: absolute;
+  inset: 0 0 auto 0;
   display: block;
   height: 8px;
-  margin: 0 calc(var(--space-sm) * -1) var(--space-3xs);
 }
 /* The lander's card comes in once the move has played (the pawn's walk, the arrival photo over the board). */
 .mb-to-card {
@@ -151,7 +166,7 @@
   display: flex;
   justify-content: space-between;
   align-items: end;
-  padding-top: 14px;
+  padding-top: 16px;
   font-size: var(--text-sm);
 }
 .mb-to-bar::before {
@@ -164,10 +179,10 @@
 }
 .mb-to-bar-mark {
   position: absolute;
-  top: -3px;
+  top: -4px;
   left: 50%;
   width: 2px;
-  height: 14px;
+  height: 16px;
   background: var(--color-ink);
 }
 .mb-to-bar b {
