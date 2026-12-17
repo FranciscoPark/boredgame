@@ -81,7 +81,9 @@ export default async function marble(t) {
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computer players)');
   t.check((await ana.page.$$('[data-testid^="mb-cell-"]')).length === SPACES, `the board has ${SPACES} spaces`);
   t.check((await ana.page.$$('[data-testid^="mb-cell-"] .mb-fl')).length === CITIES.length, `every one of the ${CITIES.length} cities shows its flag`);
-  const first = t.lastRoom(ana).game;
+  // The opening deal is the FIRST room view that carries a game. The latest view is not it: computer players
+  // seated first move 150 ms after the start, so by now one may have bought a city or paid a toll.
+  const first = t.firstGame(ana);
   t.check(first.cash.every((c) => c === START_CASH) && first.rounds === 10, `everyone starts with ${START_CASH}; 10 rounds`);
   await t.shot(ana, 'marble-table');
 

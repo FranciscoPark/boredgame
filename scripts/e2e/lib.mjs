@@ -122,6 +122,15 @@ export async function makeContext({ base, lang = 'en', headless = true }) {
     return null;
   };
 
+  /** The first game view this player received: the opening deal, before anyone has moved. */
+  const firstGame = (p) => {
+    for (const f of p.frames) {
+      const m = JSON.parse(f);
+      if (m.t === 'room' && m.room.game) return m.room.game;
+    }
+    return null;
+  };
+
   const shot = (p, name) => p.page.screenshot({ path: `${OUT}e2e-${name}.png` });
 
   async function close() {
@@ -129,5 +138,5 @@ export async function makeContext({ base, lang = 'en', headless = true }) {
     await browser.close();
   }
 
-  return { base, browser, player, openRoom, joinByLink, joinByCode, setBox, lastRoom, check, shot, results, close };
+  return { base, browser, player, openRoom, joinByLink, joinByCode, setBox, lastRoom, firstGame, check, shot, results, close };
 }
