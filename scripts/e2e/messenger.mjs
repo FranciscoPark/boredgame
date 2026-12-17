@@ -8,6 +8,22 @@
 const tab = (name) => `[data-testid^="dm-tab-"][data-name="${name}"]`;
 const badge = (name) => `${tab(name)} [data-testid="dm-badge"]`;
 
+/** The badge really is on screen: it has a size a thumb can see, lies inside the window, and nothing paints over it. */
+async function badgeShown(page, selector) {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return 'no badge in the page';
+    const r = el.getBoundingClientRect();
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    // Layout size, not the painted box: the arrival pop scales it for a moment.
+    if (el.offsetWidth < 22 || el.offsetHeight < 22) return `too small (${el.offsetWidth}x${el.offsetHeight})`;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return 'outside the window';
+    const top = document.elementFromPoint(x, y);
+    return top && (el.contains(top) || top.closest('[data-testid^="dm-tab-"]') === el.closest('[data-testid^="dm-tab-"]')) ? '' : 'covered by something else';
+  }, selector);
+}
+
 export default async function messenger(t) {
   console.log('\n== 1-to-1 messenger ==');
   const [ana, bo, cy] = await Promise.all(['Ana', 'Bo', 'Cy'].map((n) => t.player(n)));
@@ -27,6 +43,8 @@ export default async function messenger(t) {
 
   await bo.page.waitForSelector(badge('Ana'));
   t.check((await bo.page.textContent(badge('Ana'))) === '1', "the recipient sees an unread badge of 1 on the sender's tab");
+  t.check((await badgeShown(bo.page, badge('Ana'))) === '', `lobby, desktop: the badge is on screen and readable (${await badgeShown(bo.page, badge('Ana'))})`);
+  t.check((await bo.page.textContent('[data-testid="dm-total"]')) === '1', 'the collapsed dock itself shows the total (1)');
   await cy.page.waitForTimeout(400);
   t.check(!(await cy.page.$('[data-testid="dm-badge"]')), 'the third player gets no badge');
   t.check(!cy.frames.some((f) => f.includes('I have the ace')), 'the third player never receives the message, not even on the wire');
@@ -75,6 +93,7 @@ export default async function messenger(t) {
   await cy.page.fill('[data-testid="dm-input"]', 'Cy to Bo at the table');
   await cy.page.press('[data-testid="dm-input"]', 'Enter');
   await bo.page.waitForSelector(badge('Cy'));
+  t.check((await bo.page.textContent(badge('Cy'))) === '1' && (await badgeShown(bo.page, badge('Cy'))) === '', `in a game, desktop: the badge shows 1 and is on screen (${await badgeShown(bo.page, badge('Cy'))})`);
   t.check(!ana.frames.some((f) => f.includes('Cy to Bo')), 'during the game, after the seats were redrawn: Bo gets it, Ana does not');
 
   // Too many at once: the server turns one down, and it comes back into the box instead of vanishing.
@@ -105,6 +124,17 @@ export default async function messenger(t) {
   // The dock sits under the left column: it covers nothing of the game screen.
   const [dockBox, screenBox] = await Promise.all([bo.page.locator('[data-testid="dm-dock"]').boundingBox(), bo.page.locator('[data-testid="game-screen"]').boundingBox()]);
   t.check(dockBox.x + dockBox.width <= screenBox.x, `the dock stays left of the game screen (dock right edge ${Math.round(dockBox.x + dockBox.width)}, game from ${Math.round(screenBox.x)})`);
+
+  // A phone: the dock shrinks to avatars with the count on the corner; a message still shows a number.
+  await bo.page.setViewportSize({ width: 390, height: 800 });
+  await ana.page.click(tab('Bo'));
+  await ana.page.fill('[data-testid="dm-input"]', 'ping on a phone');
+  await ana.page.press('[data-testid="dm-input"]', 'Enter');
+  await bo.page.waitForFunction((s) => document.querySelector(s)?.textContent === '1', badge('Ana'), { timeout: 5000 });
+  t.check((await badgeShown(bo.page, badge('Ana'))) === '', `in a game, phone width: the badge shows 1 and is on screen (${await badgeShown(bo.page, badge('Ana'))})`);
+  await t.shot(bo, 'messenger-phone-badge');
+  await bo.page.setViewportSize({ width: 1280, height: 800 });
+  await ana.page.click('[data-testid="dm-close"]');
 
   // The host switches messages off from the table menu: the dock goes away for everyone.
   await ana.page.click('[data-testid="open-menu"]');
