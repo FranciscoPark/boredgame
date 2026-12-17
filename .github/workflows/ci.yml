@@ -4,19 +4,62 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A manual run checks everything, like a push to main.
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
+
+# A newer push to the same pull request cancels its older run; main always runs to the end.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
 
 # Everything that can run at once does: the unit tests in shards per Node version, and every browser
 # group (the shell and each game) as its own job with its own host and Chrome. Building takes about two
 # seconds, so each job that needs it builds for itself instead of waiting on a shared build job.
+#
+# What runs (scripts/ci-plan.mjs): a push to main runs every browser group and the full simulations.
+# A pull request runs the quick simulations, and only the browser groups and simulations of the games it
+# touches (src/games/<id>/), plus the shell checks; a change to shared code runs every group; docs and
+# pictures alone run no browser groups and no simulations. The other unit tests always run.
+#
 # The required checks keep their names: `build-and-test (22)`, `build-and-test (24)` and `browser` are
-# small gate jobs that pass only when every job they stand for passed, and say which one failed.
+# small gate jobs that pass only when every job they stand for passed (or had nothing to run), and name
+# the failed shard or game and the commit.
+
+env:
+  # The commit the failure belongs to, for the gate summaries.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+  COMMIT_TITLE: ${{ github.event_name == 'pull_request' && github.event.pull_request.title || github.event.head_commit.message }}
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.plan.outputs.groups }}
+      sim: ${{ steps.plan.outputs.sim }}
+      sim_games: ${{ steps.plan.outputs.sim_games }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, .previous_filename // empty' \
+              | tee /dev/stderr | node scripts/ci-plan.mjs pull_request
+          else
+            node scripts/ci-plan.mjs "$GITHUB_EVENT_NAME"
+          fi | tee -a "$GITHUB_OUTPUT"
+          echo "### Plan for ${COMMIT::7}" >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+
   test:
     name: test (node ${{ matrix.node }}, ${{ matrix.shard }}/2)
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -36,26 +79,21 @@ jobs:
       - if: matrix.shard == 1
         run: npm run build
       - run: npx vitest run --shard=${{ matrix.shard }}/2
-
-  e2e-groups:
-    runs-on: ubuntu-latest
-    outputs:
-      groups: ${{ steps.list.outputs.groups }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: list
-        run: echo "groups=$(node scripts/e2e/groups.mjs)" >> "$GITHUB_OUTPUT"
+        env:
+          SIM: ${{ needs.plan.outputs.sim }}
+          SIM_GAMES: ${{ needs.plan.outputs.sim_games }}
 
   # One job per browser group (`npm run e2e -- <group>`), in the runner's Google Chrome.
   e2e:
     name: e2e (${{ matrix.group }})
-    needs: e2e-groups
+    needs: plan
+    if: needs.plan.outputs.groups != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(needs.e2e-groups.outputs.groups) }}
+        group: ${{ fromJSON(needs.plan.outputs.groups) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -72,10 +110,10 @@ jobs:
           path: screenshots/
           if-no-files-found: ignore
 
-  # The required checks, by their old names.
+  # The required checks, by their old names. Each lists the jobs it stands for in its summary.
   build-and-test:
     name: build-and-test (${{ matrix.node }})
-    needs: test
+    needs: [plan, test]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -89,24 +127,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREFIX: 'test (node ${{ matrix.node }},'
-          NEEDED: ${{ needs.test.result }}
+          # The jobs it stands for: PREFIX + item + ")".
+          EXPECT: '[" 1/2", " 2/2"]'
+          NOTE: 'simulations: ${{ needs.plan.outputs.sim }}, games: ${{ needs.plan.outputs.sim_games }}'
         run: &gate |
           # filter=latest: after "re-run failed jobs" this still lists the jobs that passed the first time.
           jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
             --jq ".jobs[] | select(.name | startswith(env.PREFIX)) | [.name, (.conclusion // .status)] | @tsv")
+          title=$(printf '%s' "$COMMIT_TITLE" | head -n 1)
           {
-            echo "### ${PREFIX%%(*} at ${GITHUB_SHA::7}"
+            echo "### ${PREFIX%(*}at ${COMMIT::7}: $title"
+            echo "$NOTE"
+            echo
             echo '| job | result |'
             echo '|---|---|'
             printf '%s\n' "$jobs" | awk -F'\t' 'NF { print "| " $1 " | " $2 " |" }'
           } >> "$GITHUB_STEP_SUMMARY"
           printf '%s\n' "$jobs"
-          bad=$(printf '%s\n' "$jobs" | awk -F'\t' 'NF && $2 != "success" && $2 != "skipped" { print $1 " (" $2 ")" }')
-          if [ -z "$jobs" ]; then echo "::error::no jobs named '$PREFIX…' ran (needed jobs: $NEEDED)"; exit 1; fi
-          if [ -n "$bad" ]; then echo "::error::failed at ${GITHUB_SHA::7}: $(echo $bad)"; exit 1; fi
+          fail=
+          # Every expected job, named PREFIX + item + ")", must have run and passed.
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            result=$(printf '%s\n' "$jobs" | awk -F'\t' -v n="$name" '$1 == n { print $2 }')
+            if [ "$result" != success ]; then fail="$fail $name: ${result:-did not run};"; fi
+          done <<< "$(echo "$EXPECT" | jq -r --arg p "$PREFIX" '.[] | $p + . + ")"')"
+          if [ -n "$fail" ]; then echo "::error::failed at ${COMMIT::7} ($title):$fail"; exit 1; fi
+          [ "$EXPECT" = '[]' ] && echo 'Nothing to run for this change.' | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 0
 
   browser:
-    needs: e2e
+    needs: [plan, e2e]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -116,5 +166,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREFIX: 'e2e ('
-          NEEDED: ${{ needs.e2e.result }}
+          # The groups the plan chose (none for docs alone); if the plan itself failed, a job that never runs.
+          EXPECT: ${{ needs.plan.outputs.groups || '["plan"]' }}
+          NOTE: 'groups: ${{ needs.plan.outputs.groups }}'
         run: *gate

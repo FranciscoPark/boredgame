@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { simDescribe, simGames } from '../../../core/__tests__/simrun.ts';
 import { simulate } from '../../../core/simulate.ts';
 import engine, { type Options } from '../engine.ts';
 
 /**
- * 500 random games at each table size from 5 to 10, and 300 computer-only games, run as three test files
+ * 500 random games at each table size from 5 to 10, and 300 computer-only games (a fifth of each in the quick set, see simrun.ts), run as three test files
  * (sim-1.test.ts to sim-3.test.ts) so vitest spreads them over its workers. Each table size keeps its own seed.
  */
 // Cycle through the host options so every role and the Lady of the Lake are played.
@@ -16,18 +17,20 @@ const options = (g: number): Options => ({
 });
 
 export function simTables(tables: number[], bots = false) {
-  describe('avalon simulation', () => {
-    it.each(tables)('plays 500 random games at %i players without a problem', (n) => {
-      const report = simulate(engine, { games: 500, players: [n], options, seed: `avalon-${n}` });
+  const games = simGames(500);
+  const botGames = simGames(300);
+  simDescribe('avalon', 'avalon simulation', () => {
+    it.each(tables)(`plays ${games} random games at %i players without a problem`, (n) => {
+      const report = simulate(engine, { games, players: [n], options, seed: `avalon-${n}` });
       expect(report.errors).toEqual([]);
-      expect(report.finished).toBe(500);
+      expect(report.finished).toBe(games);
     });
 
     if (bots)
-      it('plays 300 games with only the computer player', () => {
-        const report = simulate(engine, { games: 300, botShare: 1, options, seed: 'avalon-bots' });
+      it(`plays ${botGames} games with only the computer player`, () => {
+        const report = simulate(engine, { games: botGames, botShare: 1, options, seed: 'avalon-bots' });
         expect(report.errors).toEqual([]);
-        expect(report.finished).toBe(300);
+        expect(report.finished).toBe(botGames);
       });
   });
 }
