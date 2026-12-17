@@ -137,6 +137,8 @@ Look at it before you open the pull request: `/?preview=<id>&screen=table&steps=
 
 **Kit.** `src/ui/kit.tsx` has `Card` (face up or down, selectable, disabled while waiting, corner marks), `Hand` and `Felt`. They follow every theme. Use them for cards; build your own pieces (rows, boards, tokens, dice) in `styles.css` on the same tokens.
 
+**Keyboard shortcuts.** If your game has one obvious move worth a key, use `useShortcut(key, run, enabled)` from `src/ui/hotkey.ts` (No Thanks: Space says no thanks). It fires only for a fresh press while `enabled`, never while the player types (chat, messenger, name fields) or composes Korean, never with a modifier or with a drawer, dialog or menu open; it cancels the key's default so the page does not scroll and a focused button does not press itself. Show it on the button with `<kbd className="keycap" aria-hidden="true">` (hidden on touch screens) plus `aria-keyshortcuts`, and name the key in your rulebook. Keep destructive moves button-only.
+
 **Words.** No sentence in your code: every visible string goes through `t()` with keys in both `text.ko` and `text.en` (a test checks the two have the same keys). Korean is the default language (a first visit is in Korean whatever the browser says; English only once the player picks it, or with `?lang=en`), so write the Korean first and make it as good as the English. Korean uses the same polite 해요체 as the shell. `{name}` placeholders; a `<key>_one` variant is used when `count` is 1 (English plurals). Prefix keys with your game id (`sixnimmt.row`, …) except `err.<code>` and the score label.
 
 ### Themes: paint with the tokens only

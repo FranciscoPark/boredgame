@@ -36,6 +36,14 @@ export default async function nothanks(t) {
   t.check(first.myChips === 11 && first.chips === null && first.deckLeft === 23 && first.card >= 3 && first.card <= 35, 'five players: 11 chips each, 23 cards face down, one card on offer');
 
   const seatOf = (p) => t.lastRoom(p).you;
+  /** The first game view `p` received since frame `from` in which `seat` said no thanks (a computer may pass right after, so the latest view is not enough). */
+  const passBy = (p, from, seat) => {
+    for (const f of p.frames.slice(from)) {
+      const m = JSON.parse(f);
+      if (m.t === 'room' && m.room.game?.last?.kind === 'pass' && m.room.game.last.seat === seat) return m.room.game;
+    }
+    return null;
+  };
   const open = (p) => p.page && !p.page.isClosed();
   /** Whoever is asked decides with the real buttons: take a cheap card or a fat pile, otherwise say no thanks. */
   const decide = async (players) => {
@@ -55,10 +63,12 @@ export default async function nothanks(t) {
       if (passed || !(await p.page.$('[data-testid="nt-pass"]:not([disabled])'))) continue;
       const pot = t.lastRoom(p).game.pot;
       const others = [ana, bo, cy].filter((o) => o !== p);
+      const from = others[0].frames.length;
       await p.page.click('[data-testid="nt-pass"]');
       await others[0].page.waitForFunction((n) => Number(document.querySelector('[data-testid="nt-pot"]')?.textContent) >= n, pot + 1);
+      const said = passBy(others[0], from, seatOf(p));
       const v = t.lastRoom(others[0]).game;
-      t.check(v.last?.kind === 'pass' && v.last.seat === seatOf(p) && v.chips === null, `${p.name} said no thanks: the others see the chip go on the card, not how many ${p.name} has left`);
+      t.check(said?.pot === pot + 1 && said.chips === null && v.chips === null, `${p.name} said no thanks: the others see the chip go on the card, not how many ${p.name} has left`);
       t.check((await others[0].page.textContent(`[data-testid="nt-chips-${seatOf(p)}"]`)).trim() === '?', 'other chip counts show as a question mark');
       const pile = await others[0].page.$eval('[data-testid="nt-pot-pile"]', (el) => [Number(el.dataset.count), el.querySelectorAll('.nt-token:not(.ghost)').length]);
       t.check(pile[0] === v.pot && (v.pot > 12 ? pile[1] === 5 : pile[1] === v.pot), `the chips on the card are drawn as a pile (${pile[1]} tokens for ${v.pot} chips)`);
@@ -69,6 +79,56 @@ export default async function nothanks(t) {
     if (!passed) await ana.page.waitForTimeout(150);
   }
   t.check(passed, 'a friend said no thanks through the button');
+
+  // Space says no thanks on your turn, but not while you type in the chat, and a focused button does not also press itself.
+  let spaced = false;
+  for (let i = 0; i < 80 && !spaced; i++) {
+    for (const p of [ana, bo, cy]) {
+      if (spaced || !(await p.page.$('[data-testid="nt-pass"]:not([disabled])'))) continue;
+      const g = t.lastRoom(p).game;
+      if (g.myChips < 2) continue;
+      t.check(await p.page.isVisible('[data-testid="nt-pass-key"]'), 'the pass button shows a Space keycap on a screen with a keyboard');
+      if (!(await p.page.isVisible('[data-testid="chat-input"]'))) await p.page.click('[data-testid="open-chat"]');
+      await p.page.fill('[data-testid="chat-input"]', 'no');
+      await p.page.focus('[data-testid="chat-input"]');
+      await p.page.keyboard.press('Space');
+      await p.page.keyboard.type('way');
+      await p.page.waitForTimeout(400);
+      const typed = await p.page.inputValue('[data-testid="chat-input"]');
+      const still = t.lastRoom(p).game;
+      t.check(typed === 'no way' && still.pot === g.pot && still.turn === g.turn && (await p.page.$('[data-testid="nt-pass"]')), `Space while typing in the chat only types a space ("${typed}"), the turn stays put`);
+      await p.page.fill('[data-testid="chat-input"]', '');
+      // Space on a focused button presses that button, not the shortcut: here the rulebook opens, and with it open Space does nothing.
+      await p.page.focus('[data-testid="open-rules"]');
+      await p.page.keyboard.press('Space');
+      await p.page.waitForSelector('[data-testid="drawer-rules"]');
+      await p.page.evaluate(() => document.activeElement?.blur());
+      await p.page.keyboard.press('Space');
+      await p.page.waitForTimeout(400);
+      const kept = t.lastRoom(p).game;
+      t.check(kept.pot === g.pot && kept.turn === g.turn, 'Space on the focused rules button opened the rulebook instead of passing, and did nothing while it was open');
+      await p.page.click('[data-testid="drawer-close"]');
+      await p.page.waitForSelector('[data-testid="drawer-rules"]', { state: 'detached' });
+      await p.page.evaluate(() => document.activeElement?.blur());
+      const from = p.frames.length;
+      const scroll = await p.page.evaluate(() => window.scrollY);
+      await p.page.keyboard.down('Space');
+      await p.page.waitForTimeout(300);
+      await p.page.keyboard.up('Space');
+      await p.page.waitForFunction((n) => Number(document.querySelector('[data-testid="nt-pot"]')?.textContent) >= n, g.pot + 1);
+      await p.page.waitForTimeout(400);
+      const v = passBy(p, from, seatOf(p));
+      const passes = p.frames.slice(from).map((f) => JSON.parse(f)).filter((m) => m.t === 'room' && m.room.game?.last?.seat === seatOf(p));
+      t.check(
+        v?.myChips === g.myChips - 1 && v.card === g.card && v.pot === g.pot + 1 && passes.every((m) => m.room.game.last.kind === 'pass' && m.room.game.myChips === g.myChips - 1),
+        `Space on ${p.name}'s turn said no thanks once, held down (chips ${g.myChips} → ${v?.myChips})`,
+      );
+      t.check((await p.page.evaluate(() => window.scrollY)) === scroll, 'the page did not scroll on Space');
+      spaced = true;
+    }
+    if (!spaced) await ana.page.waitForTimeout(150);
+  }
+  t.check(spaced, 'a friend said no thanks with the Space key');
   await t.shot(ana, 'nothanks-table');
 
   // Cy drops mid-game. The others keep deciding; when it is Cy's call the computer decides after the away wait.

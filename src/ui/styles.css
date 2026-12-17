@@ -1679,3 +1679,37 @@ button.card.selected:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* A keyboard shortcut hint on a button (see ui/hotkey.ts): a small keycap, only on screens with a mouse and
+   keyboard; touch screens never see it. */
+kbd.keycap {
+  display: none;
+  margin-inline-start: var(--space-xs);
+  padding: 0 0.4em;
+  border: var(--rule-hair) solid currentColor;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.65em;
+  font-weight: inherit;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  vertical-align: 0.15em;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  kbd.keycap {
+    display: inline-block;
+  }
+}
+/* A key named in a rulebook. */
+.rulebook kbd {
+  padding: 0 0.35em;
+  border: var(--rule-hair) solid currentColor;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.85em;
+  font-weight: inherit;
+}

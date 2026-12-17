@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
+import { useShortcut } from '../../ui/hotkey.ts';
 import type { T } from '../../ui/i18n.ts';
 import { Card, Felt } from '../../ui/kit.tsx';
 import { num } from '../../ui/number.ts';
@@ -69,6 +70,9 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const now = seated ? total(myCards, view.myChips ?? 0) : 0;
   const change = after - now;
   const last = lastLine(view, t);
+  // Space says no thanks on your turn, like the button (only while passing is legal: you hold a chip).
+  const canPass = mine && view.card !== null && !!view.myChips;
+  useShortcut(' ', () => act({ type: 'pass' }), canPass);
 
   return (
     <div className="nt" ref={root} data-testid="nt" data-phase={view.phase} data-card={view.card ?? ''} data-turn={view.turn}>
@@ -115,8 +119,11 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
                 : t(change > 0 ? 'nothanks.deltaUp' : 'nothanks.deltaDown', { n: Math.abs(change), from: num(now), to: num(after) })}
             </p>
             <div className="nt-buttons">
-              <button className="primary big" disabled={!view.myChips} onClick={() => act({ type: 'pass' })} data-testid="nt-pass">
+              <button className="primary big" disabled={!view.myChips} onClick={() => act({ type: 'pass' })} aria-keyshortcuts="Space" data-testid="nt-pass">
                 {t('nothanks.pass')}
+                <kbd className="keycap" aria-hidden="true" data-testid="nt-pass-key">
+                  {t('nothanks.spaceKey')}
+                </kbd>
               </button>
               <button className="big" onClick={() => act({ type: 'take' })} data-testid="nt-take">
                 {t('nothanks.take', { count: view.pot })}
@@ -231,6 +238,7 @@ export default defineGame<View, Options>({
       'nothanks.deltaDown': 'Taking it lowers your total by {n} ({from} → {to}).',
       'nothanks.deltaZero': 'Taking it leaves your total at {from}.',
       'nothanks.pass': 'No thanks! (pay 1 chip)',
+      'nothanks.spaceKey': 'Space',
       'nothanks.take': 'Take it (+{count} chips)',
       'nothanks.take_one': 'Take it (+1 chip)',
       'nothanks.mustTake': 'You have no chips left, so you must take {card} with its {count} chips.',
@@ -275,6 +283,7 @@ export default defineGame<View, Options>({
       'nothanks.deltaDown': '가져가면 내 점수가 {n}점 내려가요 ({from}점 → {to}점).',
       'nothanks.deltaZero': '가져가도 내 점수는 {from}점 그대로예요.',
       'nothanks.pass': '사양할게요! (칩 1개)',
+      'nothanks.spaceKey': 'Space',
       'nothanks.take': '가져가기 (칩 +{count})',
       'nothanks.mustTake': '내 칩이 없어서 {card}을(를) 칩 {count}개와 함께 가져가야 해요.',
       'nothanks.removed': '이번 게임에서 빠진 카드',

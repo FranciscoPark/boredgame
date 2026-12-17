@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClientMsg, DmLine, RoomView, SeatView } from '../core/protocol.ts';
+import { composing as imeComposing } from './hotkey.ts';
 
 /*
  * Private 1-to-1 messages, client side: who the viewer can write to, each conversation, and what
@@ -55,7 +56,7 @@ export function threads(room: RoomView, lines: DmLine[], seen: Record<string, nu
  * Enter that ends a composition, or our own compositionstart/end flag.
  */
 export function isSendKey(e: { key: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }, composing = false): boolean {
-  return e.key === 'Enter' && !e.shiftKey && !e.isComposing && !composing && e.keyCode !== 229;
+  return e.key === 'Enter' && !e.shiftKey && !composing && !imeComposing(e);
 }
 
 const seenKey = (code: string) => `boredgame.dmSeen.${code}`;
