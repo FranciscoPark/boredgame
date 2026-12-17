@@ -1107,6 +1107,16 @@ input[type='checkbox'] {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--space-lg) var(--space-md) var(--space-2xl);
   }
+  /* A phone: the lobby scrolls (seats, options, chat), the start button stays at the bottom of the window. */
+  .lobby-main > button.primary.big {
+    position: sticky;
+    bottom: var(--space-sm);
+    z-index: 1;
+  }
+  /* Above the messenger's bar when it runs along the bottom edge. */
+  :root:has(.dm-dock) .lobby-main > button.primary.big {
+    bottom: calc(var(--dock-room) + var(--space-sm));
+  }
 }
 
 /* ================================================================ chat */
