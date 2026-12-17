@@ -4,10 +4,112 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: V, a word game is mostly type; the word card and the struck tiles carry the look */
 /* Hallmark · answered F19 · only on the rulebook look's results screen: the fourth weight is the shell's 600 results heading, which names all five players of a shared win; this screen itself uses 700 for prompts and the kit card's 500 for the word and clue cards */
 /* Every rule is scoped under .jo (the game's prefix) and paints only with the shared tokens, so all three themes work. */
+/*
+ * The screen fills the game column (a size container, src/ui/styles.css): the track on top, the felt
+ * takes the rest, and while a last card is shown it and the list sit in a column beside it (the list
+ * alone is one line under the felt). The felt is a size container too, so the word card, number cards
+ * and clue tiles grow with it.
+ */
 .jo {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'track' 'felt' 'side';
   gap: var(--space-md);
   min-width: 0;
+  height: 100cqh;
+}
+.jo:not(.has-side) > .jo-side {
+  max-height: 40cqh;
+}
+.jo.has-side {
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 24cqw, 360px);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'track track' 'felt side';
+}
+.jo > .jo-track {
+  grid-area: track;
+}
+.jo > .felt {
+  grid-area: felt;
+  container: jo-felt / size;
+  /* Centred while it fits; past that it scrolls from the top rather than clipping it. */
+  align-content: safe center;
+  overflow: auto;
+  padding: clamp(var(--space-md), 3cqh, var(--space-lg));
+}
+.jo-side {
+  grid-area: side;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: var(--space-md);
+}
+/* A narrow column (a phone, a small window): one column, the felt at its natural height, the side panels under it. */
+@container screen (max-width: 46rem) {
+  .jo,
+  .jo.has-side {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: 'track' 'felt' 'side';
+    height: auto;
+    min-height: 100cqh;
+    align-content: start;
+  }
+  .jo > .felt {
+    container-type: inline-size;
+    overflow: visible;
+  }
+  .jo-side,
+  .jo:not(.has-side) > .jo-side {
+    overflow: visible;
+    max-height: none;
+  }
+  .jo > .felt {
+    padding: var(--space-md);
+  }
+  .jo-word {
+    padding: var(--space-md) var(--space-lg) var(--space-sm);
+  }
+  /* Comparing clues on a phone: two columns of short tiles, the strike button beside the word, so seven
+     players' clues and the confirm button fit above the dock. */
+  .jo-clues:has(.jo-clue button) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs);
+  }
+  .jo-clue:has(button) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    column-gap: var(--space-xs);
+    min-width: 0;
+    padding: var(--space-xs) var(--space-sm);
+    text-align: start;
+  }
+  .jo-clue:has(button) > :not(button) {
+    grid-column: 1;
+  }
+  .jo-clue:has(button) button {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-top: 0;
+  }
+  /* Seven players' clues can still run past a phone's screen: the confirm, guess and vote buttons stay
+     pinned to its bottom edge while the clues scroll under them. */
+  .jo-stage > .jo-actions,
+  .jo-stage > .jo-form,
+  .jo-judge > .jo-actions {
+    position: sticky;
+    bottom: 0;
+    justify-self: stretch;
+    z-index: var(--z-raised);
+    padding-block: var(--space-xs);
+    background-color: var(--color-table);
+    background-image: var(--table-texture);
+    border-radius: var(--radius-card);
+  }
 }
 
 /* ---------------------------------------------------------------- the 13-card track */
@@ -30,8 +132,8 @@
   gap: var(--space-3xs);
 }
 .jo-pips li {
-  width: 14px;
-  height: 14px;
+  width: clamp(14px, 1.5cqw, 22px);
+  aspect-ratio: 1;
   border-radius: var(--radius-pill);
   border: var(--rule-hair) solid var(--color-rule-2);
 }
@@ -56,13 +158,13 @@
 .jo-stage {
   display: grid;
   justify-items: center;
-  gap: var(--space-md);
+  gap: clamp(var(--space-sm), 2.4cqh, var(--space-lg));
   text-align: center;
   min-width: 0;
 }
 .jo-prompt {
   font-weight: 700;
-  font-size: var(--text-md);
+  font-size: clamp(var(--text-md), 2.6cqh, var(--text-xl));
   max-width: 52ch;
   text-wrap: pretty;
 }
@@ -74,7 +176,15 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-sm);
+  gap: clamp(var(--space-sm), 1.6cqw, var(--space-lg));
+}
+/* The kit's cards, sized from the felt rather than fixed. */
+.jo-nums .card.lg {
+  --w: clamp(56px, min(14cqw, 30cqh), 150px);
+}
+.jo-nums .card.md,
+.jo-stage > .card {
+  --w: clamp(56px, min(11cqw, 26cqh), 130px);
 }
 
 /* The mystery word: a big face card with its number in the corner. */
@@ -83,9 +193,9 @@
   display: grid;
   justify-items: center;
   gap: var(--space-3xs);
-  min-width: min(100%, 220px);
+  min-width: min(100%, clamp(220px, 34cqw, 480px));
   max-width: 100%;
-  padding: var(--space-lg) var(--space-xl) var(--space-md);
+  padding: clamp(var(--space-lg), 4cqh, var(--space-2xl)) var(--space-xl) clamp(var(--space-md), 3cqh, var(--space-xl));
   background: var(--color-face);
   color: var(--color-face-ink);
   border: var(--rule-hair) solid var(--color-face-edge);
@@ -105,19 +215,19 @@
 .jo-word-text {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  font-size: var(--text-2xl);
+  font-size: clamp(var(--text-2xl), min(6cqw, 10cqh), 5rem);
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 .jo-word small {
-  font-size: var(--text-xs);
+  font-size: clamp(var(--text-xs), 2cqh, var(--text-md));
 }
 .jo-num {
   position: absolute;
   top: var(--space-2xs);
   left: var(--space-xs);
   font-family: var(--font-figure);
-  font-size: var(--text-sm);
+  font-size: clamp(var(--text-sm), 2.4cqh, var(--text-lg));
   font-weight: 700;
 }
 
@@ -126,7 +236,7 @@
   display: grid;
   justify-items: center;
   gap: var(--space-xs);
-  width: min(100%, 520px);
+  width: min(100%, clamp(520px, 56cqw, 760px));
 }
 .jo-inputs {
   display: flex;
@@ -138,7 +248,7 @@
 .jo-inputs input {
   flex: 1 1 160px;
   width: auto;
-  font-size: var(--text-md);
+  font-size: clamp(var(--text-md), 2.6cqh, var(--text-xl));
 }
 .jo-inputs button {
   flex: none;
@@ -165,9 +275,9 @@
   justify-items: center;
   align-content: start;
   gap: var(--space-3xs);
-  min-width: 112px;
+  min-width: clamp(112px, 13cqw, 220px);
   max-width: 100%;
-  padding: var(--space-sm) var(--space-md);
+  padding: clamp(var(--space-sm), 2cqh, var(--space-lg)) var(--space-md);
   background: var(--color-face);
   color: var(--color-face-ink);
   border: var(--rule-hair) solid var(--color-face-edge);
@@ -180,13 +290,13 @@
 .jo-clue-text {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  font-size: var(--text-xl);
+  font-size: clamp(var(--text-xl), min(3.4cqw, 5.5cqh), 2.75rem);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 .jo-by,
 .jo-why {
-  font-size: var(--text-xs);
+  font-size: clamp(var(--text-xs), 1.9cqh, var(--text-sm));
 }
 .jo-why {
   font-weight: 700;
@@ -220,6 +330,19 @@
 }
 .jo-clues.small .jo-clue-text {
   font-size: var(--text-md);
+}
+
+/* A short felt (a laptop, arcade's wide capitals): the review's word card and tiles tighten so confirm stays in the felt. */
+@container jo-felt (max-height: 34rem) {
+  .jo-word {
+    padding: var(--space-md) var(--space-lg) var(--space-sm);
+  }
+  .jo-clue:has(button) {
+    padding: var(--space-xs) var(--space-md);
+  }
+  .jo-clue button {
+    margin-top: 0;
+  }
 }
 
 /* ---------------------------------------------------------------- judging and outcomes */
@@ -276,7 +399,15 @@
   font-size: var(--text-lg);
 }
 .jo-outcome.big .jo-answer {
-  font-size: var(--text-2xl);
+  font-size: clamp(var(--text-2xl), min(8cqw, 12cqh), 6rem);
+}
+/* On the felt the revealed clues grow with it like the live ones. */
+.jo-outcome.big .jo-clues.small .jo-clue {
+  min-width: clamp(84px, 13cqw, 220px);
+  padding: clamp(var(--space-2xs), 2cqh, var(--space-lg)) var(--space-md);
+}
+.jo-outcome.big .jo-clues.small .jo-clue-text {
+  font-size: clamp(var(--text-md), min(3.4cqw, 5.5cqh), 2.75rem);
 }
 .jo-outcome:not(.big) .jo-clues {
   justify-content: start;
@@ -328,7 +459,7 @@
   font-family: var(--font-display);
 }
 .jo-score-n {
-  font-size: var(--text-display);
+  font-size: clamp(var(--text-display), 22cqh, 10rem);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
