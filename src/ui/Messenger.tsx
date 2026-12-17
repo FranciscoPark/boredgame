@@ -28,7 +28,8 @@ export function Messenger({ room, conn }: { room: RoomView; conn: { dms: DmLine[
 function DmBadge({ count, label }: { count: number; label?: string }) {
   if (count <= 0) return null;
   return (
-    <span className="badge dm-badge" data-testid="dm-badge" aria-label={label}>
+    // Keyed by the count: each new message mounts a fresh badge, which plays the one-time pop (messenger.css).
+    <span key={count} className="badge dm-badge" data-testid="dm-badge" aria-label={label}>
       {count > 99 ? '99+' : count}
     </span>
   );
@@ -161,6 +162,12 @@ function Dock({ dm }: { dm: Dm }) {
         <span className="dm-dock-title" title={t('dm.title')}>
           <Icon name="dm" />
           <span className="sr-only">{t('dm.title')}</span>
+          {/* Collapsed (no conversation open): the total on the dock itself, so it shows even when a tab is scrolled out of view. */}
+          {!th && dm.unread > 0 && (
+            <span key={dm.unread} className="badge dm-badge dm-total" data-testid="dm-total" aria-hidden>
+              {dm.unread > 99 ? '99+' : dm.unread}
+            </span>
+          )}
         </span>
         {dm.threads.map((x) => {
           const on = !!th && th.pid === x.pid;

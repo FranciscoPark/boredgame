@@ -46,6 +46,22 @@ describe('messenger store', () => {
     expect(list[1].unread).toBe(1);
   });
 
+  it('counts every message that arrives while nothing marks the partner as seen, and clears at the last id', () => {
+    const r = room();
+    const total = (lines: DmLine[], seen: Record<string, number>) => threads(r, lines, seen).reduce((n, t) => n + t.unread, 0);
+    // Never opened the messenger: no read marks at all, every incoming line is unread.
+    expect(total([], {})).toBe(0);
+    expect(total([line(1, 'b', 'a')], {})).toBe(1);
+    expect(total([line(1, 'b', 'a'), line(2, 'b', 'a'), line(3, 'c', 'a')], {})).toBe(3);
+    // A read mark for Bo does not hide Cy's line, and a newer line from Bo counts again.
+    expect(total([line(1, 'b', 'a'), line(2, 'c', 'a'), line(3, 'b', 'a')], { b: 1 })).toBe(2);
+    // Reading up to the last id clears that partner only; lines sent by the viewer never count.
+    const lines = [line(1, 'b', 'a'), line(2, 'a', 'b'), line(3, 'c', 'a')];
+    expect(threads(r, lines, { b: 2 }).map((t) => t.unread)).toEqual([0, 1]);
+    // Lines between two other people are not the viewer's: they never reach the list.
+    expect(total([line(1, 'b', 'c')], {})).toBe(0);
+  });
+
   it('is off for a spectator, and when the host switched messages off', () => {
     expect(dmEnabled(room())).toBe(true);
     expect(myPid(room({ spectator: true, you: -1 }))).toBe('');

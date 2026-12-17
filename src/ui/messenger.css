@@ -120,13 +120,38 @@ button.dm-icon {
 .dm-form button {
   padding-inline: var(--space-sm);
 }
-.dm-badge {
+/* The unread count: large enough to read at a glance, the theme's loud colour (its ink passes
+   contrast in all three themes) and a paper ring so it never melts into the bar. */
+.badge.dm-badge {
   display: inline-block;
-  min-width: 18px;
-  line-height: 18px;
+  min-width: 22px;
+  padding: 0 var(--space-2xs);
+  line-height: 22px;
   text-align: center;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--color-paper);
+  animation: dm-pop 0.9s var(--ease-out) 1;
+}
+/* A new message: pop in, one ring spreading outwards. Plays once per count change. */
+@keyframes dm-pop {
+  0% {
+    scale: 0.4;
+    box-shadow: 0 0 0 2px var(--color-paper), 0 0 0 0 var(--color-loud);
+  }
+  35% {
+    scale: 1.35;
+  }
+  60% {
+    scale: 1;
+  }
+  100% {
+    box-shadow: 0 0 0 2px var(--color-paper), 0 0 0 12px transparent;
+  }
+}
+.dm-total {
+  margin-left: var(--space-2xs);
 }
 
 /* ---- the dock: under the table's left column (seats and room chat), never over the board or the
@@ -209,7 +234,6 @@ button.dm-tab.unread .dm-tab-name {
   position: absolute;
   top: 0;
   right: -2px;
-  box-shadow: 0 0 0 2px var(--color-paper);
 }
 .dm-dock-window {
   height: min(400px, calc(100dvh - 240px));
@@ -257,6 +281,7 @@ button.dm-tab.unread .dm-tab-name {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .badge.dm-badge,
   .dm-dock-window {
     animation: none;
   }
