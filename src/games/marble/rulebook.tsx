@@ -129,7 +129,9 @@ export const rulebook: Rulebook = {
                 무인도에 갇힌 차례: {ko(ISLAND_FINE, '을')} 내고 평소처럼 굴리거나, 더블을 노려 굴려요.
               </RuleShot>
             </li>
-            <li>사회복지기금: 벌금, 세금, 일부 황금열쇠 돈이 여기 모여요. 멈추면 모인 돈을 모두 가져가요.</li>
+            <li>
+              사회복지기금: 벌금, 세금, 일부 황금열쇠 돈이 여기 모여요. 멈추면 모인 돈을 모두 가져가요. 단, 총자산 혼자 1위인 사람이 멈추면 국세청이 출동해요: 기금은 못 받고, 기금만큼 내야 해요(낸 돈은 기금에 쌓여 다음 사람 몫이 돼요). 1위가 동점이면 평소처럼 가져가요. 낼 돈이 모자라면 다른 빚처럼 팔거나 저당 잡혀 갚아요. 기금 칸과 참가자 목록의 🚨 표시가 지금 국세청이 누구를 지켜보는지 알려 줘요.
+            </li>
             <li>
               세계여행: 다음 차례에 주사위 대신 원하는 칸으로 날아가요. 출발을 지나면 월급을 받아요. 여기 멈추면 더블 보너스는 끝나요.
               <RuleShot shots={shots} name="tour-ko" alt="세계여행 칸에 있는 소라의 차례. 게임판에서 상하이 칸을 골랐고, 상자에 상하이로 날아가기 버튼이 있어요.">
@@ -317,7 +319,9 @@ export const rulebook: Rulebook = {
                 A turn on the island: pay {n(ISLAND_FINE)} and roll as usual, or roll for doubles.
               </RuleShot>
             </li>
-            <li>Charity fund: fines, the tax and some golden key payments collect here. Land on it to take the whole fund.</li>
+            <li>
+              Charity fund: fines, the tax and some golden key payments collect here. Land on it to take the whole fund. Except the tax office: if the one richest player (by total worth, with nobody level) lands here, they take nothing and pay as much as the fund holds, into it, so the pot grows for the next visitor. A tie for first takes the fund as usual. Short of cash, it is a debt like any other: sell or mortgage to pay. The 🚨 on the fund space and in the players list shows who the tax office is watching.
+            </li>
             <li>
               World tour: next turn, instead of rolling, fly to any space. Passing Start pays the salary. Landing here ends a doubles run.
               <RuleShot shots={shots} name="tour-en" alt="Sora’s turn at the world tour airport: Shanghai is picked on the board, and the box has a Fly to Shanghai button.">

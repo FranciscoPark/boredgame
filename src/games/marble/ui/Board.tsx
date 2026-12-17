@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import type { T } from '../../../ui/i18n.ts';
 import { ROLL_MS, tumbleFaces } from './walk.ts';
 import { Tokens, useRollClock } from './Tokens.tsx';
-import { type Land, type View, tollNow } from '../engine.ts';
+import { type Land, type View, auditTarget, tollNow } from '../engine.ts';
 import { BOARD, MAX_LEVEL, SIDE, SPACES, isCorner } from '../engine/board.ts';
 import { CityFlag, countryName } from './Flag.tsx';
 
@@ -77,6 +77,8 @@ function Pips({ land, t }: { land: Land; t: T }) {
 }
 
 export function Board({ view, t, lang, selected, target, onSelect, children, overlay }: { view: View; t: T; lang: string; selected: number | null; target: boolean; onSelect: (i: number) => void; children: ReactNode; overlay?: ReactNode }) {
+  // The tax office waits on the charity fund for the one richest player (only when there is a fund to lose).
+  const watched = view.fund > 0 && view.phase !== 'over' ? auditTarget(view.worth, view.out) : -1;
   return (
     <div className={`mb-board ${target ? 'targeting' : ''}`} style={{ '--mb-mid': SIDE - 1 } as CSSProperties} aria-label={t('marble.board')} data-testid="mb-board">
       {Array.from({ length: SPACES }, (_, i) => {
@@ -93,6 +95,7 @@ export function Board({ view, t, lang, selected, target, onSelect, children, ove
           owner >= 0 ? t('marble.owner', { name: view.names[owner] }) : '',
           owner >= 0 && land ? t(`marble.lv${land.level}`) : '',
           ...here.map((s) => view.names[s]),
+          sp.kind === 'fund' && watched >= 0 ? t('marble.about.fundWatch', { name: view.names[watched] }) : '',
         ]
           .filter(Boolean)
           .join(', ');
@@ -100,7 +103,7 @@ export function Board({ view, t, lang, selected, target, onSelect, children, ove
           <button
             key={i}
             type="button"
-            className={`mb-cell ${sp.kind} side-${side} ${corner ? 'corner' : ''} ${owner >= 0 ? `owned seat-${owner}` : ''} ${selected === i ? 'sel' : ''} ${land?.mortgaged ? 'mortgaged' : ''}`}
+            className={`mb-cell ${sp.kind} side-${side} ${corner ? 'corner' : ''} ${owner >= 0 ? `owned seat-${owner}` : ''} ${selected === i ? 'sel' : ''} ${land?.mortgaged ? 'mortgaged' : ''} ${sp.kind === 'fund' && watched >= 0 ? 'audit' : ''}`}
             style={{ gridRow: row, gridColumn: col }}
             onClick={() => onSelect(i)}
             aria-label={label}
@@ -121,6 +124,11 @@ export function Board({ view, t, lang, selected, target, onSelect, children, ove
               </>
             ) : (
               <span className="mb-code mb-word">{t(`marble.short.${sp.kind}`)}</span>
+            )}
+            {sp.kind === 'fund' && watched >= 0 && (
+              <span className="mb-watch" data-testid="mb-fund-watch" data-seat={watched} aria-hidden="true" title={t('marble.about.fundWatch', { name: view.names[watched] })}>
+                🚨
+              </span>
             )}
           </button>
         );

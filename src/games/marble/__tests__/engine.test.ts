@@ -354,9 +354,10 @@ describe('corners', () => {
     let s = play(game(2, { pos: [back(TAX_SPACES[0], 3), 0] }), 0, { type: 'roll' }, dice(1, 2));
     expect(s.pos[0]).toBe(TAX_SPACES[0]);
     expect(s.fund).toBe(TAX);
-    s = play(game(2, { pos: [back(FUND, 4), 0], fund: 300, cash: [START_CASH, START_CASH - 300] }), 0, { type: 'roll' }, dice(1, 3));
+    // Not the richest (the tax office waits only for them: __tests__/audit.test.ts).
+    s = play(game(2, { pos: [back(FUND, 4), 0], fund: 300, cash: [START_CASH - 300, START_CASH] }), 0, { type: 'roll' }, dice(1, 3));
     expect(s.fund).toBe(0);
-    expect(s.cash[0]).toBe(START_CASH + 300);
+    expect(s.cash[0]).toBe(START_CASH);
   });
 });
 
