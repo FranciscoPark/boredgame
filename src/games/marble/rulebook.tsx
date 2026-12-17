@@ -267,7 +267,7 @@ export const rulebook: Rulebook = {
           <ul>
             <li>게임판, 도시, 카드는 이 게임만의 것이에요. 부루마불처럼 내 땅에 다시 멈출 때 짓고 (색을 다 모으지 않아도 돼요), 모노폴리처럼 색을 다 모으면 통행료가 두 배예요.</li>
             <li>산 차례에는 짓지 못해요. 처음에는 산 자리에서 바로 호텔까지 지을 수 있었는데, 그러면 20바퀴 안에 다섯 명 중 절반이 파산했어요 (컴퓨터끼리 수천 판을 돌려 확인했어요). 원래 부루마불처럼 다시 멈출 때 짓게 하니 파산은 드물어지고 통행료의 긴장감은 그대로예요.</li>
-            <li>시작 현금은 {ko(START_CASH, '이에요')}. 처음에는 2,500으로 시작했는데, 그러면 먼저 출발한 사람이 첫 두세 바퀴에 멈추는 도시를 거의 다 살 수 있었어요. 지금은 다 사려고 하면 첫 바퀴나 두 번째 바퀴에 돈이 떨어져서 (첫 두 바퀴에 멈춘 빈 도시의 55~70%쯤만 살 수 있어요) 어디를 살지 골라야 해요. 대신 월급을 {ko(SALARY, '으로')} 올려서 중반에도 돈이 돌아요: 사고, 짓고, 통행료를 내는 일이 멈추지 않아요. 컴퓨터끼리 수천 판을 돌려 보니 20바퀴 안의 파산은 처음보다 늘지 않았어요.</li>
+            <li>시작 현금은 {ko(START_CASH, '이에요')}. 처음에는 2,500으로 시작했는데, 그러면 먼저 출발한 사람이 첫 두세 바퀴에 멈추는 도시를 거의 다 살 수 있었어요. 지금은 다 사려고 하면 첫 바퀴나 두 번째 바퀴에 돈이 떨어져서 (첫 두 바퀴에 멈춘 빈 도시의 64~77%쯤만 살 수 있어요) 어디를 살지 골라야 해요. 대신 월급을 {ko(SALARY, '으로')} 올려서 중반에도 돈이 돌아요: 사고, 짓고, 통행료를 내는 일이 멈추지 않아요. 컴퓨터끼리 수천 판을 돌려 보니 20바퀴 안의 파산은 처음보다 늘지 않았어요.</li>
             <li>황금열쇠 칸은 {KEY_SPACES.length}곳뿐이에요 (첫째 변과 셋째 변). 처음에는 6곳이었는데, 나머지 자리에 도시가 들어가서 한 변에 도시가 {CITIES.length / 4}곳씩이에요. 카드는 {CARDS.length}장 그대로예요.</li>
             <li>사지 않은 땅의 경매는 없어요. 다섯 명이 온라인으로 하기에 너무 길어져서예요.</li>
             <li>파산하면 도시는 빚진 사람이 아니라 은행으로 돌아가요. 대신 정리한 돈이 빚진 사람에게 가요.</li>
@@ -486,7 +486,7 @@ export const rulebook: Rulebook = {
           <ul>
             <li>The board, cities and cards are this game’s own. Building follows Blue Marble (build when you land on your own city again, no full group needed); a full colour group doubles the toll as in Monopoly.</li>
             <li>No building on the turn you buy. At first you could build a hotel on the spot, and half of a five-player table went bankrupt within 20 rounds (checked over thousands of computer games). Building on the next visit, as in the original Blue Marble, makes early bankruptcy rare and keeps the tolls exciting.</li>
-            <li>Everyone starts with {n(START_CASH)}. It used to be 2,500, and the first player could buy nearly every city they landed on in the first two or three laps. Now a player who tries to buy everything runs out of cash in the first lap or two (they can pay for some 55 to 70 % of the empty cities they land on in the first two laps), so you choose where to buy. The salary went up to {n(SALARY)} instead, so cash keeps coming in the middle of the game for buying, building and paying tolls. Over thousands of computer games, bankruptcies within 20 rounds are no more common than at first.</li>
+            <li>Everyone starts with {n(START_CASH)}. It used to be 2,500, and the first player could buy nearly every city they landed on in the first two or three laps. Now a player who tries to buy everything runs out of cash in the first lap or two (they can pay for some 64 to 77 % of the empty cities they land on in the first two laps), so you choose where to buy. The salary went up to {n(SALARY)} instead, so cash keeps coming in the middle of the game for buying, building and paying tolls. Over thousands of computer games, bankruptcies within 20 rounds are no more common than at first.</li>
             <li>Only {KEY_SPACES.length} golden key spaces (on the first and third sides). There used to be 6; cities fill the other places, {CITIES.length / 4} to a side. The deck still has {CARDS.length} cards.</li>
             <li>No auction for a city nobody buys: with five players online it drags the game out.</li>
             <li>A bankrupt player’s cities go back to the bank, not to the creditor; the creditor gets the money raised instead.</li>

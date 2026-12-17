@@ -91,7 +91,7 @@ export const isCorner = (space: number) => space % SIDE === 0;
 export const TAX_SPACES = BOARD.flatMap((s, i) => (s.kind === 'tax' ? [i] : []));
 export const KEY_SPACES = BOARD.flatMap((s, i) => (s.kind === 'key' ? [i] : []));
 
-export const START_CASH = 800;
+export const START_CASH = 1000;
 export const SALARY = 300;
 export const TAX = 100;
 export const ISLAND_FINE = 100;
