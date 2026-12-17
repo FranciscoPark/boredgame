@@ -3,6 +3,7 @@ import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Felt } from '../../ui/kit.tsx';
 import { EVIL_COUNT, type Options, ROLE_ORDER, type Role, type View, rolesFor, sideOf } from './engine.ts';
+import { OwnChat } from '../../ui/tableChat.tsx';
 import { rulebook } from './rulebook.tsx';
 import { text } from './text.ts';
 import './styles.css';
@@ -57,6 +58,8 @@ function Screen({ view: v, room, me, act, t }: GameScreenProps<View>) {
       <div className="av-aside">
         {me >= 0 && v.myRole && <RolePanel v={v} t={t} name={name} />}
         <History v={v} t={t} name={name} />
+        {/* The room chat has its place here, under the log (a phone keeps the table's own chat button). */}
+        <OwnChat className="av-chat" />
       </div>
     </div>
   );
@@ -405,6 +408,7 @@ function OptionsForm({ options, disabled, set, t, players }: GameOptionsProps<Op
 }
 
 export default defineGame<View, Options>({
+  ownChat: true,
   // The engine draws the first leader; the leader then passes round the table.
   Screen,
   Options: OptionsForm,
