@@ -20,7 +20,7 @@ export const text: GameText = {
     'av.proposal': 'Proposal {n} of 5',
     'av.lastProposal': 'Last chance: a fifth rejection wins for evil.',
 
-    'av.p.night': 'Read your role below, then press Ready.',
+    'av.p.night': 'Read your role, then press Ready.',
     'av.p.nightWait': 'Waiting for everyone to read their role.',
     'av.p.nightSub': 'Keep your role to yourself. Talk over voice, never show your screen.',
     'av.p.propose': 'You lead. Pick {size} players for quest {q}, then send the team to a vote.',
@@ -162,7 +162,7 @@ export const text: GameText = {
     'av.proposal': '5번 중 {n}번째 제안',
     'av.lastProposal': '마지막 기회예요. 이번에도 거절되면 악이 이겨요.',
 
-    'av.p.night': '아래에서 내 역할을 확인하고 준비를 눌러요.',
+    'av.p.night': '내 역할을 확인하고 준비를 눌러요.',
     'av.p.nightWait': '모두 자기 역할을 확인하는 중이에요.',
     'av.p.nightSub': '역할은 혼자만 알고 있어요. 이야기는 음성으로 하고, 화면은 보여주지 마세요.',
     'av.p.propose': '내가 대표예요. {q}번째 원정에 갈 {size}명을 골라 투표에 부쳐요.',

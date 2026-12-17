@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Felt } from '../../ui/kit.tsx';
@@ -37,7 +37,7 @@ function Screen({ view: v, room, me, act, t }: GameScreenProps<View>) {
       <Track v={v} t={t} />
       <Felt label={t('av.table')}>
         <Prompt v={v} me={me} mine={mine} t={t} name={name} />
-        <ol className="av-seats" aria-label={t('av.players')}>
+        <ol className="av-seats" aria-label={t('av.players')} style={{ '--cols': v.names.length <= 5 ? v.names.length : Math.ceil(v.names.length / 2) } as CSSProperties}>
           {v.names.map((n, i) => (
             <SeatTile key={i} v={v} seat={i} me={me} t={t} chosen={leaderPicks ? team.includes(i) : targetPicks && target === i} selectable={leaderPicks || (targetPicks && canTarget(i))} onTap={() => tap(i)} label={n} />
           ))}
@@ -53,8 +53,11 @@ function Screen({ view: v, room, me, act, t }: GameScreenProps<View>) {
         )}
         {playing && <Controls v={v} me={me} mine={mine} act={act} t={t} team={team} target={target} name={name} />}
       </Felt>
-      {me >= 0 && v.myRole && <RolePanel v={v} t={t} name={name} />}
-      <History v={v} t={t} name={name} />
+      {/* Wide screens: the role and the log share a column beside the table; the log scrolls there. */}
+      <div className="av-aside">
+        {me >= 0 && v.myRole && <RolePanel v={v} t={t} name={name} />}
+        <History v={v} t={t} name={name} />
+      </div>
     </div>
   );
 }
