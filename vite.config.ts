@@ -13,9 +13,4 @@ export default defineConfig({
       '/info': 'http://localhost:5274',
     },
   },
-  test: {
-    include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
-    environment: 'node',
-    testTimeout: 60000,
-  },
-} as any);
+});

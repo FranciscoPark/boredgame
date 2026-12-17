@@ -24,6 +24,12 @@ import { pick, randomInt, seeded } from './random.ts';
 export interface SimOptions {
   /** Games to play. Default 200. */
   games?: number;
+  /**
+   * Number of the first game (0-based, default 0): play games first .. first+games-1. A big run can be split
+   * over several test files (each with its own seed) that together cover the same game numbers, so player
+   * counts and `options(game)` cycle exactly as in one long run.
+   */
+  first?: number;
   /** Player counts to cycle through. Default: every count from minPlayers to maxPlayers. */
   players?: number[];
   /** Lobby options per game (default: the engine's defaults). A function gets the game number. */
@@ -59,7 +65,8 @@ export function simulate(engine: GameEngine, opts: SimOptions = {}): SimReport {
   const junk = [...DEFAULT_JUNK, ...(opts.junk ?? [])];
   const report: SimReport = { games, finished: 0, steps: 0, errors: [], longest: 0 };
 
-  for (let g = 0; g < games; g++) {
+  const first = opts.first ?? 0;
+  for (let g = first; g < first + games; g++) {
     const n = counts[g % counts.length];
     const where = (step: number) => `game ${g + 1} (${n} players), step ${step}`;
     const problem = (step: number, what: string) => report.errors.push(`${where(step)}: ${what}`);
@@ -192,4 +199,16 @@ export function spectatorLeak(spectator: unknown, seatViews: unknown[]): string 
     if (!seats.every((s) => s.has(value))) return value;
   }
   return null;
+}
+
+/**
+ * Part `part` (1-based) of a `total`-game run split into `parts` equal parts, for a sim test split over
+ * several files so vitest runs them on separate workers. Together the parts play the same game numbers
+ * (player counts, options) as one run of `total`; part 1 keeps the run's own seed and so plays exactly
+ * its first games, the others get a seed of their own.
+ */
+export function simSlice(total: number, parts: number, part: number, seed: string): Pick<SimOptions, 'games' | 'first' | 'seed'> {
+  if (total % parts || part < 1 || part > parts) throw new Error(`simSlice: ${total} games do not split into part ${part} of ${parts}`);
+  const games = total / parts;
+  return { games, first: (part - 1) * games, seed: part === 1 ? seed : `${seed}/${part}` };
 }
