@@ -259,6 +259,44 @@ button.dm-tab.unread .dm-tab-name {
   padding-bottom: calc(var(--dock-room) + var(--space-md));
 }
 
+/* The table's rail: the dock is a strip of avatars under it (never over the board or the game's buttons);
+   a conversation opens beside it, at the bottom left. The lobby keeps the dock along the bottom of its column. */
+@media (min-width: 52.0625rem) {
+  :root:has(.table-page):has(.dm-dock) {
+    --dock-room: 188px;
+  }
+  :root:has(.table-page) .dm-dock-bar {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--space-2xs);
+    padding: var(--space-2xs) 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  :root:has(.table-page) .dm-dock-title {
+    position: relative;
+  }
+  :root:has(.table-page) .dm-dock-bar .dm-tab-name {
+    display: none;
+  }
+  :root:has(.table-page) .dm-dock-bar button.dm-tab {
+    min-height: 32px;
+    padding: var(--space-3xs);
+  }
+  :root:has(.table-page) .dm-dock-bar .dm-badge {
+    position: absolute;
+    top: 0;
+    right: -2px;
+  }
+  :root:has(.table-page) .dm-dock-window {
+    position: absolute;
+    left: 100%;
+    bottom: 0;
+    width: min(20rem, calc(100% - var(--side) - var(--space-lg)));
+    margin: 0 var(--space-xs) var(--space-xs);
+  }
+}
+
 /* Phone and narrow tablet: the table is one column, so the dock spans the bottom edge and the
    whole page keeps clear of it (game buttons, the decision panel, the last log line). */
 @media (max-width: 52rem) {

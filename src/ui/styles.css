@@ -1202,6 +1202,16 @@ input[type='checkbox'] {
 .chat-toggle {
   display: none;
 }
+/* The rail's own pieces are off until the table has its rail (below, from 52rem). */
+.seat-label {
+  display: contents;
+}
+.seat-status,
+.spectators-n,
+.rail-chat,
+.chat-close {
+  display: none;
+}
 .seat-strip {
   list-style: none;
   padding: 0;
@@ -1443,6 +1453,252 @@ input[type='checkbox'] {
   align-items: center;
   gap: var(--space-sm);
 }
+/*
+ * The table's left column is a rail (a window wider than 52rem): one avatar per seat, with the turn, the timer
+ * and the host mark under it, and everything else (the name, the computer / away state, the host's buttons) one
+ * hover or keyboard focus away. The width goes to the game. The room chat is a button at the foot of the rail
+ * that opens a panel over the play area (a game with a place of its own for it draws it there instead: see
+ * ui/tableChat.tsx); the messenger's dock is the strip under the rail (messenger.css).
+ */
+@media (min-width: 52.0625rem) {
+  :root:has(.table-page) {
+    --side: 76px;
+  }
+  .table-side {
+    justify-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-2xs);
+    /* the hover labels reach out of the rail over the play area */
+    overflow: visible;
+    position: relative;
+    z-index: 60;
+  }
+  .table-side .seat-strip {
+    width: 100%;
+    gap: var(--space-xs);
+  }
+  .table-side .seat {
+    position: relative;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: var(--space-3xs);
+    padding: var(--space-2xs) 0;
+  }
+  .table-side .seat .avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .table-side .seat.me .avatar {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
+  .table-side .seat.away .avatar {
+    opacity: 0.5;
+  }
+  /* away and computer-played seats carry a small mark on the avatar (the label says which) */
+  .table-side .seat.away::after,
+  .table-side .seat.botctl::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 24px);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-bad);
+    box-shadow: 0 0 0 2px var(--color-paper);
+  }
+  .table-side .seat .seat-tags {
+    margin: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3xs);
+  }
+  .table-side .seat .seat-tags,
+  .table-side .seat .seat-tags .chip {
+    max-width: 100%;
+  }
+  /* only the timer and the host mark stay on view; the other chips are read, not shown (the label has them) */
+  .table-side .seat .seat-tags .chip:not(.turn):not(.host) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table-side .seat .seat-tags .chip {
+    padding-inline: var(--space-2xs);
+  }
+  .table-side .seat > button {
+    width: 100%;
+    padding: var(--space-3xs);
+    font-size: var(--text-xs);
+    line-height: 1.2;
+    white-space: normal;
+  }
+  /* the name: always in the page for a screen reader (transparent until wanted), a label beside the rail on hover or focus */
+  .table-side .seat-label {
+    display: grid;
+    position: absolute;
+    left: calc(100% + var(--space-2xs));
+    inset-block: 0;
+    margin-block: auto;
+    height: fit-content;
+    width: max-content;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .table-side .seat:is(:hover, :focus-visible, :focus-within) .seat-label {
+    opacity: 1;
+    z-index: 50;
+    font-weight: 700;
+  }
+  .table-side .seat .seat-name {
+    flex: none;
+    overflow: visible;
+  }
+  .table-side .seat .seat-status:not(:empty) {
+    display: block;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    opacity: 0.85;
+  }
+  .table-side .seat:focus-visible,
+  .table-side .spectators:focus-visible,
+  .table-side .watch-bar:focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 1px;
+  }
+  /* spectators: an eye and a count; the names show beside the rail */
+  .table-side .spectators {
+    position: relative;
+    justify-items: center;
+    color: var(--color-muted);
+  }
+  .table-side .spectators-head {
+    flex-direction: column;
+    gap: 0;
+  }
+  .table-side .spectators-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table-side .spectators-n {
+    display: inline;
+  }
+  .table-side .spectator-list {
+    position: absolute;
+    left: calc(100% + var(--space-2xs));
+    top: 0;
+    width: max-content;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .table-side .spectators:is(:hover, :focus-visible, :focus-within) .spectator-list {
+    display: grid;
+    opacity: 1;
+    z-index: 50;
+  }
+  /* a spectator's own bar: its button stays, its text is a label beside the rail */
+  .table-side .watch-bar {
+    position: relative;
+    width: 100%;
+    padding: var(--space-2xs);
+  }
+  .table-side .watch-bar > span {
+    position: absolute;
+    left: calc(100% + var(--space-2xs));
+    top: 0;
+    width: max-content;
+    max-width: 20rem;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .table-side .watch-bar:is(:hover, :focus-visible, :focus-within) > span {
+    opacity: 1;
+    z-index: 50;
+  }
+  /* Hallmark · waive F7 · .table-side seat, spectator and watch labels · one hover-label look on purpose: the same dark chip beside the rail, whichever part of the rail is asked about */
+  /* the three labels share one look: a dark chip beside the rail */
+  .table-side .seat:is(:hover, :focus-visible, :focus-within) .seat-label,
+  .table-side .spectators:is(:hover, :focus-visible, :focus-within) .spectator-list,
+  .table-side .watch-bar:is(:hover, :focus-visible, :focus-within) > span {
+    padding: var(--space-2xs) var(--space-sm);
+    border-radius: var(--radius-control);
+    background: var(--color-ink);
+    color: var(--color-paper);
+    box-shadow: var(--shadow-card);
+  }
+  /* taking the seat back: the explanation is a label, the button stays */
+  .table-side .reclaim {
+    width: 100%;
+    padding: var(--space-2xs);
+    justify-items: center;
+  }
+  .table-side .reclaim > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table-side .reclaim button {
+    padding: var(--space-3xs);
+    font-size: var(--text-xs);
+    line-height: 1.2;
+    white-space: normal;
+  }
+  /* the chat: a button at the foot of the seats; its panel opens over the play area, at the bottom left */
+  .rail-chat {
+    display: inline-flex;
+    position: relative;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .rail-chat .badge {
+    position: absolute;
+    top: -2px;
+    right: -4px;
+  }
+  .side-chat {
+    display: none;
+  }
+  .side-chat.open {
+    display: block;
+    position: fixed;
+    left: calc(var(--side) + var(--space-sm));
+    bottom: var(--space-sm);
+    z-index: calc(var(--z-sticky-nav) + 5);
+    width: min(22rem, calc(100% - var(--side) - var(--space-lg)));
+    padding: var(--space-md);
+    border: var(--panel-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-paper);
+    box-shadow: var(--shadow-card);
+  }
+  .side-chat.open .chat-lines {
+    max-height: min(16rem, calc(100dvh - 320px));
+  }
+  .chat-close {
+    display: inline-flex;
+    position: absolute;
+    top: var(--space-xs);
+    right: var(--space-xs);
+  }
+  :root:has(.table-page) .toast {
+    bottom: var(--space-lg);
+  }
+}
+
 @media (max-width: 52rem) {
   /* One column: the top bar, a compact strip of seats, then the game in whatever height is left. */
   .table-page {

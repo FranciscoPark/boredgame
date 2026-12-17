@@ -3,6 +3,7 @@ import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../u
 import type { T } from '../../ui/i18n.ts';
 import { BANK, type Ev, answerer, type Offer, type Options, ROUND_OPTIONS, type View, auditTarget, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
 import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, SHIELD_CARD, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll, mortgageValue, redeemCost, sellValue } from './engine/board.ts';
+import { useTableChat } from '../../ui/tableChat.tsx';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
 import { CardChoice, Festivals, KeptCards, KeptTags, KeyReveal } from './ui/Cards.tsx';
@@ -41,6 +42,15 @@ function eventText(e: Ev, v: View, t: T, lang: string): string {
 
 function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const [sel, setSel] = useState<number | null>(null);
+  const slot = useTableChat();
+  const [tab, setTab] = useState<'log' | 'chat'>('log');
+  const { setShown } = slot;
+  const hasChat = slot.chat !== null;
+  // The table counts chat lines as unread while the chat tab is not showing.
+  useEffect(() => {
+    setShown(hasChat && tab === 'chat');
+    return () => setShown(false);
+  }, [setShown, hasChat, tab]);
   const [trading, setTrading] = useState(false);
   const [aim, setAim] = useState(false);
   const onAim = useCallback((on: boolean) => {
@@ -159,13 +169,29 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
           <div className="mb-lists">
             <Ledger v={v} me={me} t={t} fmt={fmt} />
 
-            <section className="mb-log" aria-label={t('marble.log')}>
-              <h3>{t('marble.log')}</h3>
-              <ol data-testid="mb-log">
-                {[...v.log].reverse().map((e) => (
-                  <li key={e.n}>{eventText(e, v, t, lang)}</li>
-                ))}
-              </ol>
+            <section className={`mb-log ${hasChat ? 'mb-tabbed' : ''}`} aria-label={t('marble.log')}>
+              {hasChat ? (
+                <div className="mb-tabs" role="tablist">
+                  <button role="tab" aria-selected={tab === 'log'} className={tab === 'log' ? 'on' : ''} onClick={() => setTab('log')} data-testid="mb-log-tab">
+                    {t('marble.log')}
+                  </button>
+                  <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')} data-testid="mb-chat-tab">
+                    {t('chat.title')}
+                    {slot.unread > 0 && <span className="badge">{slot.unread}</span>}
+                  </button>
+                </div>
+              ) : (
+                <h3>{t('marble.log')}</h3>
+              )}
+              {tab === 'chat' && hasChat ? (
+                <div className="mb-chat">{slot.chat}</div>
+              ) : (
+                <ol data-testid="mb-log">
+                  {[...v.log].reverse().map((e) => (
+                    <li key={e.n}>{eventText(e, v, t, lang)}</li>
+                  ))}
+                </ol>
+              )}
             </section>
           </div>
         </div>
@@ -639,6 +665,7 @@ function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
 }
 
 export default defineGame<View, Options>({
+  ownChat: true,
   Screen,
   Options: OptionsForm,
   rulebook,

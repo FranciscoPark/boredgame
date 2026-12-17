@@ -672,6 +672,7 @@
   gap: var(--space-3xs) var(--space-2xs);
 }
 .mb-tag {
+  white-space: nowrap;
   padding: 0 var(--space-2xs);
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-pill);
@@ -682,6 +683,7 @@
 }
 .mb-who small,
 .mb-cash small {
+  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--color-muted);
 }
@@ -766,7 +768,7 @@
  * log on the right, at full height. */
 @container screen (min-aspect-ratio: 8 / 5) and (min-width: 60rem) {
   .mb {
-    --mb-side-w: clamp(16rem, 100cqw - 100cqh - var(--mb-gap), 42rem);
+    --mb-side-w: clamp(16rem, 100cqw - 100cqh - var(--mb-gap), 56rem);
   }
   .mb-side {
     display: grid;
@@ -794,6 +796,27 @@
     grid-row: 1 / -1;
     min-height: 0;
     max-height: 100%;
+  }
+  /* the players' list and the log (with the chat tab) share the column at full height; the log takes what the list leaves */
+  .mb-side > .mb-lists {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+  .mb-lists > .mb-ledger {
+    flex: none;
+  }
+  .mb-lists > .mb-log {
+    flex: 1 1 0;
+    min-height: 4.5rem;
+    overflow-y: auto;
+  }
+  /* cash and total worth on one line */
+  .mb-ledger .mb-cash {
+    grid-auto-flow: column;
+    align-items: baseline;
+    justify-content: end;
+    gap: var(--space-xs);
   }
 }
 
@@ -1525,4 +1548,36 @@
   .mb-exit small {
     font-size: 0.6875rem;
   }
+}
+
+/* The log and the room chat share one box, as tabs (the table frame hands the game the chat: ui/tableChat.tsx). */
+.mb-tabbed {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.mb-tabs {
+  display: flex;
+  gap: var(--space-2xs);
+}
+.mb-tabs button {
+  min-height: 0;
+  padding: var(--space-3xs) var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  gap: var(--space-2xs);
+}
+.mb-tabs button.on {
+  background-color: color-mix(in oklab, var(--color-accent) 30%, transparent);
+}
+.mb-tabbed .mb-chat {
+  display: grid;
+  min-height: 0;
+}
+.mb-tabbed .mb-chat .chat {
+  min-height: 0;
+}
+.mb-tabbed .mb-chat .panel-head {
+  display: none;
+}
+.mb-tabbed .mb-chat .chat-lines {
+  max-height: 14rem;
 }

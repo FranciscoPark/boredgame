@@ -80,6 +80,12 @@ export interface GameClient<V = any, O = any> {
    * on a finished game. Without it the results show at once.
    */
   resultDelay?: (view: V) => number;
+  /**
+   * The game draws the room chat itself, in a place of its own layout (src/ui/tableChat.tsx: useTableChat),
+   * on a screen with a rail beside the table. Without it the table's rail has a chat button that opens the chat
+   * as a panel over the play area.
+   */
+  ownChat?: boolean;
 }
 
 export const defineGame = <V, O = any>(client: GameClient<V, O>) => client;

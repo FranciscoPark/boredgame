@@ -35,6 +35,9 @@ export interface InjectedScene {
   me: number;
   names: string[];
   options?: Record<string, unknown>;
+  /** Mockups: room chat lines, and ms left on the pending seat's turn timer. */
+  chat?: string[];
+  msLeft?: number;
 }
 const injected = (): InjectedScene | null => (typeof window === 'undefined' ? null : ((window as { __BOREDGAME_SCENE__?: InjectedScene }).__BOREDGAME_SCENE__ ?? null));
 
@@ -108,9 +111,9 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
     return s;
   });
   const [error, setError] = useState<Toast | null>(null);
-  const [chat, setChat] = useState<RoomView['chat']>(scene ? [] : [{ id: 1, seat: 1, name: NAMES[1], text: 'gl hf', at: 0 }]);
+  const [chat, setChat] = useState<RoomView['chat']>(scene ? (scene.chat ?? []).map((text, i) => ({ id: i + 1, seat: i % names.length, name: names[i % names.length], text, at: 0 })) : [{ id: 1, seat: 1, name: NAMES[1], text: 'gl hf', at: 0 }]);
   // The messenger mockup: four people at the table, with conversations already going.
-  const mock = !scene && !watch && q.get('messages') === '1';
+  const mock = !watch && q.get('messages') === '1';
   const [dms, setDms] = useState<DmLine[]>(() => {
     if (!mock) return [];
     const kind = screen === 'lobby' ? 'lobby' : 'table';
@@ -156,14 +159,14 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
   const pending = state === null || result || engine.autoStep?.delay(state) != null ? [] : engine.pending(state);
   const seats: SeatView[] = Array.from({ length: n }, (_, i) => ({
     seat: i,
-    pid: mock && i < 4 ? `p${i}` : '',
+    pid: mock && (i < 4 || scene) ? `p${i}` : '',
     kind: i === 0 || i === 1 || scene || (mock && i < 4) ? 'human' : 'bot',
     name: names[i],
     connected: true,
     botControl: false,
     pending: pending.includes(i),
-    msLeft: null,
-    clock: null,
+    msLeft: scene?.msLeft && pending.includes(i) ? scene.msLeft : null,
+    clock: scene?.msLeft && pending.includes(i) ? 'timer' : null,
     ready: false,
   }));
   const room: RoomView = {

@@ -14,6 +14,7 @@ import { Messenger } from './Messenger.tsx';
 import { go, useTitle } from './nav.ts';
 import { LanguageSwitch, Prefs, ThemeSwitch } from './Prefs.tsx';
 import { RulebookBody, useGameClient } from './Rulebook.tsx';
+import { TableChat, useRail } from './tableChat.tsx';
 import { type TurnCue, TurnCueLayer, useTurnCue } from './TurnCue.tsx';
 
 /* ================================================================== connection */
@@ -538,9 +539,12 @@ function Spectators({ room }: { room: RoomView }) {
   const { t } = useI18n();
   if (room.spectators.length === 0) return null;
   return (
-    <section className="spectators" aria-labelledby="spectators-head" data-testid="spectators">
+    <section className="spectators" aria-labelledby="spectators-head" data-testid="spectators" tabIndex={0}>
       <h2 id="spectators-head" className="spectators-head">
-        <Icon name="eye" /> {t('spectators.title', { count: room.spectators.length })}
+        <Icon name="eye" /> <span className="spectators-text">{t('spectators.title', { count: room.spectators.length })}</span>
+        <span className="spectators-n" aria-hidden="true">
+          {room.spectators.length}
+        </span>
       </h2>
       <ul className="spectator-list">
         {room.spectators.map((s, i) => (
@@ -559,7 +563,7 @@ function WatchBar({ room, send }: { room: RoomView; send: (m: ClientMsg) => void
   const { t } = useI18n();
   const free = room.phase === 'lobby' && room.seats.filter((s) => s.kind === 'human').length < room.maxPlayers;
   return (
-    <div className="watch-bar" role="status" data-testid="watch-bar">
+    <div className="watch-bar" role="status" data-testid="watch-bar" tabIndex={0}>
       <span>
         <b>{t('watch.title')}</b> {room.phase === 'lobby' ? (free ? t('watch.lobbyFree') : t('watch.lobbyFull')) : t('watch.playing')}
       </span>
@@ -758,8 +762,12 @@ export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; 
   const myMove = room.phase === 'playing' && waitingOn.some((s) => s.seat === room.you);
   const unread = useUnread(room, chatOpen);
   const resultsShown = useResultsShown(room, client);
+  const rail = useRail();
+  // A game with a chat place of its own (World Trader's log tab) draws the chat there, beside the rail; a phone keeps the frame's.
+  const ownChat = !!client.ownChat && rail;
 
   return (
+    <TableChat.Provider value={{ chat: ownChat ? <Chat room={room} send={send} /> : null, unread, setShown: setChatOpen }}>
     <div className="table-page" data-testid="table" data-phase={room.phase} data-turn-cues={cue?.count ?? 0}>
       <header className="topbar">
         <a
@@ -802,9 +810,20 @@ export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; 
             </button>
           </div>
         )}
-        <div className={`side-chat ${chatOpen ? 'open' : ''}`}>
-          <Chat room={room} send={send} />
-        </div>
+        {!ownChat && (
+          <button className="ghost-btn rail-chat" onClick={() => setChatOpen((o) => !o)} aria-expanded={chatOpen} aria-label={t('chat.title')} title={t('chat.title')} data-testid="rail-chat">
+            <Icon name="chat" />
+            {unread > 0 && <span className="badge">{unread}</span>}
+          </button>
+        )}
+        {!ownChat && (
+          <div className={`side-chat ${chatOpen ? 'open' : ''}`} onKeyDown={(e) => e.key === 'Escape' && setChatOpen(false)}>
+            <button className="ghost-btn small chat-close" onClick={() => setChatOpen(false)} aria-label={t('common.close')}>
+              <Icon name="close" />
+            </button>
+            <Chat room={room} send={send} />
+          </div>
+        )}
       </aside>
 
       <main className="table-main">
@@ -869,6 +888,7 @@ export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; 
         </div>
       )}
     </div>
+    </TableChat.Provider>
   );
 }
 
@@ -894,11 +914,23 @@ function SeatStrip({ room, send, receivedAt, order }: { room: RoomView; send: (m
         const left = s.msLeft === null ? null : Math.max(0, Math.ceil((s.msLeft - (now - receivedAt)) / 1000));
         const away = s.kind === 'human' && !s.connected;
         return (
-          <li key={s.seat} className={`seat ${s.pending ? 'pending' : ''} ${s.seat === room.you ? 'me' : ''}`} data-testid={`table-seat-${s.seat}`} data-pending={s.pending}>
+          <li
+            key={s.seat}
+            tabIndex={0}
+            className={`seat ${s.pending ? 'pending' : ''} ${s.seat === room.you ? 'me' : ''} ${away && !s.botControl ? 'away' : ''} ${s.botControl ? 'botctl' : ''}`}
+            data-testid={`table-seat-${s.seat}`}
+            data-pending={s.pending}
+          >
             <Avatar seat={s} />
-            <span className="seat-name">
-              {s.name}
-              {s.seat === room.you && <span className="sr-only"> ({t('lobby.you')})</span>}
+            <span className="seat-label">
+              <span className="seat-name">
+                {s.name}
+                {s.seat === room.you && <span className="sr-only"> ({t('lobby.you')})</span>}
+              </span>
+              {/* Shown only in the rail's hover label (the chips beside it are what a screen reader reads). */}
+              <span className="seat-status" aria-hidden="true">
+                {[s.seat === room.hostSeat && t('lobby.host'), s.kind === 'bot' && t('lobby.computer'), s.botControl && t('seat.computerPlays'), away && !s.botControl && t('lobby.away')].filter(Boolean).join(' · ')}
+              </span>
             </span>
             <span className="seat-tags">
               {s.seat === room.hostSeat && (
