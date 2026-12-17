@@ -8,11 +8,12 @@
 
 /**
  * Host timing for this check (scripts/e2e.mjs restarts the host with it; server env only, never set by a
- * normal host): a computer move waits 20 ms (150 in the other checks, 900 in a real game), and the pause
- * after each trick and each hand (1.2 s and 2 s in a real game) runs at a fiftieth of its length. No check
- * here looks at those pauses; the players move as soon as the room waits on them.
+ * normal host): a computer move waits 20 ms (150 in the other checks, 900 in a real game), an away
+ * player's wait is 1.5 s (3 in the other checks, 20 in a real game), and the pause after each trick and
+ * each hand (1.2 s and 2 s in a real game) runs at a fiftieth of its length. No check here looks at those
+ * pauses; the players move as soon as the room waits on them.
  */
-export const hostEnv = { BOREDGAME_STEP_SCALE: '0.02', BOREDGAME_BOT_DELAY_MS: '20' };
+export const hostEnv = { BOREDGAME_STEP_SCALE: '0.02', BOREDGAME_BOT_DELAY_MS: '20', BOREDGAME_AWAY_SEC: '1.5' };
 const JESTER = 13;
 
 export default async function dalmuti(t) {
