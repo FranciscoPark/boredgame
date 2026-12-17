@@ -196,6 +196,29 @@ export const rulebook: Rulebook = {
         ),
       },
       {
+        id: 'takeover',
+        title: '인수 제안',
+        body: (
+          <ul>
+            <li>
+              남의 도시에 멈춰 통행료를 치르면 (VIP 패스로 안 냈거나 통행료가 없던 때도) 바로 그 도시를 현금으로 사겠다고 주인에게 제안할 수 있어요. 더블이면 다시 굴리기 전에, 아니면 차례를 마치기 전에 해요. 통행료를 아직 못 냈으면 먼저 내야 해요.
+              <RuleShot shots={shots} name="takeover-ko" alt="민아가 다나의 포르투에 멈춰 통행료를 낸 뒤 상자에 나온 인수 제안 카드. 건물, 지금 통행료, 최소 가격이 있고 슬라이더와 −10, +10 버튼, 가격 칸으로 값을 정해요.">
+                통행료를 낸 뒤 나오는 인수 제안 카드: 최소 가격에서 시작해요.
+              </RuleShot>
+            </li>
+            <li>가장 낮은 가격은 그 도시의 가치예요: 땅값에 지은 건물 값을 더한 값이고, 저당 잡힌 도시는 저당을 푸는 값만큼 빼요. 가진 현금보다 많이 부를 수는 없어요.</li>
+            <li>한 번 멈출 때 한 번만 제안할 수 있고, 이 제안도 한 차례 {TRADES_PER_TURN}번인 거래 제안에 들어가요. 저당 잡힌 도시나 같은 색 그룹을 모두 가진 도시도 제안할 수 있어요.</li>
+            <li>
+              주인은 팔거나, 거절하거나, 더 높은 값을 한 번 다시 부를 수 있어요. 다시 부르는 값은 처음 제안보다 높고 도시 가치 이상이며, 제안한 사람이 가진 현금 안이어야 해요. 그러면 제안한 사람이 그 값에 사거나 안 사요. 다시 부르기는 한 번뿐이라 흥정이 끝없이 이어지지 않아요.
+              <RuleShot shots={shots} name="counter-ko" alt="다나가 받은 민아의 인수 제안. 도시 가치와 제안 값을 비교하는 막대, 팔기와 안 팔아요 버튼, 그리고 가격 다시 부르기 칸이 열려 있어요.">
+                받은 인수 제안: 팔거나, 안 팔거나, 한 번 더 높은 값을 불러요.
+              </RuleShot>
+            </li>
+            <li>팔리면 건물과 저당은 도시와 함께 넘어가고, 통행료도 새 주인이 받아요. 거절하면 아무 일도 없고, 같은 곳에 다시 멈추면 또 제안할 수 있어요.</li>
+          </ul>
+        ),
+      },
+      {
         id: 'scoring',
         title: '끝과 승리',
         body: (
@@ -228,6 +251,7 @@ export const rulebook: Rulebook = {
             <li>게임판의 칸을 누르면 그 칸의 카드가 열려요: 땅값, 단계별 통행료, 주인. 내 차례에 내 도시를 열면 건물 팔기, 저당, 저당 풀기 버튼이 있어요. 내 도시 목록에서도 열 수 있어요.</li>
             <li>세계여행에서는 갈 칸을 누르고 날아가기를 눌러요.</li>
             <li>거래 버튼으로 상대, 줄 도시, 받을 도시, 현금을 고르고 제안을 보내요. 받은 제안은 상자에 나오고 받아들이기나 거절을 눌러요.</li>
+            <li>남의 도시에서 통행료를 치르면 상자에 인수 제안 카드가 나와요. 슬라이더, −10과 +10 버튼, 가격 칸으로 값을 정해 보내요. 받은 인수 제안에는 팔기, 안 팔아요, 가격 다시 부르기 버튼이 있어요.</li>
             <li>도시 칸 아래 숫자는 주인이 없으면 땅값, 있으면 지금 통행료예요. 점은 집, 네모는 호텔이에요. 칸 색은 주인의 색이에요.</li>
             <li>왼쪽(휴대폰은 위쪽) 자리 목록에 누구 차례인지와 남은 시간이 나와요. 시간이 다 되거나 자리를 비우면 컴퓨터가 대신 해요.</li>
           </ul>
@@ -388,6 +412,29 @@ export const rulebook: Rulebook = {
         ),
       },
       {
+        id: 'takeover',
+        title: 'Takeover offers',
+        body: (
+          <ul>
+            <li>
+              When you stop on someone else’s city and settle the toll (also when the VIP pass let you off, or there was no toll), you may offer its owner cash for that very city. Do it before you roll again after doubles, or before you end your turn. If the toll is still unpaid, pay it first.
+              <RuleShot shots={shots} name="takeover-en" alt="The takeover card in Mina’s box after paying the toll on Dana’s Porto: buildings, toll now and the lowest price, with a slider, −10 and +10 buttons and a price box.">
+                The takeover card after a toll: it starts at the lowest price.
+              </RuleShot>
+            </li>
+            <li>The lowest price is the city’s value: its price plus what was paid for its buildings, less the cost of lifting its mortgage if it has one. You cannot offer more cash than you have.</li>
+            <li>One offer per stop, and it counts toward the {TRADES_PER_TURN} offers a turn. A mortgaged city, or one in a whole colour group, can be offered for too.</li>
+            <li>
+              The owner sells, declines, or names a higher price once. That price must be above the offer, at least the city’s value, and no more than the proposer’s cash. The proposer then buys at it or not. There is only one counter price, so the haggling always ends.
+              <RuleShot shots={shots} name="counter-en" alt="Mina’s takeover offer as Dana sees it: a bar comparing the offer with the city’s value, Sell and Keep it buttons, and the Ask more price picker open.">
+                A takeover offer you receive: sell, keep it, or ask more once.
+              </RuleShot>
+            </li>
+            <li>If it sells, the buildings and any mortgage go with the city, and so does its toll. If it is declined, nothing changes; stop there again and you may offer again.</li>
+          </ul>
+        ),
+      },
+      {
         id: 'scoring',
         title: 'The end and the winner',
         body: (
@@ -420,6 +467,7 @@ export const rulebook: Rulebook = {
             <li>Tap a space on the board to open its card: price, toll at each step, owner. On your turn your own city’s card has Sell a building, Mortgage and Lift mortgage. Your cities list opens them too.</li>
             <li>At the world tour, tap where you want to go, then Fly.</li>
             <li>Trade opens a form: pick the player, the cities each side gives and the cash, then send. An offer to you shows in the box with Accept and Decline.</li>
+            <li>After a toll on someone else’s city, a takeover card shows in the box: set the price with the slider, −10 and +10 or the price box, then send. A takeover offer to you has Sell, Keep it and Ask more.</li>
             <li>The number on a city is its price while it is for sale and its current toll once owned. Dots are houses, a block is a hotel. A city takes its owner’s colour.</li>
             <li>The seat list (on the left, at the top on a phone) shows whose turn it is and the time left. If the time runs out or you are away, the computer moves for you.</li>
           </ul>

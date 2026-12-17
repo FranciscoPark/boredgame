@@ -18,6 +18,10 @@ import s_tour_ko from './tour-ko.webp';
 import s_tour_en from './tour-en.webp';
 import s_bankrupt_ko from './bankrupt-ko.webp';
 import s_bankrupt_en from './bankrupt-en.webp';
+import s_takeover_ko from './takeover-ko.webp';
+import s_takeover_en from './takeover-en.webp';
+import s_counter_ko from './counter-ko.webp';
+import s_counter_en from './counter-en.webp';
 
 export const shots: Shots = {
   'buy-ko': { src: s_buy_ko, w: 708, h: 942 },
@@ -38,4 +42,8 @@ export const shots: Shots = {
   'tour-en': { src: s_tour_en, w: 708, h: 905 },
   'bankrupt-ko': { src: s_bankrupt_ko, w: 708, h: 905 },
   'bankrupt-en': { src: s_bankrupt_en, w: 708, h: 942 },
+  'takeover-ko': { src: s_takeover_ko, w: 720, h: 761 },
+  'takeover-en': { src: s_takeover_en, w: 720, h: 761 },
+  'counter-ko': { src: s_counter_ko, w: 720, h: 759 },
+  'counter-en': { src: s_counter_en, w: 720, h: 726 },
 };

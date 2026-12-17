@@ -9,7 +9,7 @@ import type { Ctx } from '../../core/engine.ts';
 import { type Scene, type SceneBuild, act, setupGame } from '../../core/scene.ts';
 import { BOARD, FUND, ISLAND, KEY_SPACES, TOUR, cityAt } from './engine/board.ts';
 import { example } from './example.ts';
-import type { State } from './engine.ts';
+import { type State, takeoverMin } from './engine.ts';
 
 const [DANA, MINA, JUN, SORA] = [0, 1, 2, 3];
 const [HAN, LIM, NBO, OPO, KRK, OSL, DUB, VIE, YUL, MUC, ZRH, SHA, IST] = ['HAN', 'LIM', 'NBO', 'OPO', 'KRK', 'OSL', 'DUB', 'VIE', 'YUL', 'MUC', 'ZRH', 'SHA', 'IST'].map(cityAt);
@@ -119,6 +119,31 @@ export const scenes: Scene<State>[] = [
       return act(b, at(s, DANA, s.pos), DANA, { type: 'offer', to: MINA, give: [KRK], get: [LIM], cash: 100 });
     },
     clip: BOARD_AND_BOX,
+  },
+  {
+    // A takeover proposal: Mina rolls 1 and 2 onto Dana's Porto (a house on it), pays the toll, and the card offers to buy it
+    // at its value or more.
+    id: 'takeover',
+    players: 4,
+    me: MINA,
+    build: (b) => {
+      const s = table(b, 900);
+      return roll(b, at(s, MINA, [OPO, OPO - 3, FUND, IST]), MINA, 1, 2);
+    },
+    clip: '[data-testid="mb-panel"]',
+  },
+  {
+    // Dana answers Mina's takeover proposal (made at the lowest price, the city's value) and opens "name a higher price".
+    id: 'counter',
+    players: 4,
+    me: DANA,
+    build: (b) => {
+      const s = table(b, 900);
+      const landed = roll(b, at(s, MINA, [OPO, OPO - 3, FUND, IST]), MINA, 1, 2);
+      return act(b, landed, MINA, { type: 'takeover', cash: takeoverMin(landed, OPO) });
+    },
+    clicks: ['[data-testid="mb-counter"]'],
+    clip: '[data-testid="mb-panel"]',
   },
   {
     // Stranded on the desert island: pay the fine and roll, or roll for doubles.
