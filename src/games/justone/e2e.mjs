@@ -183,17 +183,19 @@ export default async function justone(t) {
       if (m.room.gameNo !== 1 || g.phase === 'reveal' || g.phase === 'done') continue;
       const word = words[g.history.length];
       if (!word) continue;
-      // Past cards are public (history, and the words won so far); only the card in play can leak.
-      // A won word can also be a clue on a later card (the computer writes "letter" for "write" after
-      // "letter" was won): leaving `won` in would read that public word as a leaked clue.
-      const text = JSON.stringify({ ...g, history: [], won: [] });
+      // Past cards are public (history); only the card in play can leak.
+      const text = JSON.stringify({ ...g, history: [] });
       if (g.guesser === m.room.you && text.includes(`"${word}"`)) leaks.push(`${p.name} (guesser) saw "${word}" in ${g.phase}`);
       if (g.phase === 'clue' && g.clues !== null) leaks.push(`${p.name} received clues while writing`);
       if (g.phase === 'clue') {
         const all = final.history[g.history.length]?.clues ?? [];
         const mine = all.filter((c) => c.seat === m.room.you).map((c) => c.text);
         const others = all.filter((c) => c.seat !== m.room.you && !mine.includes(c.text)).map((c) => c.text);
-        for (const o of others) if (text.includes(`"${o}"`)) leaks.push(`${p.name} saw clue "${o}" while writing`);
+        // Only the fields that carry clues: a clue is often another card word, so the rest of the view
+        // holds it for innocent reasons (the computer writes "letter" for "write" once "letter" is in
+        // `won`; the card's word before an "unknown" can be a clue for the word played after it).
+        const clueText = JSON.stringify({ clues: g.clues, myClues: g.myClues, guess: g.guess });
+        for (const o of others) if (clueText.includes(`"${o}"`)) leaks.push(`${p.name} saw clue "${o}" while writing`);
       }
     }
   }
