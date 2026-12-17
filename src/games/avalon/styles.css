@@ -43,6 +43,8 @@
     display: grid;
     align-content: start;
     gap: var(--space-md);
+    /* the dock's two pills sit at the foot of this column */
+    padding-bottom: var(--pd-room);
   }
 }
 /* Narrow screens (a phone): one column that scrolls inside the game screen; the table comes first. */
@@ -582,19 +584,4 @@ button.av-seat.chosen {
   .av-actions button.big {
     flex: 1 1 auto;
   }
-}
-
-/* The room chat under the log in the side column (the table frame hands it over: ui/tableChat.tsx). */
-.av-chat {
-  display: grid;
-  padding: var(--space-sm) var(--space-md);
-  border: var(--panel-border);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-}
-.av-chat .panel-head {
-  font-size: var(--text-md);
-}
-.av-chat .chat-lines {
-  max-height: 11rem;
 }

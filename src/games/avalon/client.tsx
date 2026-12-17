@@ -1,9 +1,9 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Felt } from '../../ui/kit.tsx';
 import { EVIL_COUNT, type Options, ROLE_ORDER, type Role, type View, rolesFor, sideOf } from './engine.ts';
-import { OwnChat } from '../../ui/tableChat.tsx';
+import { useDockLog } from '../../ui/tableChat.tsx';
 import { rulebook } from './rulebook.tsx';
 import { text } from './text.ts';
 import './styles.css';
@@ -18,6 +18,19 @@ function Screen({ view: v, room, me, act, t }: GameScreenProps<View>) {
     setTeam([]);
     setTarget(null);
   }, [v.phase, v.quest, v.attempt]);
+
+  // The proposals and votes go to the table's dock (bottom right); a phone has no dock, so it keeps the History box.
+  const feed = useMemo(() => {
+    const nm = (i: number) => v.names[i] ?? '?';
+    const lines = v.history.map((h, i) => ({
+      id: i + 1,
+      text: `${t('av.questN', { n: h.quest + 1 })} · ${t('av.proposalOf', { n: h.attempt, name: nm(h.leader) })} ${list(h.team.map(nm))} · ${t(h.approved ? 'av.approvedN' : 'av.rejectedN', { yes: h.votes.filter(Boolean).length, no: h.votes.filter((x) => !x).length })}`,
+      hot: !h.approved || (me >= 0 && h.team.includes(me)),
+    }));
+    for (const [i, c] of (v.lady?.checks ?? []).entries()) lines.push({ id: 10000 + i, text: t('av.ladyPair', { by: nm(c.by), target: nm(c.target) }), hot: false });
+    return { title: t('av.history'), lines };
+  }, [v.history, v.names, v.lady, me, t]);
+  const dock = useDockLog(feed);
 
   const playing = room.phase === 'playing';
   const mine = playing && me >= 0 && !!room.seats[me]?.pending;
@@ -54,12 +67,10 @@ function Screen({ view: v, room, me, act, t }: GameScreenProps<View>) {
         )}
         {playing && <Controls v={v} me={me} mine={mine} act={act} t={t} team={team} target={target} name={name} />}
       </Felt>
-      {/* Wide screens: the role and the log share a column beside the table; the log scrolls there. */}
+      {/* Wide screens: the role card has the column beside the table (the log and chat are the dock's pills); a phone keeps the History box. */}
       <div className="av-aside">
         {me >= 0 && v.myRole && <RolePanel v={v} t={t} name={name} />}
-        <History v={v} t={t} name={name} />
-        {/* The room chat has its place here, under the log (a phone keeps the table's own chat button). */}
-        <OwnChat className="av-chat" />
+        {!dock && <History v={v} t={t} name={name} />}
       </div>
     </div>
   );
@@ -222,7 +233,7 @@ function Controls({ v, me, mine, act, t, team, target, name }: { v: View; me: nu
   switch (v.phase) {
     case 'night':
       return (
-        <div className="av-actions">
+        <div className="av-actions" data-decision="mine">
           <button className="primary big" onClick={() => act({ type: 'seen' })} data-testid="av-seen">
             {t('av.seen')}
           </button>
@@ -230,7 +241,7 @@ function Controls({ v, me, mine, act, t, team, target, name }: { v: View; me: nu
       );
     case 'propose':
       return (
-        <div className="av-actions">
+        <div className="av-actions" data-decision="mine">
           <button className="primary big" disabled={team.length !== size} onClick={() => act({ type: 'propose', team })} data-testid="av-propose">
             {t('av.sendTeam', { n: team.length, size })}
           </button>
@@ -239,7 +250,7 @@ function Controls({ v, me, mine, act, t, team, target, name }: { v: View; me: nu
       );
     case 'vote':
       return (
-        <div className="av-actions">
+        <div className="av-actions" data-decision="mine">
           <button className="big av-yes" onClick={() => act({ type: 'vote', approve: true })} data-testid="av-approve">
             {t('av.approve')}
           </button>
@@ -251,7 +262,7 @@ function Controls({ v, me, mine, act, t, team, target, name }: { v: View; me: nu
       );
     case 'quest':
       return (
-        <div className="av-actions">
+        <div className="av-actions" data-decision="mine">
           <button className="big av-yes" onClick={() => act({ type: 'quest', success: true })} data-testid="av-success">
             {t('av.card.success')}
           </button>
@@ -264,7 +275,7 @@ function Controls({ v, me, mine, act, t, team, target, name }: { v: View; me: nu
     case 'lady':
     case 'assassin':
       return (
-        <div className="av-actions">
+        <div className="av-actions" data-decision="mine">
           <button
             className="primary big"
             disabled={target === null}
@@ -408,7 +419,7 @@ function OptionsForm({ options, disabled, set, t, players }: GameOptionsProps<Op
 }
 
 export default defineGame<View, Options>({
-  ownChat: true,
+  dock: true,
   // The engine draws the first leader; the leader then passes round the table.
   Screen,
   Options: OptionsForm,
