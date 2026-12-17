@@ -420,6 +420,24 @@
   .sk-actions > button {
     flex: 1 1 auto;
   }
+  /* A tighter mat: the table is only a few lines tall once the shell's bar and seat list are above it. */
+  .sk-mats {
+    gap: var(--space-xs);
+  }
+  .sk-mat-box,
+  .sk-mat-btn {
+    padding: var(--space-xs) var(--space-sm);
+    gap: var(--space-2xs);
+  }
+  .sk-pile {
+    min-height: 0;
+  }
+  .sk-me {
+    gap: var(--space-xs);
+  }
+  .sk-prompt {
+    padding: var(--space-xs) var(--space-sm);
+  }
 }
 
 /* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
