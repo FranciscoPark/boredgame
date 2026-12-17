@@ -19,7 +19,9 @@
  *    take you off (no extra roll); after the third miss you leave anyway with
  *    that roll.
  *  - Charity fund (corner): fines, the tax space and some cards pay into it;
- *    landing here takes the whole fund.
+ *    landing here takes the whole fund. Except the tax office: when the one
+ *    richest player (total worth, strictly ahead of everyone) lands here with
+ *    money in the fund, they take nothing and pay the fund's amount into it.
  *  - World tour (corner): next turn, instead of rolling, fly to any space
  *    (passing Start pays the salary).
  *  - Money: sell building steps back to the bank for half, mortgage an empty
@@ -88,7 +90,7 @@ export interface Land {
 /** Who is owed: a seat, the bank, or the charity fund. */
 export const BANK = -1;
 export const TO_FUND = -2;
-export type DebtWhy = 'toll' | 'tax' | 'card' | 'birthday' | 'treat' | 'gift' | 'souvenir' | 'scoop';
+export type DebtWhy = 'toll' | 'tax' | 'card' | 'birthday' | 'treat' | 'gift' | 'souvenir' | 'scoop' | 'audit';
 export interface Debt {
   from: number;
   to: number;
@@ -318,6 +320,26 @@ export function worthOf(cash: number[], lands: (Land | null)[], seat: number): n
   return w;
 }
 
+/**
+ * The seat the tax office watches: the one player strictly richest by total worth (worthOf, as the players
+ * panel and the end ranking show it), or -1 on a tie for first. Landing on the charity fund, they pay the
+ * fund's amount instead of taking it. `worth` per seat; seats that are out never count.
+ */
+export function auditTarget(worth: number[], out: boolean[]): number {
+  let top = -1;
+  let tie = false;
+  worth.forEach((w, i) => {
+    if (out[i]) return;
+    if (top < 0 || w > worth[top]) {
+      top = i;
+      tie = false;
+    } else if (w === worth[top]) tie = true;
+  });
+  return tie ? -1 : top;
+}
+
+const audited = (s: State) => auditTarget(s.names.map((_, i) => worthOf(s.cash, s.lands, i)), s.out);
+
 /** What a seat could raise by selling every building and mortgaging every city. */
 export function liquidation(s: Pick<State, 'cash' | 'lands'>, seat: number): number {
   let v = s.cash[seat];
@@ -451,6 +473,11 @@ function land(s: State): State {
       return afterMove(s);
     case 'fund': {
       const a = s.fund;
+      // The tax office: the one richest player takes nothing and pays as much as the fund holds, into it.
+      if (a > 0 && audited(s) === seat) {
+        log(s, { k: 'audit', s: seat, a, sp: p });
+        return owe(s, [{ from: seat, to: TO_FUND, amount: a, why: 'audit', space: p }]);
+      }
       if (a > 0) transfer(s, TO_FUND, seat, a);
       log(s, { k: 'fund', s: seat, a });
       return afterMove(s);
@@ -1119,7 +1146,7 @@ function flight(s: State, seat: number): number {
       if (l.owner < 0) score += affordable(p, sp.price!, mortgageValue(to), 50) ? sp.price! * (1 + groupPull(s, seat, to)) : -50;
       else if (l.owner === seat) score += !l.mortgaged && l.level < MAX_LEVEL && affordable(p, sp.house!, sellValue(to)) ? baseToll(to, l.level + 1) : 0;
       else score -= tollNow(s, to) * 2;
-    } else if (sp.kind === 'fund') score += s.fund;
+    } else if (sp.kind === 'fund') score += fundFor(s, seat);
     else if (sp.kind === 'tax') score -= TAX;
     else if (sp.kind === 'island') score -= 150;
     if (score > best.score) best = { to, score };
@@ -1512,6 +1539,9 @@ function checkCards(s: State): string | null {
 
 /* The computer player and the new cards. */
 
+/** What the charity fund is worth to `seat` landing there now: the fund, or minus it when the tax office waits for them. */
+const fundFor = (s: State, seat: number) => (audited(s) === seat ? -s.fund : s.fund);
+
 /** How good it is for `seat` to stand on `to` right now (used for the seat swap). */
 function spotValue(s: State, seat: number, to: number): number {
   const p = purse(s, seat);
@@ -1522,7 +1552,7 @@ function spotValue(s: State, seat: number, to: number): number {
     if (l.owner === seat) return !l.mortgaged && l.level < MAX_LEVEL && affordable(p, sp.house!, sellValue(to)) ? baseToll(to, l.level + 1) : 0;
     return -tollNow(s, to) * 2;
   }
-  if (sp.kind === 'fund') return s.fund;
+  if (sp.kind === 'fund') return fundFor(s, seat);
   if (sp.kind === 'tax') return -TAX;
   if (sp.kind === 'tour') return 100;
   return 0;

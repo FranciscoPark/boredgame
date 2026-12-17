@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
-import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
+import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, auditTarget, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
 import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, SHIELD_CARD, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll, mortgageValue, redeemCost, sellValue } from './engine/board.ts';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
@@ -332,6 +332,7 @@ function SpaceCard({ v, i, me, manage, flying, act, t, fmt, onClose }: { v: View
           {close}
         </header>
         <p>{t(`marble.about.${sp.kind}`, { a: fmt(a) })}</p>
+        {sp.kind === 'fund' && v.fund > 0 && auditTarget(v.worth, v.out) >= 0 && <p className="mb-flag">🚨 {t('marble.about.fundWatch', { name: v.names[auditTarget(v.worth, v.out)] })}</p>}
         {sp.kind === 'key' && <p className="hint">{t('marble.keys')}: {v.deckCount + (v.passHolder >= 0 ? 1 : 0)} / {CARDS.length}</p>}
       </section>
     );
@@ -399,6 +400,7 @@ function SpaceCard({ v, i, me, manage, flying, act, t, fmt, onClose }: { v: View
 }
 
 function Ledger({ v, me, t, fmt }: { v: View; me: number; t: T; fmt: (n: number) => string }) {
+  const watched = v.fund > 0 && v.phase !== 'over' ? auditTarget(v.worth, v.out) : -1;
   return (
     <section className="mb-ledger" aria-label={t('marble.ledger')}>
       <h3>{t('marble.ledger')}</h3>
@@ -422,6 +424,11 @@ function Ledger({ v, me, t, fmt }: { v: View; me: number; t: T; fmt: (n: number)
                       {v.island[s] >= 0 && <small className="mb-tag">{t('marble.onIsland')}</small>}
                       {v.tour[s] && <small className="mb-tag">{t('marble.flying')}</small>}
                       {v.passHolder === s && <small className="mb-tag">{t('marble.hasPass')}</small>}
+                      {watched === s && (
+                        <small className="mb-tag audit" data-testid="mb-audit-tag">
+                          🚨 {t('marble.auditTag')}
+                        </small>
+                      )}
                       <KeptTags v={v} seat={s} t={t} />
                     </>
                   )}

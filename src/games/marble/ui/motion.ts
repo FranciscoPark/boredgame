@@ -11,12 +11,12 @@
  * disconnect) read as nothing new: old events never replay.
  */
 import { BANK, type Ev, TO_FUND, type View } from '../engine.ts';
-import { CARDS, isCity } from '../engine/board.ts';
+import { CARDS, FUND, isCity } from '../engine/board.ts';
 
 /** A seat, or the bank, or the charity fund. */
 export type Party = number | 'bank' | 'fund';
 
-export type Why = 'salary' | 'buy' | 'build' | 'toll' | 'tax' | 'card' | 'birthday' | 'treat' | 'fund' | 'fine' | 'sell' | 'mortgage' | 'redeem' | 'trade' | 'bankrupt' | 'other';
+export type Why = 'salary' | 'buy' | 'build' | 'toll' | 'tax' | 'card' | 'birthday' | 'treat' | 'fund' | 'fine' | 'sell' | 'mortgage' | 'redeem' | 'trade' | 'bankrupt' | 'audit' | 'other';
 
 export interface Flow {
   from: Party;
@@ -77,6 +77,14 @@ export interface Cleared {
   mortgaged: boolean;
 }
 
+/** The tax office catching the richest player on the charity fund (an `audit` line): they owe `a`, the fund's amount. */
+export interface Raid {
+  n: number;
+  s: number;
+  a: number;
+  sp: number;
+}
+
 export interface Beat {
   flows: Flow[];
   deals: Deal[];
@@ -84,6 +92,7 @@ export interface Beat {
   exits?: Exit[];
   plays?: Play[];
   cleared?: Cleared[];
+  raids?: Raid[];
   /** Each seat's cash change, straight from the two views. */
   deltas: number[];
 }
@@ -111,6 +120,8 @@ export function flowOf(e: Ev): Flow | null {
       return { ...base, from: 'fund', to: e.s, amount: a, why: 'fund' };
     case 'fine':
       return { ...base, from: e.s, to: 'fund', amount: a, why: 'fine' };
+    case 'pay-audit':
+      return { ...base, from: e.s, to: 'fund', amount: a, why: 'audit' };
     case 'pay-toll':
     case 'pay-tax':
     case 'pay-card':
@@ -186,6 +197,7 @@ export function readBeat(prev: View | null, next: View, seen: number): Beat | nu
     }
   }
 
+  const raids: Raid[] = fresh.flatMap((e) => (e.k === 'audit' ? [{ n: e.n, s: e.s, a: e.a ?? 0, sp: e.sp ?? FUND }] : []));
   const plays: Play[] = [];
   for (const e of fresh) {
     const card = playedCard(e);
@@ -249,8 +261,8 @@ export function readBeat(prev: View | null, next: View, seen: number): Beat | nu
     if (r < 0) flows.push({ from: s, to: 'bank', amount: -r, why: broke?.s === s ? 'bankrupt' : 'other', n });
   });
 
-  if (!flows.length && !deals.length && !exits.length && !plays.length) return null;
-  return { flows, deals, deltas, exits, plays, cleared };
+  if (!flows.length && !deals.length && !exits.length && !plays.length && !raids.length) return null;
+  return { flows, deals, deltas, exits, plays, cleared, raids };
 }
 
 /** Money that does not come from landing somewhere: it plays at once, even while a pawn is walking. */
@@ -273,7 +285,8 @@ export function splitBeat(b: Beat): { now: Beat | null; arrival: Beat | null } {
     exits: b.exits,
     plays: b.plays,
     cleared: b.cleared,
+    raids: b.raids,
   };
-  const empty = (x: Beat) => !x.flows.length && !x.deals.length && !x.exits?.length && !x.plays?.length && !x.cleared?.length;
+  const empty = (x: Beat) => !x.flows.length && !x.deals.length && !x.exits?.length && !x.plays?.length && !x.cleared?.length && !x.raids?.length;
   return { now: empty(now) ? null : now, arrival: empty(arrival) ? null : arrival };
 }

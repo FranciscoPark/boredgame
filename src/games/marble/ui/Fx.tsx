@@ -17,6 +17,7 @@ import { spaceName } from './Board.tsx';
 import { CityFlag } from './Flag.tsx';
 import { type Beat, type Cleared, type Deal, type ExitHow, type Flow, type Party, readBeat, seenAfter, splitBeat } from './motion.ts';
 import { GLIDE_MS, ROLL_MS, WALK_MS, plan } from './walk.ts';
+import './raid.css';
 
 /** How long a signing card stays (ms); the CSS timeline in styles.css fits inside it. */
 export const DEAL_MS = 2800;
@@ -31,6 +32,8 @@ const MARK_MS = 1700;
 /** The longest a move plays (dice, a walk, two glides) and a margin: arrival effects never wait longer for mb-settled. */
 export const ARRIVAL_WAIT_MS = ROLL_MS + WALK_MS + 2 * GLIDE_MS + 300;
 const KEY_MARK_MS = 2100;
+/** The tax office raid card on the charity fund: siren, stamp, the bill. */
+export const RAID_MS = 2600;
 const FLIGHT_MS = 680;
 const WALLET_MS = 2600;
 
@@ -71,6 +74,8 @@ export interface Mark {
   card?: number;
   a?: number;
   d?: number[];
+  /** Set for a tax office raid on the charity fund (a is the bill). */
+  raid?: boolean;
   life: number;
 }
 
@@ -231,17 +236,18 @@ function fly(layer: HTMLElement, root: HTMLElement, beat: Beat, me: number, fmt:
 function place(layer: HTMLElement, root: HTMLElement, beat: Beat): Mark[] {
   const box = layer.getBoundingClientRect();
   const out: Mark[] = [];
-  const put = (el: Element | null, m: Omit<Mark, 'x' | 'y'>) => {
+  const put = (el: Element | null, m: Omit<Mark, 'x' | 'y'>, half = 90, below = false) => {
     if (!el) return;
     const r = el.getBoundingClientRect();
     if (!r.width && !r.height) return;
-    const edge = Math.min(90, box.width / 2);
-    out.push({ ...m, x: Math.min(box.width - edge, Math.max(edge, r.left + r.width / 2 - box.left)), y: Math.min(box.height - 70, Math.max(70, r.top + r.height / 2 - box.top)) });
+    const edge = Math.min(half, box.width / 2);
+    out.push({ ...m, x: Math.min(box.width - edge, Math.max(edge, r.left + r.width / 2 - box.left)), y: Math.min(box.height - 70, Math.max(70, (below ? r.bottom + 60 : r.top + r.height / 2) - box.top)) });
   };
   const exits = beat.exits ?? [];
   for (const e of exits) {
     put(root.querySelector(`[data-testid="mb-cell-${e.sp}"]`), { id: `x${e.n}-${e.s}`, s: e.s, how: e.how, card: e.card, a: e.a, d: e.d, life: e.card === undefined ? MARK_MS : KEY_MARK_MS });
   }
+  for (const r of beat.raids ?? []) put(root.querySelector(`[data-testid="mb-cell-${r.sp}"]`), { id: `r${r.n}`, s: r.s, a: r.a, raid: true, life: RAID_MS }, 125, true); // just below the space, so the pawn stays in sight
   for (const p of beat.plays ?? []) {
     if (exits.some((e) => e.s === p.s && e.card === p.card)) continue;
     put(root.querySelector(`[data-testid="mb-pawn-${p.s}"]`) ?? root.querySelector(`[data-testid="mb-cash-${p.s}"]`), { id: `p${p.n}`, s: p.s, card: p.card, life: KEY_MARK_MS });
@@ -556,6 +562,7 @@ export function Stage({ deal, wallet, marks = [], layer, v, t, fmt }: { deal: De
 /** An island exit (the same tag for every way off, a kept card flipping out first when one is played), or a kept card played elsewhere. */
 function Spot({ m, v, t, fmt }: { m: Mark; v: View; t: T; fmt: (n: number) => string }) {
   const name = v.names[m.s] ?? '';
+  if (m.raid) return <Raid m={m} name={name} t={t} fmt={fmt} />;
   const dice = m.d ? `${m.d[0]} + ${m.d[1]}` : '';
   return (
     <div className={`mb-mark seat-${m.s}`} style={{ left: m.x, top: m.y, '--life': `${m.life}ms` } as CSSProperties} data-testid="mb-mark" data-how={m.how ?? 'play'} data-seat={m.s}>
@@ -574,6 +581,23 @@ function Spot({ m, v, t, fmt }: { m: Mark; v: View; t: T; fmt: (n: number) => st
           <strong>{m.how ? t('marble.fx.offIsland', { name }) : t('marble.fx.played', { name })}</strong>
           {m.how && <small>{t(`marble.fx.how.${m.how}`, { a: m.a === undefined ? '' : fmt(m.a), d: dice })}</small>}
         </span>
+      </div>
+    </div>
+  );
+}
+
+/** The tax office catching the richest player on the charity fund: a siren, a stamp, and the bill. */
+function Raid({ m, name, t, fmt }: { m: Mark; name: string; t: T; fmt: (n: number) => string }) {
+  return (
+    <div className={`mb-mark mb-raid-mark seat-${m.s}`} style={{ left: m.x, top: m.y, '--life': `${m.life}ms` } as CSSProperties} data-testid="mb-raid" data-how="raid" data-seat={m.s}>
+      <div className="mb-raid">
+        <span className="mb-siren">
+          <i />
+          <i />
+        </span>
+        <strong className="mb-raid-stamp">{t('marble.fx.raid')}</strong>
+        <small>{t('marble.fx.raidWhy', { name })}</small>
+        <b>{t('marble.fx.raidPay', { a: fmt(m.a ?? 0) })}</b>
       </div>
     </div>
   );
