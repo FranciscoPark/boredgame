@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { OwnChat } from '../../ui/tableChat.tsx';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { useShortcut } from '../../ui/hotkey.ts';
 import type { T } from '../../ui/i18n.ts';
@@ -153,33 +154,37 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
         </section>
       )}
 
-      <ol className="nt-players" aria-label={t('nothanks.players')}>
-        {view.names.map((name, i) => {
-          const chips = chipsOf(i);
-          const pts = cardPoints(view.cards[i]);
-          const final = over && view.scores ? view.scores[i] : null;
-          return (
-            <li key={i} className={`nt-player ${view.turn === i && view.phase === 'play' ? 'turn' : ''} ${i === me ? 'me' : ''}`} data-testid={`nt-player-${i}`}>
-              <div className="nt-player-head">
-                <span className="nt-dot" data-seat={i % 8} aria-hidden="true" />
-                <span className="nt-name">
-                  {name}
-                  {i === me && ` (${t('lobby.you')})`}
-                </span>
-                {view.turn === i && view.phase === 'play' && <span className="chip turn">{t('nothanks.deciding')}</span>}
-                <span className="nt-figures">
-                  <Chips n={chips} label={chips === null ? t('nothanks.chipsHidden') : t('nothanks.chipsOf', { count: chips })} testid={`nt-chips-${i}`} />
-                  <span className="nt-points" data-testid={`nt-points-${i}`}>
-                    {final !== null ? t('nothanks.final', { n: num(final) }) : t('nothanks.cardPoints', { n: minus(pts) })}
+      <div className="nt-right">
+        <ol className="nt-players" aria-label={t('nothanks.players')}>
+          {view.names.map((name, i) => {
+            const chips = chipsOf(i);
+            const pts = cardPoints(view.cards[i]);
+            const final = over && view.scores ? view.scores[i] : null;
+            return (
+              <li key={i} className={`nt-player ${view.turn === i && view.phase === 'play' ? 'turn' : ''} ${i === me ? 'me' : ''}`} data-testid={`nt-player-${i}`}>
+                <div className="nt-player-head">
+                  <span className="nt-dot" data-seat={i % 8} aria-hidden="true" />
+                  <span className="nt-name">
+                    {name}
+                    {i === me && ` (${t('lobby.you')})`}
                   </span>
-                </span>
-              </div>
-              <Runs cards={view.cards[i]} t={t} />
-              {over && view.chips && final !== null && <p className="nt-sum">{t('nothanks.sum', { cards: minus(pts), chips: view.chips[i], total: num(final) })}</p>}
-            </li>
-          );
-        })}
-      </ol>
+                  {view.turn === i && view.phase === 'play' && <span className="chip turn">{t('nothanks.deciding')}</span>}
+                  <span className="nt-figures">
+                    <Chips n={chips} label={chips === null ? t('nothanks.chipsHidden') : t('nothanks.chipsOf', { count: chips })} testid={`nt-chips-${i}`} />
+                    <span className="nt-points" data-testid={`nt-points-${i}`}>
+                      {final !== null ? t('nothanks.final', { n: num(final) }) : t('nothanks.cardPoints', { n: minus(pts) })}
+                    </span>
+                  </span>
+                </div>
+                <Runs cards={view.cards[i]} t={t} />
+                {over && view.chips && final !== null && <p className="nt-sum">{t('nothanks.sum', { cards: minus(pts), chips: view.chips[i], total: num(final) })}</p>}
+              </li>
+            );
+          })}
+        </ol>
+        {/* The room chat has its place under the players (a phone keeps the table's own chat button). */}
+        <OwnChat className="nt-chat" />
+      </div>
       <div className="nt-fx" ref={layer} aria-hidden="true" />
     </div>
   );
@@ -209,6 +214,7 @@ function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
 }
 
 export default defineGame<View, Options>({
+  ownChat: true,
   Screen,
   Options: OptionsForm,
   rulebook,
