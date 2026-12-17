@@ -250,6 +250,38 @@
   }
 }
 
+/*
+ * A short phone (a small one with 8 players, or any in a short window): the head, the hand and the prompt
+ * with its buttons take most of the screen, so the felt is squeezed to nothing and its set spills over the hand.
+ * Smaller cards, a snugger prompt and gaps give the felt its set again plus a couple of rank rows (the list
+ * scrolls to whoever is to play); the buttons stay in view.
+ */
+@container screen (max-width: 40rem) and (max-height: 30rem) {
+  .dal {
+    --dal-w: 36px;
+    --dal-lg: 40px;
+    gap: var(--space-xs);
+  }
+  .dal > .felt {
+    min-height: min-content;
+    padding: var(--space-2xs) var(--space-xs);
+    gap: var(--space-2xs);
+  }
+  .dal-center {
+    gap: var(--space-2xs);
+  }
+  .dal .hand {
+    padding-top: 0;
+    gap: var(--space-2xs) var(--space-xs);
+  }
+  .dal-prompt.mine {
+    font-size: var(--text-md);
+  }
+  .dal-panel {
+    gap: var(--space-2xs);
+  }
+}
+
 /* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
 .dal :where(button, [tabindex]):focus-visible {
   outline: 2px solid var(--color-focus);
