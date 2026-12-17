@@ -71,6 +71,12 @@ describe('shortcutAllowed', () => {
   it('with a modifier held, or already handled, it does not', () => {
     for (const m of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'defaultPrevented']) expect(shortcutAllowed({ ...space, [m]: true }, ' ', ok)).toBe(false);
   });
+  it('a key aimed at a text field or control does not, even if focus reads as the page (they disagree)', () => {
+    expect(shortcutAllowed(space, ' ', { doc: doc(), focus: body, target: el('INPUT') })).toBe(false);
+    expect(shortcutAllowed(space, ' ', { doc: doc(), focus: body, target: el('BUTTON', { closest: (s) => (s.includes('button') ? {} : null) }) })).toBe(false);
+    expect(shortcutAllowed(space, ' ', { doc: doc(), focus: body, target: el('BUTTON', { closest: (s) => (s === '[role="dialog"]' ? {} : null) }) })).toBe(false);
+    expect(shortcutAllowed(space, ' ', { doc: doc(), focus: body, target: body })).toBe(true);
+  });
   it('with a drawer, dialog or menu open it does not', () => {
     expect(shortcutAllowed(space, ' ', { doc: doc('[aria-modal="true"]'), focus: body })).toBe(false);
     expect(shortcutAllowed(space, ' ', { doc: doc('[role="menu"]'), focus: body })).toBe(false);

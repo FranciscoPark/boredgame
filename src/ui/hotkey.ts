@@ -74,13 +74,15 @@ export const composing = (e: KeyLike) => !!e.isComposing || e.keyCode === 229;
  * the shortcut already used (or skipped), so a key held across a turn change cannot fire on the next turn
  * even in a browser that does not mark auto-repeat.
  */
-export function shortcutAllowed(e: KeyLike, key: string, ctx: { doc?: DocLike | null; focus?: ElLike | null; held?: boolean } = {}): boolean {
+export function shortcutAllowed(e: KeyLike, key: string, ctx: { doc?: DocLike | null; focus?: ElLike | null; target?: ElLike | null; held?: boolean } = {}): boolean {
   if (e.key !== key) return false;
   if (e.repeat || ctx.held) return false;
   if (e.defaultPrevented || composing(e)) return false;
   if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
-  if (isControl(ctx.focus)) return false;
-  return !overlayOpen(ctx.doc, ctx.focus);
+  // The focused element and the event's own target normally agree; checking both means a key aimed at a
+  // text field or control is never taken even if the two ever disagree (a field inside a shadow root, say).
+  if (isControl(ctx.focus) || isControl(ctx.target)) return false;
+  return !overlayOpen(ctx.doc, ctx.focus) && !overlayOpen(null, ctx.target);
 }
 
 /**
@@ -102,11 +104,12 @@ export function useShortcut(key: string, run: () => void, enabled: boolean) {
     const down = (e: KeyboardEvent) => {
       if (e.key !== key) return;
       const focus = document.activeElement as Element | null;
-      const ok = latest.current.enabled && !latest.current.fired && shortcutAllowed(e, key, { doc: document, focus, held });
+      const target = e.target instanceof Element ? e.target : null;
+      const ok = latest.current.enabled && !latest.current.fired && shortcutAllowed(e, key, { doc: document, focus, target, held });
       if (!e.repeat) held = true;
       if (!ok) {
         // A held key that already ran keeps its default off, so auto-repeat does not scroll the page.
-        if (swallowUp && !isControl(focus) && !overlayOpen(document, focus)) e.preventDefault();
+        if (swallowUp && !isControl(focus) && !isControl(target) && !overlayOpen(document, focus)) e.preventDefault();
         return;
       }
       e.preventDefault();
