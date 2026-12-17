@@ -154,6 +154,28 @@ export default async function sixnimmt(t) {
   t.check(!leaks(), "no browser received another player's hand");
   await t.shot(ana, 'sixnimmt-table');
 
+  // The room chat is the 전체채팅 pill in the dock at the bottom right (6 nimmt keeps no log, so it is the only pill): a line that arrives while it is closed is counted on the pill; opening it clears the count.
+  t.check(!(await ana.page.$('[data-testid="rail-chat"]')) && !(await ana.page.$('[data-testid="pd-log"]')), '6 nimmt uses the dock with the chat pill alone: no chat button in the rail, no log pill');
+  await bo.page.click('[data-testid="pd-chat"]');
+  await bo.page.fill('[data-testid="chat-input"]', 'hello from the dock');
+  await bo.page.press('[data-testid="chat-input"]', 'Enter');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count');
+  t.check((await ana.page.textContent('[data-testid="pd-chat"] .pd-count')) === '1', 'a chat line shows as an unread count on the chat pill while it is closed');
+  await ana.page.click('[data-testid="pd-chat"]');
+  await ana.page.waitForSelector('[data-testid="chat-line"]:has-text("hello from the dock")');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count', { state: 'detached' });
+  t.check(true, 'opening the chat clears the count and shows the line');
+  // The open panel keeps clear of the hand and the Play button.
+  const clear = await ana.page.evaluate(() => {
+    const pop = document.querySelector('[data-testid="pd-pop"]')?.getBoundingClientRect();
+    const mine = [...document.querySelectorAll('.sn-mine, .sn-mine .card, .sn-play, [data-testid^="sn-take-"]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+    return !pop || mine.every((r) => r.right <= pop.left || r.left >= pop.right || r.bottom <= pop.top || r.top >= pop.bottom);
+  });
+  t.check(clear, 'the open chat panel does not cover the hand or the Play button');
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+  t.check(true, 'Escape closes the panel');
+
   // A pick stays secret until everyone has chosen.
   const anaCard = hands[0][0];
   await ana.page.click(`[data-testid="sn-card-${anaCard}"]`);
