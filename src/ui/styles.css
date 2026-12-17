@@ -1093,6 +1093,8 @@ input[type='checkbox'] {
     min-height: 0;
     overflow-y: auto;
     align-content: start;
+    /* Each block keeps its own height (the room chat sets min-height: 0 for the table); the column scrolls instead. */
+    grid-auto-rows: max-content;
     /* Room for focus rings inside the scrolling column. */
     padding: var(--space-2xs);
     margin: calc(-1 * var(--space-2xs));
