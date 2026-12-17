@@ -1093,6 +1093,8 @@ input[type='checkbox'] {
     min-height: 0;
     overflow-y: auto;
     align-content: start;
+    /* Each block keeps its own height (the room chat sets min-height: 0 for the table); the column scrolls instead. */
+    grid-auto-rows: max-content;
     /* Room for focus rings inside the scrolling column. */
     padding: var(--space-2xs);
     margin: calc(-1 * var(--space-2xs));
@@ -1106,6 +1108,16 @@ input[type='checkbox'] {
   .lobby {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--space-lg) var(--space-md) var(--space-2xl);
+  }
+  /* A phone: the lobby scrolls (seats, options, chat), the start button stays at the bottom of the window. */
+  .lobby-main > button.primary.big {
+    position: sticky;
+    bottom: var(--space-sm);
+    z-index: 1;
+  }
+  /* Above the messenger's bar when it runs along the bottom edge. */
+  :root:has(.dm-dock) .lobby-main > button.primary.big {
+    bottom: calc(var(--dock-room) + var(--space-sm));
   }
 }
 

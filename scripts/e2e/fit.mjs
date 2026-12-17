@@ -79,7 +79,7 @@ export async function fitGame(t, id, { sizes = MUST_FIT, phone = PHONE, shotDir 
   await t.joinByLink(friend, code);
   await host.page.click(`[data-testid="lobby-count-${spec.players}"]`);
   await t.setBox(host.page, '[data-testid="lobby-bots"]', true);
-  // The lobby: no page scroll on a laptop or desktop, the start button in view.
+  // The lobby: no page scroll on a laptop or desktop; the start button in view there and on a phone.
   const lobby = [];
   for (const size of [...sizes, phone]) {
     await host.page.setViewportSize(size);
@@ -131,7 +131,8 @@ export default async function fit(t, ids = fitGames()) {
   for (const id of ids) {
     const { rows, lobby } = await fitGame(t, id);
     for (const r of rows) t.check(r.fits, `fits the window: ${describe(r)}`);
-    for (const r of lobby.filter((l) => !l.phone)) t.check(r.fits, `the lobby fits the window: ${describe(r)}`);
+    // On a phone the lobby scrolls (seats, options, chat), but the start button stays in view.
+    for (const r of lobby) t.check(r.fits, `the lobby fits the window${r.phone ? ' (phone: the start button in view)' : ''}: ${describe(r)}`);
   }
 }
 
