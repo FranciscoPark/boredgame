@@ -7,7 +7,7 @@ import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
 import { CardChoice, Festivals, KeptCards, KeptTags, KeyReveal } from './ui/Cards.tsx';
 import { CityFlag, countryName } from './ui/Flag.tsx';
-import { Cash, Fund, Stage, useFx } from './ui/Fx.tsx';
+import { ARRIVAL_WAIT_MS, BROKE_MS, Cash, Fund, Stage, useFx } from './ui/Fx.tsx';
 import { text } from './ui/text.ts';
 import './styles.css';
 
@@ -141,7 +141,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
 /** The prompt and the buttons for the decision in front of this player. */
 function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View; me: number; mine: boolean; sel: number | null; act: (a: unknown) => void; t: T; fmt: (n: number) => string; onTrade: () => void; trading: boolean }) {
   const who = actor(v);
-  if (v.phase === 'over') return <p className="mb-prompt">{t('marble.p.over')}</p>;
+  if (v.phase === 'over') return <p className="mb-prompt">{v.end === 'bankrupt' ? t('marble.why.bankrupt', { name: v.names[v.out.indexOf(true)] }) : t('marble.p.over')}</p>;
   if (v.phase === 'trade' && v.trade) {
     return (
       <>
@@ -561,17 +561,30 @@ function TradeForm({ v, me, t, fmt, onCancel, onSend }: { v: View; me: number; t
 
 function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
   return (
-    <fieldset className="field" disabled={disabled}>
-      <legend>{t('marble.opt.rounds')}</legend>
-      <div className="seg" role="radiogroup">
-        {ROUND_OPTIONS.map((n) => (
-          <button key={n} role="radio" aria-checked={options.rounds === n} className={options.rounds === n ? 'on' : ''} disabled={disabled} data-testid={`mb-rounds-${n}`} onClick={() => set({ rounds: n })}>
-            {n ? t('marble.opt.r', { n }) : t('marble.opt.none')}
-          </button>
-        ))}
-      </div>
-      <p className="hint">{t('marble.opt.hint')}</p>
-    </fieldset>
+    <>
+      <fieldset className="field" disabled={disabled}>
+        <legend>{t('marble.opt.rounds')}</legend>
+        <div className="seg" role="radiogroup">
+          {ROUND_OPTIONS.map((n) => (
+            <button key={n} role="radio" aria-checked={options.rounds === n} className={options.rounds === n ? 'on' : ''} disabled={disabled} data-testid={`mb-rounds-${n}`} onClick={() => set({ rounds: n })}>
+              {n ? t('marble.opt.r', { n }) : t('marble.opt.none')}
+            </button>
+          ))}
+        </div>
+        <p className="hint">{t('marble.opt.hint')}</p>
+      </fieldset>
+      <fieldset className="field" disabled={disabled}>
+        <legend>{t('marble.opt.broke')}</legend>
+        <div className="seg" role="radiogroup">
+          {[true, false].map((on) => (
+            <button key={String(on)} role="radio" aria-checked={(options.bankruptEnds !== false) === on} className={(options.bankruptEnds !== false) === on ? 'on' : ''} disabled={disabled} data-testid={`mb-broke-${on ? 'ends' : 'on'}`} onClick={() => set({ bankruptEnds: on })}>
+              {t(on ? 'marble.opt.brokeEnds' : 'marble.opt.brokeOn')}
+            </button>
+          ))}
+        </div>
+        <p className="hint">{t('marble.opt.brokeHint')}</p>
+      </fieldset>
+    </>
   );
 }
 
@@ -582,6 +595,8 @@ export default defineGame<View, Options>({
   text,
   // A trade offer waits on the other player and comes back: still the same turn, one cue.
   turnOwner: (v) => (v.phase === 'over' ? null : v.current),
+  // A game that ends on a bankruptcy shows the move and the cities going back to the bank before the results.
+  resultDelay: (v) => (v.end === 'bankrupt' || v.end === 'last' ? ARRIVAL_WAIT_MS + BROKE_MS : 0),
   resultNote: (result, seat, t) => {
     const note = result.standings.find((s) => s.seat === seat)?.note;
     return note ? t(`marble.note.${note}`) : null;

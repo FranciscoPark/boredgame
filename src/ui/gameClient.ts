@@ -80,6 +80,12 @@ export interface GameClient<V = any, O = any> {
    * lists the table from them. Without it the notice goes by the one seat the game waits for, if any.
    */
   firstPlayer?: (view: V) => number | null;
+  /**
+   * How long (ms) to hold the results back when the game ends while the table is watching, so the
+   * screen can play the last moves first (World Trader's bankruptcy). Not applied when the page opens
+   * on a finished game. Without it the results show at once.
+   */
+  resultDelay?: (view: V) => number;
 }
 
 export const defineGame = <V, O = any>(client: GameClient<V, O>) => client;

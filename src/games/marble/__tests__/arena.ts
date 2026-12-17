@@ -117,7 +117,7 @@ export function playGame(policies: Policy[], rounds: number, seed: string): Game
   const ctx: Ctx = { random, now: 0 };
   let s = engine.setup(
     policies.map((_, i) => ({ name: `P${i}` })) as never,
-    { rounds },
+    { rounds, bankruptEnds: false }, // the balance numbers count every bankruptcy, so play goes on after one
     ctx,
   );
   const outRound = policies.map(() => 0);

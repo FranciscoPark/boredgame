@@ -260,9 +260,9 @@ describe('selling, mortgages and debts', () => {
     expect(s.phase).toBe('done');
   });
 
-  it('bankrupts a player who cannot cover the debt: the creditor gets what selling raises, the cities go back to the bank', () => {
+  it('bankrupts a player who cannot cover the debt: the creditor gets what selling raises, the cities go back to the bank (playing on)', () => {
     const [han, lim] = [cityAt('HAN'), cityAt('LIM')];
-    let s = own(own(own(game(3, { cash: [100, START_CASH, START_CASH] }), 1, DEAREST, 4), 0, han, 1), 0, lim, 0, true);
+    let s = own(own(own(game(3, { cash: [100, START_CASH, START_CASH], bankruptEnds: false }), 1, DEAREST, 4), 0, han, 1), 0, lim, 0, true);
     s = { ...s, pos: [back(DEAREST, 2), 0, 0], passHolder: 0, deck: s.deck.filter((c) => c !== PASS_CARD) };
     const before = total(s) - s.bankNet;
     s = play(s, 0, { type: 'roll' }, dice(1, 1)); // onto the dearest city, with a hotel
@@ -285,8 +285,8 @@ describe('selling, mortgages and debts', () => {
     expect(total(s) - s.bankNet).toBe(before);
   });
 
-  it('ends the game when only one player is left', () => {
-    let s = own(game(2, { cash: [10, START_CASH], pos: [back(DEAREST, 2), 0] }), 1, DEAREST, 4);
+  it('ends the game when only one player is left (playing on)', () => {
+    let s = own(game(2, { cash: [10, START_CASH], pos: [back(DEAREST, 2), 0], bankruptEnds: false }), 1, DEAREST, 4);
     s = play(s, 0, { type: 'roll' }, dice(1, 1));
     s = play(s, 0, { type: 'bankrupt' });
     expect(s.phase).toBe('over');
@@ -617,7 +617,7 @@ describe('the end', () => {
     // Seat 0 holds the dearest city with two houses and enough cash to be worth 100 more than seat 1's starting cash.
     const held = BOARD[DEAREST].price! + 2 * BOARD[DEAREST].house!;
     const cash0 = START_CASH + 100 - held;
-    let s = own(game(3, { rounds: 10, round: 10, current: 2, phase: 'done', cash: [cash0, START_CASH, 0], out: [false, false, true], outOrder: [2] }), 0, DEAREST, 2);
+    let s = own(game(3, { rounds: 10, round: 10, current: 2, phase: 'done', cash: [cash0, START_CASH, 0], out: [false, false, true], outOrder: [2], bankruptEnds: false }), 0, DEAREST, 2);
     s = play(s, 2 === s.current ? 2 : 0, { type: 'end' });
     expect(s.phase).toBe('over');
     expect(s.end).toBe('rounds');
@@ -640,6 +640,73 @@ describe('the end', () => {
       [2, 3],
       [3, 4],
     ]);
+  });
+
+  it('ends at the first bankruptcy by default: the bankrupt player is last, the others by total worth', () => {
+    const near = cityAt('HAN');
+    // Four players; seat 0 lands on seat 2's hotel and cannot cover it. Seats 1 and 3 hold different cash.
+    let s = own(own(game(4, { cash: [10, 500, START_CASH, 2500], pos: [back(DEAREST, 2), 0, 0, 0] }), 2, DEAREST, 4), 0, near, 1);
+    expect(s.bankruptEnds).toBe(true);
+    s = play(s, 0, { type: 'roll' }, dice(1, 1));
+    const raised = 10 + sellValue(near) + mortgageValue(near);
+    expect(liquidation(s, 0)).toBeLessThan(baseToll(DEAREST, 4));
+    s = play(s, 0, { type: 'bankrupt' });
+    // The bankruptcy itself is as before: the creditor gets what selling raised, the cities go back to the bank.
+    expect(s.out).toEqual([true, false, false, false]);
+    expect(s.cash[2]).toBe(START_CASH + raised);
+    expect(s.lands[near]).toEqual({ owner: -1, level: 0, mortgaged: false });
+    expect(s.log.at(-1)).toMatchObject({ k: 'bankrupt', s: 0 });
+    // And the game is over.
+    expect(s.phase).toBe('over');
+    expect(s.end).toBe('bankrupt');
+    expect(engine.pending(s)).toEqual([]);
+    expect(engine.legalActions!(s, 1)).toEqual([]);
+    const worth = [1, 2, 3].map((i) => worthOf(s.cash, s.lands, i));
+    expect(worth[1]).toBeGreaterThan(worth[2]); // seat 2: cash + the hotel city; seat 3: 2500 in cash
+    expect(worth[2]).toBeGreaterThan(worth[0]);
+    const r = engine.result(s)!;
+    expect(r.standings).toEqual([
+      { seat: 2, rank: 1, score: worth[1] },
+      { seat: 3, rank: 2, score: worth[2] },
+      { seat: 1, rank: 3, score: 500 },
+      { seat: 0, rank: 4, score: 0, note: 'bankrupt' },
+    ]);
+    expect(r.reason).toEqual({ key: 'marble.why.bankrupt', params: { name: 'P0' } });
+    expect(engine.view(s, 1)).toMatchObject({ phase: 'over', end: 'bankrupt', bankruptEnds: true });
+  });
+
+  it('ends at the first bankruptcy even when it is not the current player who falls', () => {
+    // A birthday card: everyone else pays the drawer; seat 1 cannot.
+    const id = CARDS.findIndex((c) => c.k === 'birthday');
+    let s = topCard(game(3, { cash: [START_CASH, 0, START_CASH], pos: [back(KEY, 3), 0, 0] }), id);
+    s = play(s, 0, { type: 'roll' }, roll(3));
+    expect(s.debts[0]).toMatchObject({ from: 1, to: 0 });
+    s = play(s, 1, { type: 'bankrupt' });
+    expect([s.phase, s.end, s.debts]).toEqual(['over', 'bankrupt', []]);
+    expect(engine.result(s)!.standings.at(-1)).toMatchObject({ seat: 1, note: 'bankrupt' });
+  });
+
+  it('the host can switch it off: play goes on after a bankruptcy', () => {
+    const s = engine.setup(players(3), { rounds: 20, bankruptEnds: false }, ctx());
+    expect(s.bankruptEnds).toBe(false);
+    expect(engine.setup(players(3), { rounds: 20 }, ctx()).bankruptEnds).toBe(true);
+  });
+
+  it('a game saved before the option plays on after a bankruptcy, as it did', () => {
+    let s = own(game(3, { cash: [10, START_CASH, START_CASH], pos: [back(DEAREST, 2), 0, 0] }), 1, DEAREST, 4);
+    delete (s as Partial<State>).bankruptEnds;
+    s = play(s, 0, { type: 'roll' }, dice(1, 1));
+    s = play(s, 0, { type: 'bankrupt' });
+    expect(s.out[0]).toBe(true);
+    expect([s.phase, s.current]).toEqual(['roll', 1]);
+    expect(engine.result(s)).toBeNull();
+    expect(engine.view(s, 1).bankruptEnds).toBe(false);
+  });
+
+  it('the check refuses a game that goes on after a bankruptcy under the rule', () => {
+    const s = game(3, { cash: [START_CASH, START_CASH, 0], out: [false, false, true], outOrder: [2] });
+    expect(engine.check!(s)).toMatch(/went bankrupt but the game goes on/);
+    expect(engine.check!({ ...s, bankruptEnds: false })).toBeNull();
   });
 
   it('keeps counting rounds past the last seat', () => {
@@ -784,10 +851,12 @@ describe('the contract', () => {
   });
 
   it('sanitizes host options', () => {
-    expect(engine.options.sanitize({ rounds: 30 }, { rounds: 20 }, 4)).toEqual({ rounds: 30 });
-    expect(engine.options.sanitize({ rounds: 0 }, { rounds: 20 }, 4)).toEqual({ rounds: 0 });
-    expect(engine.options.sanitize({ rounds: 7 }, { rounds: 20 }, 4)).toEqual({ rounds: 20 });
-    expect(engine.options.sanitize(null, { rounds: 10 }, 4)).toEqual({ rounds: 10 });
+    expect(engine.options.defaults).toEqual({ rounds: 20, bankruptEnds: true });
+    expect(engine.options.sanitize({ rounds: 30 }, { rounds: 20 }, 4)).toEqual({ rounds: 30, bankruptEnds: true });
+    expect(engine.options.sanitize({ rounds: 0 }, { rounds: 20, bankruptEnds: false }, 4)).toEqual({ rounds: 0, bankruptEnds: false });
+    expect(engine.options.sanitize({ rounds: 7, bankruptEnds: false }, { rounds: 20 }, 4)).toEqual({ rounds: 20, bankruptEnds: false });
+    expect(engine.options.sanitize({ rounds: 10, bankruptEnds: 'no' }, { rounds: 20, bankruptEnds: false }, 4)).toEqual({ rounds: 10, bankruptEnds: false });
+    expect(engine.options.sanitize(null, { rounds: 10 }, 4)).toEqual({ rounds: 10, bankruptEnds: true });
   });
 
   it('the computer always has a legal move', () => {

@@ -421,6 +421,22 @@ function useFreshStart(room: RoomView): boolean {
   return fresh !== null && fresh === room.gameNo && room.phase === 'playing';
 }
 
+/** The game is over and its results may show: at once when the page opens on it, after the game's resultDelay when it ends live. */
+function useResultsShown(room: RoomView, client: GameClient): boolean {
+  const over = room.phase === 'over';
+  const [shown, setShown] = useState(over);
+  useEffect(() => {
+    if (!over) return setShown(false);
+    if (shown) return;
+    const ms = room.game !== null ? (client.resultDelay?.(room.game) ?? 0) : 0;
+    if (ms <= 0) return setShown(true);
+    const id = window.setTimeout(() => setShown(true), ms);
+    return () => window.clearTimeout(id);
+    // The delay is read once, when the game ends.
+  }, [over]);
+  return over && shown;
+}
+
 /** Seats in play order: the game's own order (Dalmuti's ranks) or the seat order the room drew. */
 function playOrder(room: RoomView, client: GameClient): number[] {
   const own = room.game !== null ? client.playOrder?.(room.game) : null;
@@ -801,6 +817,7 @@ export function Table({ conn, room, client, onLeave, cue, fresh = false }: { con
   const waitingOn = room.seats.filter((s) => s.pending);
   const myMove = room.phase === 'playing' && waitingOn.some((s) => s.seat === room.you);
   const unread = useUnread(room, chatOpen);
+  const resultsShown = useResultsShown(room, client);
 
   return (
     <div className="table-page" data-testid="table" data-phase={room.phase} data-turn-cues={cue?.count ?? 0}>
@@ -851,7 +868,7 @@ export function Table({ conn, room, client, onLeave, cue, fresh = false }: { con
       </aside>
 
       <main className="table-main">
-        {room.phase === 'over' && room.result && <Results room={room} client={client} send={send} t={t} />}
+        {resultsShown && room.result && <Results room={room} client={client} send={send} t={t} />}
         {fresh && <OrderNotice room={room} client={client} t={t} />}
         <p className={`status-line ${myMove ? 'mine' : ''} ${cue?.id ? 'cue' : ''}`} role="status" data-testid="status">
           {room.phase === 'over'
@@ -1000,6 +1017,11 @@ function Results({ room, client, send, t }: { room: RoomView; client: GameClient
       {outcome?.kind === 'team' && (
         <p className="results-sub" data-testid="results-team">
           {t('results.team', { names: winners.join(', ') })}
+        </p>
+      )}
+      {result.reason && (
+        <p className="results-sub" data-testid="results-reason">
+          {t(result.reason.key, result.reason.params)}
         </p>
       )}
       {outcome?.detail && (
