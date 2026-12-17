@@ -112,12 +112,15 @@ export const ko: Record<keyof typeof en, string> = {
   'dm.unread': '안 읽은 메시지 {count}개',
   'dm.you': '나',
 
-  'chat.title': '채팅',
+  'chat.title': '전체채팅',
   'chat.empty': '아직 메시지가 없어요.',
   'chat.say': '한마디 하기',
   'chat.send': '보내기',
   'chat.spectatorTag': '구경',
   'chat.spectatorsOff': '방장이 구경꾼 채팅을 껐어요',
+  'dock.log': '기록',
+  'dock.close': '닫기',
+  'dock.blocked': '먼저 지금 차례를 진행해 주세요. 끝나면 열 수 있어요.',
 
   'seat.thinking': '고르는 중',
   'order.title': '차례 순서',

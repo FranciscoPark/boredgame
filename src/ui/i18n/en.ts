@@ -110,12 +110,15 @@ export const en = {
   'dm.unread': '{count} unread',
   'dm.you': 'You',
 
-  'chat.title': 'Chat',
+  'chat.title': 'Room chat',
   'chat.empty': 'No messages yet.',
   'chat.say': 'Say something',
   'chat.send': 'Send',
   'chat.spectatorTag': 'watching',
   'chat.spectatorsOff': 'The host turned spectator chat off',
+  'dock.log': 'Log',
+  'dock.close': 'Close',
+  'dock.blocked': 'Make your move first; then it opens.',
 
   'seat.thinking': 'choosing',
   'order.title': 'Play order',

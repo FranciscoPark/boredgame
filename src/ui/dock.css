@@ -1,0 +1,227 @@
+/* Hallmark · shape: app screen · genre: playful · theme: the shared tokens (paper, arcade, rulebook) · the log and chat dock (LogChatDock.tsx)
+ * signature: two pills in the window's bottom right corner, and a panel that floats up from the one pressed · states: closed, new, hot, open, no room
+ * Every rule is under .pd and paints with the shared tokens, so all three themes work. */
+:root:has(.pd) {
+  --pd-edge: 12px;
+  /* what a game leaves free at the bottom right of its screen, so the closed pills sit on nothing */
+  --pd-room: 3.5rem;
+  --pd-z: calc(var(--z-sticky-nav) + 6);
+}
+.pd {
+  /* a zero-size fixed box: the screen-reader lines inside it (position: absolute) then never add page height */
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+}
+.pd [hidden] {
+  display: none !important;
+}
+/* the table's own chat buttons give way to the dock */
+.table-page.has-dock .chat-toggle {
+  display: none;
+}
+
+/* ---- the pills */
+.pd-pills {
+  position: fixed;
+  right: var(--pd-edge);
+  bottom: var(--pd-edge);
+  z-index: var(--pd-z);
+  display: flex;
+  gap: var(--space-xs);
+}
+.pd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 40px;
+  padding: 0 var(--space-md);
+  border: var(--panel-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.pd-pill:focus-visible,
+.pd-pop:focus-visible,
+.pd-pop :where(button, input):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.pd-pill:active {
+  translate: 0 1px;
+}
+.pd-pill.new {
+  border-color: var(--color-accent-deep);
+  background: color-mix(in oklab, var(--color-accent) 35%, var(--color-card));
+}
+.pd-pill[aria-expanded='true'] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+.pd-pill.hot {
+  animation: pd-pulse 1.6s ease-out 3;
+}
+.pd-count {
+  min-width: 20px;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-loud);
+  color: var(--color-loud-ink);
+  font-size: var(--text-xs);
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes pd-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-loud) 70%, transparent), var(--shadow-card);
+  }
+  100% {
+    box-shadow: 0 0 0 12px transparent, var(--shadow-card);
+  }
+}
+/* a line that matters hangs above the pills for a few seconds (the pill stays marked until the log is opened) */
+.pd-flag {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2xs));
+  width: max-content;
+  max-width: min(20rem, calc(100% - 2 * var(--pd-edge)));
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-control);
+  background: var(--color-loud);
+  color: var(--color-loud-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+  animation: pd-flag 12s ease-in forwards;
+}
+@keyframes pd-flag {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- the panel */
+.pd-pop {
+  position: fixed;
+  right: var(--pd-edge);
+  bottom: calc(var(--pd-edge) + 40px + var(--space-xs));
+  z-index: var(--pd-z);
+  width: min(22.5rem, calc(100% - 2 * var(--pd-edge)));
+  max-height: min(60dvh, 36rem);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  border: var(--panel-border);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+  outline: none;
+  animation: pd-up 0.16s ease-out;
+}
+@keyframes pd-up {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.pd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 36px;
+  flex: none;
+}
+.pd-head h2 {
+  font-size: var(--text-md);
+  text-wrap: balance;
+}
+.pd-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pd-logbox ol {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2xs);
+  font-size: var(--text-sm);
+}
+.pd-logbox li {
+  padding: var(--space-3xs) var(--space-xs);
+  border-left: 3px solid transparent;
+}
+.pd-logbox li:first-child {
+  font-weight: 700;
+}
+.pd-logbox li.hot {
+  border-left-color: var(--color-loud);
+  background: color-mix(in oklab, var(--color-loud) 12%, transparent);
+  font-weight: 700;
+}
+.pd-logbox li.new::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--space-xs);
+  border-radius: 50%;
+  background: var(--color-loud);
+}
+.pd-chatbox {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.pd-chatbox .chat {
+  flex: 1 1 auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+/* the panel's own title names the chat */
+.pd-chatbox .chat .panel-head {
+  display: none;
+}
+.pd-chatbox .chat-lines {
+  max-height: min(24rem, 40dvh);
+  min-height: 8rem;
+}
+
+/* told to the player when the panel found no room beside the decision and closed again */
+.pd-note {
+  position: fixed;
+  right: var(--pd-edge);
+  bottom: calc(var(--pd-edge) + 52px);
+  z-index: var(--pd-z);
+  max-width: min(22rem, calc(100% - 2 * var(--pd-edge)));
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-control);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  box-shadow: var(--shadow-card);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd *,
+  .pd-pop {
+    animation: none !important;
+  }
+}
