@@ -111,6 +111,22 @@ export default async function avalon(t) {
   t.check(true, 'the rulebook opens inside the game');
   await bo.page.click('[data-testid="drawer-close"]');
 
+  // The room chat is the 전체채팅 pill in the dock at the bottom right (next to the proposals pill): a line that arrives while it is closed is counted on the pill; opening it clears the count.
+  t.check(!(await ana.page.$('[data-testid="rail-chat"]')), 'Avalon uses the dock: no chat button in the rail');
+  await bo.page.click('[data-testid="pd-chat"]');
+  await bo.page.fill('[data-testid="chat-input"]', 'hello from the dock');
+  await bo.page.press('[data-testid="chat-input"]', 'Enter');
+  await bo.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count');
+  t.check((await ana.page.textContent('[data-testid="pd-chat"] .pd-count')) === '1', 'a chat line shows as an unread count on the chat pill while it is closed');
+  await ana.page.click('[data-testid="pd-chat"]');
+  await ana.page.waitForSelector('[data-testid="chat-line"]:has-text("hello from the dock")');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count', { state: 'detached' });
+  t.check(true, 'opening the chat clears the count and shows the line');
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+  t.check(true, 'Escape closes the panel');
+
   // Play it out through the buttons. The humans reject the very first proposal, then approve everything.
   const players = [ana, bo, cy];
   const did = new Set();
@@ -121,8 +137,14 @@ export default async function avalon(t) {
       const a = await step(p, t, { rejectFirst: true });
       if (a) did.add(a);
     }
-    if (!shotVote && (await exists(ana.page, '[data-testid="av-history"]'))) {
+    if (!shotVote && (await exists(ana.page, '[data-testid="pd-log"] .pd-count'))) {
       shotVote = true;
+      // The first proposal (rejected, so it is hot) is a line in the proposals pill.
+      await ana.page.click('[data-testid="pd-log"]');
+      await ana.page.waitForSelector('[data-testid="pd-lines"] li');
+      const line = await ana.page.textContent('[data-testid="pd-lines"] li');
+      t.check(/Quest 1/.test(line) && /Proposal 1/.test(line) && /rejected 2:3|rejected \d:\d/.test(line), `the proposals pill lists the first proposal of quest 1 (${line.trim()})`);
+      await ana.page.keyboard.press('Escape');
       await t.shot(ana, 'avalon-table');
     }
     await ana.page.waitForTimeout(150);
@@ -143,7 +165,6 @@ export default async function avalon(t) {
   );
   const played = final.quests.filter(Boolean).length;
   t.check(played < 3 || final.lady.checks.length >= 1, `the Lady of the Lake was used after quest 2 (${final.lady.checks.length} looks, ${played} quests)`);
-  t.check(await ana.page.isVisible('[data-testid="av-prop-0-1"]'), 'the record lists the first proposal of quest 1');
 
   // Privacy on the wire: every room view a browser received before the end carries only its own role
   // and exactly what that role knows.
