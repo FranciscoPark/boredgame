@@ -2,68 +2,53 @@
  * signature: the 11 × 11 ring of airport-coded cities around the pip dice · states: roll, island, tour, buy, build, done, debt, offer, over
  * contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, the ring is dense at phone width; cells carry only a code, a figure and pawns, the city card carries the rest */
-/* Hallmark · waive 39b · .mb-cell · board spaces are squares sized by the 11 × 11 ring, not controls in a row; at 390px a space is about 30px (40px for a side-column space's long edge), and tapping one only selects it for the city card below */
+/* Hallmark · waive 39b · .mb-cell · board spaces are squares sized by the 11 × 11 ring, not controls in a row; the ring grows with the window, so a space is about 28px across at 390px, 66px at 1440 × 900 and 81px at 1920 × 1080 (a corner, and a side space's long edge, 1.35 times that), and tapping one only selects it for the city card */
 /* Every rule is scoped under .mb and paints only with the shared tokens, so all three themes work. */
+/* The game fills the screen container (src/ui/styles.css .screen): 100cqh is the height under the turn
+ * line, 100cqw the width. The board is a square as tall as that height (or as wide as the room left
+ * beside the side column, if that is less), so a bigger window means a bigger board. The side column
+ * holds the round and the fund, the decision panel, the city card, your cities, the players and the
+ * log; the panel keeps its height, and the lists below it share what is left, each scrolling inside
+ * its own box, so the page never scrolls. */
 .mb {
+  --mb-gap: var(--space-md);
+  --mb-side-w: clamp(16rem, 100cqw - 100cqh - var(--mb-gap), 26rem);
+  --mb-size: max(300px, min(100cqh, 100cqw - var(--mb-side-w) - var(--mb-gap)));
+  height: 100cqh;
   display: grid;
-  gap: var(--space-sm);
+  grid-template-columns: var(--mb-size) var(--mb-side-w);
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-content: center;
+  column-gap: var(--mb-gap);
+  row-gap: var(--space-sm);
   min-width: 0;
+  /* a pawn's hop or a coin in flight never adds a scrollbar to the screen */
+  overflow: clip;
+}
+.mb-wrap {
+  display: contents;
 }
 .mb-top {
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-xs) var(--space-md);
+  gap: var(--space-2xs) var(--space-md);
   font-weight: 700;
+}
+.mb-board {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.mb-side {
+  grid-column: 2;
+  grid-row: 2;
 }
 .mb-fund {
   font-family: var(--font-figure);
   font-variant-numeric: tabular-nums;
-}
-/* The board is as large as the window allows: as tall as the room below the top bar (so a 1280 × 720
- * laptop shows it whole), as wide as the column, centred. On a wide screen the round and the fund sit
- * above the side panel, beside the board, so the board can use that height too. */
-.mb {
-  --mb-fit: max(320px, 100dvh - 150px);
-}
-.mb-wrap {
-  display: grid;
-  grid-template-columns: minmax(0, var(--mb-fit)) minmax(260px, 340px);
-  justify-content: center;
-  gap: var(--space-lg);
-  align-items: start;
-}
-@media (min-width: 1181px) {
-  .mb {
-    grid-template-columns: minmax(0, var(--mb-fit)) minmax(260px, 340px);
-    justify-content: center;
-    column-gap: var(--space-lg);
-    align-items: start;
-  }
-  .mb-wrap {
-    display: contents;
-  }
-  .mb-top {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .mb-board {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-  .mb-side {
-    grid-column: 2;
-    grid-row: 2;
-  }
-}
-@media (max-width: 1180px) {
-  .mb-wrap {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .mb-board {
-    max-width: var(--mb-fit);
-    justify-self: center;
-  }
 }
 
 /* ---------------------------------------------------------------- the board */
@@ -79,7 +64,7 @@
   grid-template-columns: var(--mb-corner-fr) repeat(var(--mb-mid), 1fr) var(--mb-corner-fr);
   grid-template-rows: var(--mb-corner-fr) repeat(var(--mb-mid), 1fr) var(--mb-corner-fr);
   aspect-ratio: 1;
-  width: 100%;
+  width: var(--mb-size, 100%);
   gap: var(--space-3xs);
   padding: var(--space-3xs);
   border-radius: var(--radius-card);
@@ -374,9 +359,77 @@
 
 /* ---------------------------------------------------------------- the side: controls, card, ledger, log */
 .mb-side {
-  display: grid;
-  gap: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
   min-width: 0;
+  min-height: 0;
+  /* a last resort only: the lists below give way first */
+  overflow-y: auto;
+}
+/* The decision panel keeps its height, leaving the lists below a few lines each. A taller card (a takeover
+ * proposal, a counter price, a trade form) scrolls inside the panel, and its row of buttons sticks to the
+ * panel's bottom edge, so the buttons always show. */
+.mb-side > .mb-panel {
+  flex: none;
+  max-height: max(18rem, 100cqh - 15rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mb-side > .mb-panel {
+  --mb-pad: var(--space-md);
+  /* rows keep their content's height (a card that clips its corners would shrink otherwise); the panel scrolls */
+  grid-auto-rows: max-content;
+}
+/* The cards clip their corners without becoming scroll boxes of their own, so their buttons stick to the panel. */
+.mb-panel :is(.mb-to-card, .mb-to-answer) {
+  overflow: clip;
+}
+/* (a sticky box stops at the panel's padding, so it reaches past it to sit flush on the panel's bottom edge) */
+.mb-panel .mb-actions {
+  position: sticky;
+  bottom: calc(var(--mb-pad) * -1);
+  z-index: 1;
+  padding-block: var(--space-2xs);
+  background: var(--color-card);
+}
+/* The city card and your cities shrink to a few lines and scroll inside their own box; the players and the log share what is left. */
+.mb-side > .mb-card {
+  flex: 0 1 auto;
+  min-height: 9rem;
+  overflow-y: auto;
+}
+/* the city card's buttons (sell, mortgage, lift, fly there) stay on its bottom edge while the card scrolls */
+.mb-side > .mb-card .mb-actions {
+  position: sticky;
+  bottom: calc(var(--space-md) * -1);
+  padding-block: var(--space-2xs);
+  background: var(--color-card);
+}
+.mb-side > .mb-mine {
+  flex: 0 4 auto;
+  min-height: 4.5rem;
+  overflow-y: auto;
+}
+.mb-lists {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.mb-side > .mb-lists {
+  flex: 1 1 0;
+  min-height: 6.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-card);
+}
+.mb-lists > * {
+  flex: none;
+}
+.mb-side :is(.mb-mine, .mb-ledger, .mb-log) {
+  align-content: start;
+  padding: var(--space-sm) var(--space-md);
 }
 .mb-side h3 {
   font-size: var(--text-md);
@@ -642,8 +695,6 @@
   padding: 0;
   display: grid;
   gap: var(--space-2xs);
-  max-height: 16rem;
-  overflow-y: auto;
   font-size: var(--text-sm);
 }
 .mb-log li:first-child {
@@ -710,6 +761,90 @@
   }
 }
 
+/* A wide window (much wider than tall, as at 1920 × 1080): the side column takes the width the board
+ * leaves and splits in two. The panel, the city card and your cities on the left; the players and the
+ * log on the right, at full height. */
+@container screen (min-aspect-ratio: 8 / 5) and (min-width: 60rem) {
+  .mb {
+    --mb-side-w: clamp(16rem, 100cqw - 100cqh - var(--mb-gap), 42rem);
+  }
+  .mb-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: var(--space-md);
+    align-content: start;
+  }
+  .mb-side > .mb-panel {
+    grid-column: 1;
+    max-height: 100%;
+  }
+  .mb-side > .mb-card {
+    grid-column: 1;
+    min-height: 0;
+  }
+  .mb-side > .mb-mine {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+    max-height: 100%;
+  }
+  .mb-side > .mb-lists {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    min-height: 0;
+    max-height: 100%;
+  }
+}
+
+/* A phone (a narrow screen): one column. The round line, then the board as wide as the screen (shorter
+ * if the screen is short, so the decision panel fits under it), then the panel with its buttons.
+ * Your cities, the players and the log follow below, reached by scrolling the game screen. */
+@container screen (max-width: 40rem) {
+  .mb {
+    --mb-size: min(100cqw, max(300px, 100cqh - 11rem));
+    height: auto;
+    min-height: 100cqh;
+    overflow: visible;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    row-gap: var(--space-xs);
+    align-content: start;
+  }
+  .mb-top {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .mb-board {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: center;
+  }
+  .mb-side {
+    grid-column: 1;
+    grid-row: 3;
+    overflow: visible;
+    gap: var(--space-xs);
+  }
+  .mb-side > * {
+    flex: none;
+  }
+  /* the panel takes the room under the board; a taller card scrolls inside it, its buttons stuck to the bottom */
+  .mb-side > .mb-panel {
+    --mb-pad: var(--space-sm);
+    max-height: max(9rem, 100cqh - var(--mb-size) - 2.75rem);
+    padding: var(--mb-pad);
+  }
+  .mb-side > :is(.mb-card, .mb-mine, .mb-lists) {
+    min-height: 0;
+    overflow: visible;
+  }
+  .mb-log ol {
+    max-height: 16rem;
+    overflow-y: auto;
+  }
+}
+
 /* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
 .mb :where(button, [tabindex], input):focus-visible {
   outline: 2px solid var(--color-focus);
@@ -730,7 +865,7 @@
 }
 .mb,
 .mb-wallet.dock {
-  --mb-coin: color-mix(in oklab, var(--color-accent) 45%, #e9b72c);
+  --mb-coin: color-mix(in oklab, var(--color-accent) 70%, var(--color-accent-deep));
   --mb-coin-edge: color-mix(in oklab, var(--mb-coin) 55%, var(--color-ink));
 }
 .mb-fx {
@@ -749,7 +884,7 @@
   margin: -9px 0 0 -9px;
   border-radius: 50%;
   border: 2px solid var(--mb-coin-edge);
-  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--mb-coin) 40%, #fff) 0 22%, var(--mb-coin) 48%);
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--mb-coin) 40%, var(--color-face)) 0 22%, var(--mb-coin) 48%);
   box-shadow:
     inset 0 0 0 3px color-mix(in oklab, var(--mb-coin) 80%, var(--color-ink)),
     0 2px 4px color-mix(in oklab, var(--color-ink) 35%, transparent);
@@ -777,7 +912,8 @@
   will-change: transform, opacity;
 }
 .mb-pop.up {
-  background: var(--color-good);
+  /* the soft green: the plain one is too dark behind the ink in the paper theme */
+  background: var(--color-good-soft);
   color: var(--color-good-ink);
 }
 .mb-pop.down {
@@ -949,8 +1085,6 @@
 .mb-deed-kicker {
   font-size: 0.85em;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-muted);
 }
 .mb-deed h4 {
@@ -1043,8 +1177,6 @@
   font-family: var(--font-display);
   font-size: clamp(0.8rem, 3.6cqi, 1.25rem);
   font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   rotate: -14deg;
   opacity: 0;
   animation: mb-stamp 300ms cubic-bezier(0.2, 1.5, 0.4, 1) var(--stamp-at) forwards;
