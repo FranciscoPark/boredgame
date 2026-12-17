@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Card, Felt, Hand } from '../../ui/kit.tsx';
@@ -80,6 +80,16 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const ladder = over ? view.out : view.order;
   const onTable = view.phase === 'play' || view.phase === 'trickEnd' ? view.table : null;
 
+  // On a phone the rank list is a short window on the felt: it keeps whoever is to play in view (a desktop shows the whole list).
+  const ranksRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = ranksRef.current;
+    const row = list?.querySelector<HTMLElement>('.dal-rank.turn');
+    if (!list || !row || list.scrollHeight <= list.clientHeight || !window.matchMedia('(max-width: 52rem)').matches) return;
+    const at = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    list.scrollTop = Math.max(0, at - (list.clientHeight - row.offsetHeight) / 2);
+  }, [view.turn, view.phase, view.handNo, n]);
+
   return (
     <div className="dal" data-testid="dal" data-phase={view.phase} data-hand={view.handNo} data-dock={dock || undefined}>
       <div className="dal-head">
@@ -94,7 +104,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
       </div>
 
       <Felt label={t('dal.table')}>
-        <ol className="dal-ranks" data-testid="dal-ranks">
+        <ol className="dal-ranks" data-testid="dal-ranks" ref={ranksRef}>
           {ladder.map((seat, at) => {
             const move = view.phase === 'play' || view.phase === 'trickEnd' ? lastMove(seat) : undefined;
             const outAt = view.out.indexOf(seat);
