@@ -454,12 +454,11 @@
   cursor: not-allowed;
 }
 
-/* The right column: the players, and under them the room chat (the table frame hands it over: ui/tableChat.tsx). */
+/* The players fill the right column; with the table's dock (the chat pill, bottom right of the window) its foot stays free for the pill. */
 .nt-right {
   grid-area: players;
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
   min-width: 0;
   min-height: 0;
 }
@@ -467,20 +466,8 @@
   grid-area: auto;
   flex: 1 1 0;
 }
-.nt-chat {
-  flex: none;
-  display: grid;
-  padding: var(--space-sm) var(--space-md);
-  border: var(--panel-border);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-}
-.nt-chat .panel-head {
-  font-size: var(--text-md);
-}
-.nt-chat .chat-lines {
-  min-height: 3rem;
-  max-height: 7rem;
+.has-dock .nt-players {
+  padding-bottom: var(--pd-room);
 }
 @container screen (max-width: 640px) {
   .nt-right {

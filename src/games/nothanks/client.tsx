@@ -1,5 +1,4 @@
 import { useRef } from 'react';
-import { OwnChat } from '../../ui/tableChat.tsx';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { useShortcut } from '../../ui/hotkey.ts';
 import type { T } from '../../ui/i18n.ts';
@@ -110,7 +109,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
           </p>
         )}
         {mine && view.card !== null && (
-          <div className="nt-decide" data-testid="nt-decide">
+          <div className="nt-decide" data-testid="nt-decide" data-decision="mine">
             <p className="nt-prompt" data-testid="nt-prompt">
               {view.myChips ? t('nothanks.prompt', { card: minus(view.card), count: view.pot }) : t('nothanks.mustTake', { card: minus(view.card), count: view.pot })}
             </p>
@@ -182,8 +181,6 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
             );
           })}
         </ol>
-        {/* The room chat has its place under the players (a phone keeps the table's own chat button). */}
-        <OwnChat className="nt-chat" />
       </div>
       <div className="nt-fx" ref={layer} aria-hidden="true" />
     </div>
@@ -214,7 +211,8 @@ function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
 }
 
 export default defineGame<View, Options>({
-  ownChat: true,
+  // The room chat is the table's dock pill at the bottom right (a phone keeps the frame's own chat button); No Thanks has no log.
+  dock: true,
   Screen,
   Options: OptionsForm,
   rulebook,
