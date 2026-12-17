@@ -24,6 +24,15 @@
   grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--space-sm);
 }
+/* The wrapper around the prompt and the hand takes no box: its children stay rows of the grid. */
+.dal-decide {
+  display: contents;
+}
+/* With the table's dock the foot of the screen keeps room for the closed pill, so it never covers a card. */
+.dal[data-dock] {
+  padding-bottom: var(--pd-room);
+  box-sizing: border-box;
+}
 /* Wide enough: the ranks beside the set on the table, so 8 players stay one short column. */
 @container screen (min-width: 40rem) {
   .dal > .felt {
@@ -142,7 +151,7 @@
   margin: 0;
 }
 
-.dal > .hand {
+.dal .hand {
   justify-content: center;
   gap: var(--space-xs);
   padding: var(--space-xs) 0 0;
@@ -221,10 +230,10 @@
  * and the felt (ranks, then the set on the table) shrinks first; the ranks scroll inside it.
  */
 @container screen (max-width: 40rem) {
-  .dal > .hand {
+  .dal .hand {
     order: 1;
   }
-  .dal > .dal-panel {
+  .dal .dal-panel {
     order: 2;
   }
   /* The count under a stack rides on the card's foot instead of taking a row of its own. */

@@ -3,6 +3,7 @@ import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Card, Felt, Hand } from '../../ui/kit.tsx';
 import { HAND_OPTIONS, JESTER, legalPlays, type Move, type Options, type View } from './engine.ts';
+import { useTableChat } from '../../ui/tableChat.tsx';
 import { rulebook } from './rulebook.tsx';
 import './styles.css';
 
@@ -33,6 +34,8 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const seated = me >= 0 && me < n;
   const pendingMe = seated && room.phase === 'playing' && !!room.seats[me]?.pending;
   const myTax = view.taxes.find((x) => x.to === me && !x.done);
+  // The table's dock (the 전체채팅 pill at the bottom right; this game has no log) keeps the foot of the screen free for its pill.
+  const { dock } = useTableChat();
   const following = view.phase === 'play' && view.table !== null;
 
   // The cards chosen in the hand: rank -> how many of it.
@@ -78,7 +81,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const onTable = view.phase === 'play' || view.phase === 'trickEnd' ? view.table : null;
 
   return (
-    <div className="dal" data-testid="dal" data-phase={view.phase} data-hand={view.handNo}>
+    <div className="dal" data-testid="dal" data-phase={view.phase} data-hand={view.handNo} data-dock={dock || undefined}>
       <div className="dal-head">
         <p className="dal-handno" data-testid="dal-handno">
           {t('dal.hand', { n: view.handNo, of: view.hands })}
@@ -141,6 +144,8 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
         </div>
       </Felt>
 
+      {/* The prompt, its buttons and the hand: the dock's panel keeps clear of them while this player decides. */}
+      <div className="dal-decide" data-decision={pendingMe ? 'mine' : undefined}>
       {room.phase === 'playing' && (
         <section className="dal-panel" aria-live="polite" data-testid="dal-panel">
           <Panel view={view} me={me} pendingMe={pendingMe} act={act} t={t} chosen={chosen} canPlay={canPlay} legalCount={legal.length} clear={() => setSel({})} />
@@ -170,6 +175,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
           })}
         </Hand>
       )}
+      </div>
     </div>
   );
 }
@@ -343,6 +349,7 @@ export default defineGame<View, Options>({
   Options: OptionsForm,
   rulebook,
   // The seating draw ranks the table, and play goes round in rank order: the seat strip follows it.
+  dock: true,
   playOrder: (v) => v.order,
   text: {
     en: {

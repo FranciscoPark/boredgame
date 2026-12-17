@@ -161,6 +161,22 @@ export default async function dalmuti(t) {
   await ana.page.waitForSelector(`[data-testid="botctl-${diSeat}"]`, { state: 'detached' });
   t.check(t.lastRoom(di).you === diSeat, 'Di came back to the same seat and took it back');
 
+  // The room chat is the 전체채팅 pill in the dock at the bottom right (this game has no log, so no log pill).
+  t.check(!(await ana.page.$('[data-testid="rail-chat"]')) && !(await ana.page.$('[data-testid="pd-log"]')), 'the dock has the chat pill only: no rail chat button, no log pill');
+  await bo.page.click('[data-testid="pd-chat"]');
+  await bo.page.fill('[data-testid="chat-input"]', 'hello from the dock');
+  await bo.page.press('[data-testid="chat-input"]', 'Enter');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count');
+  t.check((await ana.page.textContent('[data-testid="pd-chat"] .pd-count')) === '1', 'the chat pill counts the unread message');
+  await ana.page.click('[data-testid="pd-chat"]');
+  await ana.page.waitForSelector('[data-testid="chat-line"]:has-text("hello from the dock")');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count', { state: 'detached' });
+  t.check(true, 'opening the chat clears the unread count');
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+  await bo.page.keyboard.press('Escape');
+  t.check(true, 'Escape closes the chat panel');
+
   // Bo checks the rulebook from inside the game.
   await bo.page.click('[data-testid="open-rules"]');
   await bo.page.waitForSelector('[data-testid="drawer-rules"] [data-testid="rules-controls"]');
