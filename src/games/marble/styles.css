@@ -254,13 +254,16 @@
   display: flex;
   gap: var(--space-sm);
 }
+/* Padding and gap follow the die's own width (a percentage padding would follow the parent's and squeeze
+ * the pips to specks): each pip is about a fifth of the face, as on a real die. */
 .mb-die {
+  --die: clamp(34px, 11cqi, 60px);
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-  width: clamp(34px, 11cqi, 60px);
+  width: var(--die);
   aspect-ratio: 1;
-  padding: 12%;
-  gap: 6%;
+  padding: calc(var(--die) * 0.13);
+  gap: calc(var(--die) * 0.035);
   border-radius: var(--radius-face);
   border: var(--rule-hair) solid var(--color-face-edge);
   background: var(--color-face);
@@ -268,6 +271,9 @@
   animation: mb-roll var(--dur-short) var(--ease-out);
 }
 .mb-die i {
+  place-self: center;
+  width: 88%;
+  aspect-ratio: 1;
   border-radius: var(--radius-pill);
 }
 .mb-die i.on {
@@ -510,7 +516,8 @@
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-face-ink) 45%, transparent);
 }
 /* The side columns' spaces are wide and short: their band is a strip down the board's outer edge, with the flag
- * at the top and the building pips under it, so the code and the figure keep the whole height. */
+ * centred on it (as on the top and bottom rows; with buildings, flag and pips are centred together so they
+ * never meet), so the code and the figure keep the whole height. */
 .mb .mb-cell.city:is(.side-l, .side-r) {
   --fl-h: clamp(6px, calc(var(--mb-space) * 0.24), 14px);
   --strip: calc(var(--fl-h) * 1.5 + 2px);
@@ -530,9 +537,8 @@
   width: var(--strip);
   height: auto;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 2px;
-  padding-top: 2px;
 }
 .mb .mb-cell.side-l .mb-band {
   left: 0;
@@ -549,6 +555,7 @@
 /* On the strip the pips sit on the group colour: a face-coloured ring keeps them readable on every band. */
 .mb .mb-cell:is(.side-l, .side-r) .mb-pips {
   margin: 0;
+  height: auto;
   flex-wrap: wrap;
   justify-content: center;
   max-width: 100%;
