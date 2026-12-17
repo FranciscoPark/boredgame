@@ -47,6 +47,15 @@
   font-weight: 700;
   cursor: pointer;
 }
+.pd-pill:focus-visible,
+.pd-pop:focus-visible,
+.pd-pop :where(button, input):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.pd-pill:active {
+  translate: 0 1px;
+}
 .pd-pill.new {
   border-color: var(--color-accent-deep);
   background: color-mix(in oklab, var(--color-accent) 35%, var(--color-card));
@@ -83,7 +92,7 @@
   right: 0;
   bottom: calc(100% + var(--space-2xs));
   width: max-content;
-  max-width: min(20rem, 100vw - 2 * var(--pd-edge));
+  max-width: min(20rem, calc(100% - 2 * var(--pd-edge)));
   padding: var(--space-2xs) var(--space-sm);
   border-radius: var(--radius-control);
   background: var(--color-loud);
@@ -110,7 +119,7 @@
   right: var(--pd-edge);
   bottom: calc(var(--pd-edge) + 40px + var(--space-xs));
   z-index: var(--pd-z);
-  width: min(22.5rem, 100vw - var(--side, 0px) - 2 * var(--pd-edge));
+  width: min(22.5rem, calc(100% - 2 * var(--pd-edge)));
   max-height: min(60dvh, 36rem);
   display: flex;
   flex-direction: column;
@@ -138,6 +147,7 @@
 }
 .pd-head h2 {
   font-size: var(--text-md);
+  text-wrap: balance;
 }
 .pd-body {
   flex: 1 1 auto;
@@ -200,7 +210,7 @@
   right: var(--pd-edge);
   bottom: calc(var(--pd-edge) + 52px);
   z-index: var(--pd-z);
-  max-width: min(22rem, 100vw - 2 * var(--pd-edge));
+  max-width: min(22rem, calc(100% - 2 * var(--pd-edge)));
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-control);
   background: var(--color-ink);

@@ -795,7 +795,7 @@
   .mb-side {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(0, auto) minmax(0, 1fr) minmax(0, auto) auto;
     column-gap: var(--space-md);
     align-content: start;
   }
@@ -816,7 +816,8 @@
   .mb-side > .mb-panel {
     grid-column: 2;
     grid-row: 1;
-    align-self: start;
+    /* fills its row, which is as tall as the box's content while the column has the room, and shorter (the box then scrolls) when it has not */
+    align-self: stretch;
     max-height: calc(100cqh - 2rem - var(--pd-room));
   }
   .mb-side > .mb-mine {
@@ -829,6 +830,7 @@
   .mb-side > .mb-card {
     grid-column: 2;
     grid-row: 3;
+    align-self: stretch;
     min-height: 0;
   }
   .mb[data-dock] .mb-side::after {
