@@ -1,11 +1,11 @@
 import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seeded } from '../../../core/random.ts';
 import engine, { type State } from '../engine.ts';
 import { BOARD, CITIES, KEY_SPACES, cityAt } from '../engine/board.ts';
 import { CREDITS } from '../sights/credits.ts';
-import { SIGHTS_PER_CITY, arrivalKey, sightFile, sightIndex, sightOf } from '../ui/sights.ts';
+import { DECODE_WAIT_MS, SIGHTS_PER_CITY, arrivalKey, cardGate, sightFile, sightIndex, sightOf } from '../ui/sights.ts';
 import saves from './saves-32.json' with { type: 'json' };
 
 const DIR = fileURLToPath(new URL('../sights/', import.meta.url));
@@ -152,5 +152,74 @@ describe('the photos', () => {
       expect(new Set(mine.map((c) => c.en)).size, BOARD[i].code).toBe(SIGHTS_PER_CITY);
       expect(new Set(mine.map((c) => c.ko)).size, BOARD[i].code).toBe(SIGHTS_PER_CITY);
     }
+  });
+});
+
+describe('when the arrival card shows (cardGate)', () => {
+  // A stand-in for the browser's frames: callbacks queue until flush() runs them, like the next frame.
+  let frames: (() => void)[];
+  const frame = (cb: () => void) => frames.push(cb);
+  const unframe = (id: number) => {
+    frames[id - 1] = () => {};
+  };
+  const flush = () => frames.splice(0).forEach((f) => f());
+  beforeEach(() => {
+    frames = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('never before its picture is decoded, and never in the task that settled the pawn', () => {
+    const show = vi.fn();
+    const g = cardGate(show, frame, unframe);
+    g.ready();
+    g.settle();
+    flush();
+    vi.advanceTimersByTime(DECODE_WAIT_MS - 1);
+    flush();
+    expect(show).not.toHaveBeenCalled();
+    g.decoded();
+    expect(show).not.toHaveBeenCalled(); // the next frame, not now
+    flush();
+    expect(show).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('waits for the pawn even when the picture is ready first', () => {
+    const show = vi.fn();
+    const g = cardGate(show, frame, unframe);
+    g.ready();
+    g.decoded();
+    vi.advanceTimersByTime(DECODE_WAIT_MS * 10);
+    flush();
+    expect(show).not.toHaveBeenCalled();
+    g.settle();
+    flush();
+    expect(show).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('a slow picture holds the card back only a moment after the pawn settles', () => {
+    const show = vi.fn();
+    const g = cardGate(show, frame, unframe);
+    g.ready();
+    vi.advanceTimersByTime(DECODE_WAIT_MS * 3); // the walk: the wait has not started
+    g.settle();
+    vi.advanceTimersByTime(DECODE_WAIT_MS);
+    flush();
+    expect(show).toHaveBeenCalledExactlyOnceWith(false);
+    g.decoded();
+    flush();
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('a cancelled arrival never shows', () => {
+    const show = vi.fn();
+    const g = cardGate(show, frame, unframe);
+    g.ready();
+    g.decoded();
+    g.settle();
+    g.cancel();
+    flush();
+    vi.advanceTimersByTime(DECODE_WAIT_MS * 2);
+    expect(show).not.toHaveBeenCalled();
   });
 });

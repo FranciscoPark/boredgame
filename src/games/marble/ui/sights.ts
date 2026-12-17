@@ -7,7 +7,7 @@
  * every later dice roll of a seeded game.
  *
  * Pure and DOM-free apart from loadSights (a dynamic import, so the photo list and its credits stay out of
- * the main bundle until the game screen asks for them).
+ * the main bundle until the game screen asks for them) and decodeSight (an Image, off the page).
  */
 import type { Arrival } from '../engine.ts';
 import { BOARD } from '../engine/board.ts';
@@ -82,12 +82,86 @@ export function loadSights(): Promise<SightBook> {
   return book;
 }
 
-const warmed = new Set<string>();
-/** Start fetching a photo now (while the pawn walks), so the card shows it at once. */
-export function preloadSight(url: string) {
-  if (warmed.has(url) || typeof Image === 'undefined') return;
-  warmed.add(url);
+const warmed = new Map<string, Promise<void>>();
+/** The pictures decoded last, held so the browser keeps their pixels for the card (a few, never all 160). */
+const kept: HTMLImageElement[] = [];
+const KEEP = 3;
+/**
+ * Fetch and decode a photo now (while the pawn walks), so the card can show it at once. A fetch alone is
+ * not enough: the picture would still be decoded when it is first painted, in the card's first frames.
+ * Resolves once the picture is decoded; rejects if it cannot be fetched or decoded (tried again next time).
+ */
+export function decodeSight(url: string): Promise<void> {
+  const known = warmed.get(url);
+  if (known) return known;
+  if (typeof Image === 'undefined') return Promise.resolve();
   const img = new Image();
   img.decoding = 'async';
   img.src = url;
+  const done =
+    typeof img.decode === 'function'
+      ? img.decode()
+      : new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = reject;
+        });
+  const p = done.then(
+    () => {
+      kept.push(img);
+      if (kept.length > KEEP) kept.shift();
+    },
+    (e) => {
+      warmed.delete(url);
+      throw e;
+    },
+  );
+  warmed.set(url, p);
+  return p;
+}
+
+/** The longest the card waits, once the pawn has settled, for its picture to be decoded. */
+export const DECODE_WAIT_MS = 400;
+
+/**
+ * When an arrival's card may show (ui/Sight.tsx): the pawn has settled, the card's photo and credit are
+ * known, and the picture is decoded, or DECODE_WAIT_MS has passed since the pawn settled (a slow network
+ * then shows the card as before, loading its picture itself). Then on the next frame, never in the task
+ * that settled the pawn. `show` is called at most once, with whether the picture was decoded.
+ */
+export function cardGate(
+  show: (decoded: boolean) => void,
+  frame: (cb: () => void) => number = (cb) => requestAnimationFrame(cb),
+  unframe: (id: number) => void = (id) => cancelAnimationFrame(id),
+) {
+  let settled = false;
+  let ready = false;
+  let decoded = false;
+  let late = false;
+  let over = false;
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  let id = 0;
+  const go = () => {
+    if (over || !settled || !ready || id) return;
+    if (!decoded && !late) {
+      wait ??= setTimeout(() => {
+        late = true;
+        go();
+      }, DECODE_WAIT_MS);
+      return;
+    }
+    id = frame(() => {
+      over = true;
+      show(decoded);
+    });
+  };
+  return {
+    settle: () => ((settled = true), go()),
+    ready: () => ((ready = true), go()),
+    decoded: () => ((decoded = true), clearTimeout(wait), go()),
+    cancel: () => {
+      over = true;
+      clearTimeout(wait);
+      if (id) unframe(id);
+    },
+  };
 }

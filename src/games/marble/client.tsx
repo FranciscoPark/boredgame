@@ -13,7 +13,7 @@ import { TakeoverAnswer, TakeoverCard } from './ui/Takeover.tsx';
 import { takeoverSpot } from './ui/takeoverSpot.ts';
 import { isAskForNothing, isGiveaway } from './ui/tradeGift.ts';
 import { CityActions, RaisePanel } from './ui/Raise.tsx';
-import { SightCard, useSight } from './ui/Sight.tsx';
+import { SightLayer } from './ui/Sight.tsx';
 import { text } from './ui/text.ts';
 import './styles.css';
 
@@ -74,7 +74,6 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const spot = mine && !trading ? takeoverSpot(v, me) : null;
   const spotKey = spot ? `${v.round}:${v.current}:${spot.city}:${spot.n}` : '';
   const [toGone, setToGone] = useState('');
-  const sight = useSight(v, root, !!fx.deal);
 
   return (
     <div className={`mb ${raising ? 'mb-raising' : ''}`} ref={root} data-dock={dock || undefined} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
@@ -97,7 +96,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
           overlay={
             <>
               <Stage deal={fx.deal} wallet={fx.wallet} marks={fx.marks} layer={fx.layer} v={v} t={t} fmt={fmt} />
-              {sight.shown && <SightCard key={sight.shown.key} s={sight.shown} leaving={sight.leaving} hold={sight.hold} close={sight.close} setHold={sight.setHold} v={v} t={t} lang={lang} />}
+              <SightLayer v={v} root={root} busy={!!fx.deal} t={t} lang={lang} />
             </>
           }
         >
