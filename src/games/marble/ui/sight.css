@@ -17,7 +17,7 @@
   width: min(64cqi, 420px);
   max-height: 100%;
   margin: 0;
-  padding: clamp(4px, 1.4cqi, 8px) clamp(4px, 1.4cqi, 8px) clamp(4px, 1cqi, 8px);
+  padding: clamp(var(--space-2xs), 1.4cqi, var(--space-xs)) clamp(var(--space-2xs), 1.4cqi, var(--space-xs)) clamp(var(--space-2xs), 1cqi, var(--space-xs));
   border-radius: calc(var(--radius-card, 12px) * 0.8);
   background: var(--color-card);
   color: var(--color-ink);
@@ -59,9 +59,9 @@
   left: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-2xs);
   max-width: 80%;
-  padding: 4px 12px 4px 8px;
+  padding: var(--space-2xs) var(--space-sm) var(--space-2xs) var(--space-xs);
   border-radius: 0 999px 999px 0;
   background: var(--seat, var(--color-accent));
   color: var(--color-seat-ink);
@@ -84,14 +84,14 @@
 .mb-sight figcaption {
   display: grid;
   gap: 1px;
-  padding: clamp(4px, 1.2cqi, 8px) 2px 0;
+  padding: clamp(var(--space-2xs), 1.2cqi, var(--space-xs)) var(--space-3xs) 0;
   min-width: 0;
   animation: mb-sight-cap 420ms 140ms var(--ease-out, ease-out) both;
 }
 .mb-sight-where {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-xs);
   min-width: 0;
   font-size: clamp(0.8rem, 3.1cqi, 1.2rem);
   line-height: 1.15;
@@ -116,7 +116,7 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  column-gap: 8px;
+  column-gap: var(--space-xs);
   min-width: 0;
   font-size: clamp(0.72rem, 2.5cqi, 1rem);
   line-height: 1.2;
@@ -131,7 +131,7 @@
 .mb-sight-credit {
   justify-self: end;
   max-width: 100%;
-  margin-top: 2px;
+  margin-top: var(--space-3xs);
   overflow: hidden;
   color: var(--color-muted);
   font-size: clamp(0.56rem, 1.7cqi, 0.7rem);
@@ -194,8 +194,8 @@
 .mb-sight::after {
   content: '';
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: var(--space-sm);
+  right: var(--space-sm);
   bottom: 3px;
   height: 2px;
   border-radius: 2px;
