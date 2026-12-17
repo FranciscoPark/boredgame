@@ -155,16 +155,19 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
             </section>
           )}
 
-          <Ledger v={v} me={me} t={t} fmt={fmt} />
+          {/* The players, then the log under them: one box that scrolls in the room left in the side column. */}
+          <div className="mb-lists">
+            <Ledger v={v} me={me} t={t} fmt={fmt} />
 
-          <section className="mb-log" aria-label={t('marble.log')}>
-            <h3>{t('marble.log')}</h3>
-            <ol data-testid="mb-log">
-              {[...v.log].reverse().map((e) => (
-                <li key={e.n}>{eventText(e, v, t, lang)}</li>
-              ))}
-            </ol>
-          </section>
+            <section className="mb-log" aria-label={t('marble.log')}>
+              <h3>{t('marble.log')}</h3>
+              <ol data-testid="mb-log">
+                {[...v.log].reverse().map((e) => (
+                  <li key={e.n}>{eventText(e, v, t, lang)}</li>
+                ))}
+              </ol>
+            </section>
+          </div>
         </div>
       </div>
     </div>
@@ -372,7 +375,7 @@ function SpaceCard({ v, i, me, manage, flying, act, t, fmt, onClose }: { v: View
           {close}
         </header>
         <p>{t(`marble.about.${sp.kind}`, { a: fmt(a) })}</p>
-        {sp.kind === 'fund' && v.fund > 0 && auditTarget(v.worth, v.out) >= 0 && <p className="mb-flag">🚨 {t('marble.about.fundWatch', { name: v.names[auditTarget(v.worth, v.out)] })}</p>}
+        {sp.kind === 'fund' && v.fund > 0 && auditTarget(v.worth, v.out) >= 0 && <p className="mb-flag">{t('marble.about.fundWatch', { name: v.names[auditTarget(v.worth, v.out)] })}</p>}
         {sp.kind === 'key' && <p className="hint">{t('marble.keys')}: {v.deckCount + (v.passHolder >= 0 ? 1 : 0)} / {CARDS.length}</p>}
       </section>
     );
@@ -466,7 +469,7 @@ function Ledger({ v, me, t, fmt }: { v: View; me: number; t: T; fmt: (n: number)
                       {v.passHolder === s && <small className="mb-tag">{t('marble.hasPass')}</small>}
                       {watched === s && (
                         <small className="mb-tag audit" data-testid="mb-audit-tag">
-                          🚨 {t('marble.auditTag')}
+                          {t('marble.auditTag')}
                         </small>
                       )}
                       <KeptTags v={v} seat={s} t={t} />

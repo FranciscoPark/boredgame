@@ -5,7 +5,7 @@
  * slider, ±10 steps or by typing it. The owner: a takeover card with sell / keep / name a higher price (once); after
  * a counter price the proposer buys at it or walks away. Nothing covers the board (arrival photo, signing card).
  */
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { T } from '../../../ui/i18n.ts';
 import { type Offer, type View, takeoverMin, toll, wholeGroup } from '../engine.ts';
 import { BOARD } from '../engine/board.ts';
@@ -136,6 +136,11 @@ export function TakeoverAnswer({ o, v, mine, act, t, fmt }: { o: Offer; v: View;
   const canCounter = mine && !countered && lo <= hi;
   const [asking, setAsking] = useState(false);
   const [ask, setAsk] = useState(up10(lo) <= hi ? up10(lo) : lo);
+  // The side box scrolls when the card is taller than its room (a short window, a phone): bring the price and its buttons into view.
+  const askBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (asking) askBox.current?.scrollIntoView({ block: 'nearest' });
+  }, [asking]);
   return (
     <div className="mb-to-answer" data-testid="mb-offer" data-takeover={c} data-counter={o.counter}>
       <span className={`mb-band g${BOARD[c].group}`} />
@@ -165,7 +170,7 @@ export function TakeoverAnswer({ o, v, mine, act, t, fmt }: { o: Offer; v: View;
         </div>
       )}
       {mine && asking && (
-        <div className="mb-to-ask-box" data-testid="mb-counter-form">
+        <div className="mb-to-ask-box" ref={askBox} data-testid="mb-counter-form">
           <PricePicker min={lo} max={hi} top={hi} value={ask} set={setAsk} label={t('marble.to.counterPrice')} t={t} fmt={fmt} value0={value} />
           <p className="hint">{t('marble.to.once', { name: v.names[o.from] })}</p>
           <div className="mb-actions">
