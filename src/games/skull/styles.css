@@ -64,10 +64,12 @@
   background-color: var(--color-card);
   font-weight: var(--head-weight);
 }
+/* The turn line above already shouts "your move" in the accent: this only tints, with an accent edge. */
 .sk-prompt.you {
-  background-color: var(--color-accent);
-  color: var(--color-accent-ink);
+  background-color: color-mix(in oklab, var(--color-accent) 30%, var(--color-card));
+  color: var(--color-ink);
   border-color: var(--color-accent-deep);
+  border-left-width: var(--space-2xs);
 }
 .sk-prompt.good {
   background-color: var(--color-good);
