@@ -183,7 +183,7 @@ describe('saves and the screen', () => {
 
   it('the card shows for the lander only, with the toll just paid', () => {
     const s = landed();
-    expect(takeoverSpot(engine.view(s, 0), 0)).toEqual({ city: OPO, owner: 1, paid: s.log.at(-1)!.a });
+    expect(takeoverSpot(engine.view(s, 0), 0)).toEqual({ city: OPO, owner: 1, paid: s.log.at(-1)!.a, n: s.log.at(-1)!.n });
     expect(takeoverSpot(engine.view(s, 1), 1)).toBeNull();
     expect(takeoverMin(engine.view(s, 0), OPO)).toBe(tradeValue(s, OPO));
   });

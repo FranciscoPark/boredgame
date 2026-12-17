@@ -1037,7 +1037,7 @@ const engine: GameEngine<State, Action, View, Options> = {
     } else if (s.debts.length) return `debts left outside the debt phase (${s.phase})`;
     if ((s.phase === 'trade') !== (s.trade !== null)) return 'offer and phase disagree';
     if (s.trade?.counter !== undefined && !(s.trade.takeover && s.trade.counter > s.trade.cash)) return 'a counter price outside a takeover, or not above the offer';
-    if (s.landed >= 0 && s.lands[s.landed] === null) return 'landed on a space that is not a city';
+    if (s.landed >= 0 && !isCity(s.landed)) return 'landed on a space that is not a city';
     if (s.phase !== 'over') {
       if (s.out[s.current]) return 'a bankrupt player has the turn';
       if (s.out.filter((o) => !o).length < 2) return 'one player left but the game goes on';
@@ -1094,7 +1094,7 @@ function takeover(s: State, me: number, cash: unknown) {
 }
 
 /** Who answers the offer: its partner, or after a counter price the proposer. */
-const answerer = (o: Offer) => (o.counter === undefined ? o.to : o.from);
+export const answerer = (o: Offer) => (o.counter === undefined ? o.to : o.from);
 
 /** The offer as it would be carried out: at the counter price once there is one. */
 const terms = (o: Offer): Offer => (o.counter === undefined ? o : { ...o, cash: o.counter });
@@ -1261,7 +1261,7 @@ export function botMove(s: State, seat: number): Action {
       if (gain >= 0 && enough) return { type: 'accept' };
       // A takeover offered too low: name the price that would make it worth it (on the 10 grid), if the proposer has it.
       if (o.takeover) {
-        const ask = Math.max(Math.ceil((o.cash - gain) / 10) * 10, o.cash + 10, Math.ceil(takeoverMin(s, o.get[0]) / 10) * 10);
+        const ask = Math.max(Math.ceil((o.cash - gain) / 10) * 10, Math.ceil((o.cash + 1) / 10) * 10, Math.ceil(takeoverMin(s, o.get[0]) / 10) * 10);
         if (!counterError(s, o, ask)) return { type: 'counter', cash: ask };
       }
       return { type: 'decline' };

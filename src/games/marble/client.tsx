@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
-import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, auditTarget, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
+import { BANK, type Ev, answerer, type Offer, type Options, ROUND_OPTIONS, type View, auditTarget, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
 import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, SHIELD_CARD, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll, mortgageValue, redeemCost, sellValue } from './engine/board.ts';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
@@ -17,7 +17,7 @@ import './styles.css';
 function actor(v: View): number {
   if (v.phase === 'over') return -1;
   if (v.phase === 'debt') return v.debts[0]?.from ?? -1;
-  if (v.phase === 'trade') return v.trade ? (v.trade.counter === undefined ? v.trade.to : v.trade.from) : -1;
+  if (v.phase === 'trade') return v.trade ? answerer(v.trade) : -1;
   return v.current;
 }
 
@@ -59,7 +59,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const fx = useFx(v, me, root, fmt);
   // 인수 제안하기: on a rival's city right after its toll, a card to propose buying it (ui/Takeover.tsx).
   const spot = mine && !trading ? takeoverSpot(v, me) : null;
-  const spotKey = spot ? `${v.round}:${v.current}:${spot.city}` : '';
+  const spotKey = spot ? `${v.round}:${v.current}:${spot.city}:${spot.n}` : '';
   const [toGone, setToGone] = useState('');
 
   return (

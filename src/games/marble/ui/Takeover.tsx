@@ -11,7 +11,7 @@ import { type Offer, type View, takeoverMin, toll, wholeGroup } from '../engine.
 import { BOARD } from '../engine/board.ts';
 import { spaceName } from './Board.tsx';
 import { CityFlag } from './Flag.tsx';
-import { type Spot, down10, ratio, up10 } from './takeoverSpot.ts';
+import { type Spot, ratio, up10 } from './takeoverSpot.ts';
 import './takeover.css';
 
 type Fmt = (n: number) => string;
@@ -63,10 +63,11 @@ function PricePicker({ min, max, top, value, set, label, t, fmt, value0 }: { min
 /** The lander's card: propose to take over the city whose toll was just settled. */
 export function TakeoverCard({ spot, v, me, act, dismiss, t, fmt }: { spot: Spot; v: View; me: number; act: Act; dismiss: () => void; t: T; fmt: Fmt }) {
   const c = spot.city;
+  // The engine's bounds exactly (the value and the cash need not be on the 10 grid); the slider steps by 10 from the value.
   const value = takeoverMin(v, c);
-  const min = up10(value);
+  const min = value;
   const cash = v.cash[me];
-  const max = down10(cash);
+  const max = cash;
   const [price, setPrice] = useState(min);
   const ok = price >= value && price <= cash;
   const l = v.lands[c]!;
@@ -129,11 +130,12 @@ export function TakeoverAnswer({ o, v, mine, act, t, fmt }: { o: Offer; v: View;
   const value = takeoverMin(v, c);
   const countered = o.counter !== undefined;
   const price = o.counter ?? o.cash;
-  const lo = Math.max(up10(value), up10(o.cash + 1));
-  const hi = down10(v.cash[o.from]);
+  // The engine's bounds: above the offer, at least the value, within the proposer's cash; start on the 10 grid where it fits.
+  const lo = Math.max(value, o.cash + 1);
+  const hi = v.cash[o.from];
   const canCounter = mine && !countered && lo <= hi;
   const [asking, setAsking] = useState(false);
-  const [ask, setAsk] = useState(lo);
+  const [ask, setAsk] = useState(up10(lo) <= hi ? up10(lo) : lo);
   return (
     <div className="mb-to-answer" data-testid="mb-offer" data-takeover={c} data-counter={o.counter}>
       <span className={`mb-band g${BOARD[c].group}`} />

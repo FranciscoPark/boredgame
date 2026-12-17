@@ -27,9 +27,11 @@
   box-shadow: var(--shadow-card);
   animation: mb-to-in 360ms ease-out 1600ms both;
 }
+/* Hidden (not just transparent) until it comes in: nothing on it takes a click before it can be seen. */
 @keyframes mb-to-in {
   from {
     opacity: 0;
+    visibility: hidden;
     translate: 0 12px;
   }
 }

@@ -22,7 +22,8 @@ export const GLIDE_MS = 520;
 export const MAX_FRESH = 10;
 
 /** Log lines that carry a dice roll. */
-const ROLLS = new Set(['roll', 'escape', 'leave', 'stuck', 'three']);
+/** Log lines of a dice roll (each starts a move of the current player). */
+export const ROLLS: ReadonlySet<string> = new Set(['roll', 'escape', 'leave', 'stuck', 'three']);
 /** Rolls that walk the roller forward by the sum. */
 const WALKS = new Set(['roll', 'escape', 'leave']);
 
