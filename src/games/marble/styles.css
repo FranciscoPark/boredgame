@@ -719,6 +719,17 @@
   padding-top: var(--space-sm);
   border-top: var(--rule-hair) solid var(--color-rule);
 }
+.mb-confirm {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border-radius: var(--radius-control);
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+}
+.mb-confirm p {
+  font-weight: 700;
+}
 .mb-trade h4 {
   font-size: var(--text-sm);
   margin-bottom: var(--space-2xs);
