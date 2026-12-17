@@ -76,10 +76,12 @@ export function CityActions({ v, me, i, act, t, fmt }: Ctx & { i: number }) {
     <li key={key} className={off ? 'off' : ''}>
       <button className={extra} disabled={!!off} onClick={go} data-testid={`mb-${key}`}>
         <span>{label}</span>
-        <b>
-          {sign}
-          {fmt(amount)}
-        </b>
+        {!off && (
+          <b>
+            {sign}
+            {fmt(amount)}
+          </b>
+        )}
       </button>
       <p>{off ?? line}</p>
     </li>
@@ -201,10 +203,12 @@ function Opt({
     <div className={`mb-opt ${off ? 'off' : ''}`}>
       <button className={cls} disabled={off} onClick={go} data-testid={`mb-raise-${id}`}>
         <span>{label}</span>
-        <b>
-          {sign}
-          {fmt(amount)}
-        </b>
+        {!off && (
+          <b>
+            {sign}
+            {fmt(amount)}
+          </b>
+        )}
       </button>
       <small>{line}</small>
     </div>

@@ -42,6 +42,7 @@ export default async function money(t) {
     t.check((await enabled(page, 'mb-mortgage')) && (await enabled(page, 'mb-sell-city')), 'the card of an empty city offers mortgage and sell to the bank');
     const noBuildings = await page.textContent('[data-testid="mb-sell"]');
     t.check(!(await enabled(page, 'mb-sell')) && /No buildings to sell/.test(await page.textContent('[data-testid="mb-acts"]')), `sell a building is off with its reason (${noBuildings.trim()})`);
+    t.check(!/\d/.test(noBuildings), `a disabled action shows no amount (${noBuildings.trim()})`);
     t.check((await page.textContent('[data-testid="mb-mortgage"]')).includes(`+${mortgageValue(USN)}`), `mortgage shows what it pays (+${mortgageValue(USN)})`);
 
     await page.click('[data-testid="mb-mortgage"]');
@@ -76,6 +77,7 @@ export default async function money(t) {
     // A city with buildings: mortgage is off with its reason; one building at a time, or the whole city with its buildings.
     await page.click(`[data-testid="mb-mine-${KIX}"]`);
     t.check(!(await enabled(page, 'mb-mortgage')) && /Sell the buildings first/.test(await page.textContent('[data-testid="mb-acts"]')), 'mortgage is off on a city with buildings, with its reason');
+    t.check(!/\d/.test(await page.textContent('[data-testid="mb-mortgage"]')), 'the disabled mortgage shows no amount either');
     const c3 = await cash(page);
     await page.click('[data-testid="mb-sell"]');
     t.check(await waitCash(page, c3 + sellValue(KIX)), `sell a building: +${sellValue(KIX)}, the city stays`);
