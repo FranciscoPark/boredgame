@@ -309,3 +309,5 @@ export default defineGame<View, Options>({
     return note ? t(`skull.note.${note}`) : null;
   },
 });
+
+// CI measurement only: a one-game change (do not merge).
