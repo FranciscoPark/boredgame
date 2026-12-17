@@ -8,14 +8,24 @@ on:
 permissions:
   contents: read
 
+# Everything that can run at once does: the unit tests in shards per Node version, and every browser
+# group (the shell and each game) as its own job with its own host and Chrome. Building takes about two
+# seconds, so each job that needs it builds for itself instead of waiting on a shared build job.
+# The required checks keep their names: `build-and-test (22)`, `build-and-test (24)` and `browser` are
+# small gate jobs that pass only when every job they stand for passed, and say which one failed.
+
 jobs:
-  build-and-test:
+  test:
+    name: test (node ${{ matrix.node }}, ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         # The host and scripts run TypeScript directly (Node type stripping, 22.18+).
         node: ['22', '24']
+        # vitest.config.ts deals the files out so both shards get a fair share of the simulations.
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,13 +33,29 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - run: npm test
+      - if: matrix.shard == 1
+        run: npm run build
+      - run: npx vitest run --shard=${{ matrix.shard }}/2
 
-  # Every game's full browser game (src/games/<id>/e2e.mjs) plus the shell checks, in the runner's Google Chrome.
-  browser:
+  e2e-groups:
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.list.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: echo "groups=$(node scripts/e2e/groups.mjs)" >> "$GITHUB_OUTPUT"
+
+  # One job per browser group (`npm run e2e -- <group>`), in the runner's Google Chrome.
+  e2e:
+    name: e2e (${{ matrix.group }})
+    needs: e2e-groups
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.e2e-groups.outputs.groups) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,10 +64,56 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm run e2e
+      - run: npm run e2e -- ${{ matrix.group }}
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ matrix.group }}
           path: screenshots/
           if-no-files-found: ignore
+
+  # The required checks, by their old names.
+  build-and-test:
+    name: build-and-test (${{ matrix.node }})
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - name: Every test shard on Node ${{ matrix.node }} passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: 'test (node ${{ matrix.node }},'
+          NEEDED: ${{ needs.test.result }}
+        run: &gate |
+          jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq ".jobs[] | select(.name | startswith(env.PREFIX)) | [.name, (.conclusion // .status)] | @tsv")
+          {
+            echo "### ${PREFIX%%(*} at ${GITHUB_SHA::7}"
+            echo '| job | result |'
+            echo '|---|---|'
+            printf '%s\n' "$jobs" | awk -F'\t' 'NF { print "| " $1 " | " $2 " |" }'
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$jobs"
+          bad=$(printf '%s\n' "$jobs" | awk -F'\t' 'NF && $2 != "success" && $2 != "skipped" { print $1 " (" $2 ")" }')
+          if [ -z "$jobs" ]; then echo "::error::no jobs named '$PREFIX…' ran (needed jobs: $NEEDED)"; exit 1; fi
+          if [ -n "$bad" ]; then echo "::error::failed at ${GITHUB_SHA::7}: $(echo $bad)"; exit 1; fi
+
+  browser:
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Every browser group passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: 'e2e ('
+          NEEDED: ${{ needs.e2e.result }}
+        run: *gate
