@@ -160,11 +160,17 @@ export default async function marble(t) {
       await ana.page.waitForSelector('[data-testid="mb-gift-confirm"]');
       await ana.page.waitForTimeout(400);
       t.check(!(await bo.page.$('[data-testid="mb-accept"]')) && !t.lastRoom(ana).game.trade, 'a city for nothing is not sent before it is confirmed');
-      const form = await ana.page.$('[data-testid="mb-trade-form"]');
-      await form.screenshot({ path: 'screenshots/e2e-marble-gift-confirm-desktop.png' }).catch(() => {});
+      // Screenshots for the pull request: the page with the question in view, at table width and at phone width.
+      const shoot = async (name) => {
+        await ana.page.$eval('[data-testid="mb-gift-confirm"]', (e) => e.scrollIntoView({ block: 'center' }));
+        await ana.page.waitForTimeout(350);
+        await ana.page.screenshot({ path: `screenshots/e2e-marble-gift-confirm-${name}.png` }).catch(() => {});
+      };
       const wide = ana.page.viewportSize();
+      await ana.page.setViewportSize({ width: 1480, height: 900 });
+      await shoot('desktop');
       await ana.page.setViewportSize({ width: 390, height: 844 });
-      await form.screenshot({ path: 'screenshots/e2e-marble-gift-confirm-phone.png' }).catch(() => {});
+      await shoot('phone');
       t.check(await ana.page.$eval('[data-testid="mb-gift-confirm"]', (e) => e.getBoundingClientRect().right <= innerWidth), 'the confirmation fits at phone width');
       if (wide) await ana.page.setViewportSize(wide);
       await ana.page.click('[data-testid="mb-gift-fix"]');

@@ -643,7 +643,7 @@ function TradeForm({ v, me, t, fmt, onCancel, onSend }: { v: View; me: number; t
       {asking ? (
         <div className="mb-confirm" role="alert" data-testid="mb-gift-confirm">
           <p>{t('marble.t.giftAsk', { what: gift, to: v.names[to] })}</p>
-          <div className="mb-actions">
+          <div className="mb-confirm-actions">
             <button className="primary" autoFocus onClick={() => setAskedSig('')} data-testid="mb-gift-fix">
               {t('marble.t.giftFix')}
             </button>

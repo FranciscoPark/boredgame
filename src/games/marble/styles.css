@@ -730,6 +730,11 @@
 .mb-confirm p {
   font-weight: 700;
 }
+.mb-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
 .mb-trade h4 {
   font-size: var(--text-sm);
   margin-bottom: var(--space-2xs);
