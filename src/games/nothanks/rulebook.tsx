@@ -106,6 +106,10 @@ export const rulebook: Rulebook = {
                 얼마로 바뀌는지 알려 줘요. 누가 가져가면 카드와 칩 더미가 그 사람에게 날아가요.
               </li>
               <li>칩이 없으면 사양할게요! 버튼이 잠기고 가져가기만 누를 수 있어요.</li>
+              <li>
+                키보드가 있으면 내 차례에 <kbd>Space</kbd>(스페이스 바)를 눌러도 사양할 수 있어요. 버튼에 작은 Space 표시가 붙어 있어요. 채팅이나 메시지를 입력하는 중이거나 규칙·메뉴 창이 열려 있을 때는
+                반응하지 않고, 꾹 눌러도 한 번만 사양해요. 가져가기는 실수하지 않도록 버튼으로만 할 수 있어요.
+              </li>
               <li>판 아래에는 내 칩(칩 모양으로)과 지금 점수가, 그 아래에는 모든 사람의 카드가 연속끼리 묶여 보여요. 연속에서 흐리게 보이는 카드는 점수에 세지 않는 카드예요. 다른 사람의 칩은 물음표로 보여요.</li>
               <li>누군가 카드를 가져가면 잠깐 멈춘 뒤 다음 카드가 펼쳐져요.</li>
               <li>왼쪽 자리 목록은 누구 차례인지와 남은 시간을 보여 줘요. 시간이 다 되거나 자리를 비우면 컴퓨터가 대신 골라요.</li>
@@ -233,6 +237,10 @@ export const rulebook: Rulebook = {
                 buttons tells you what your total would go from and to if you take it. When someone takes a card, the card and the pile fly to them.
               </li>
               <li>With no chips left, No thanks! is locked and only Take it works.</li>
+              <li>
+                With a keyboard you can also press <kbd>Space</kbd> on your turn to say no thanks; the button shows a small Space keycap. It does nothing while you are typing in the chat or a message,
+                or while the rules or the menu are open, and holding it down passes only once. Taking a card is button-only, so a stray key never takes one.
+              </li>
               <li>Below the table you see your chips (as chips) and your total so far, then everyone’s cards grouped in runs. Faded cards in a run do not count. Other players’ chips show as a question mark.</li>
               <li>After someone takes a card there is a short pause before the next one turns up.</li>
               <li>The seat list shows whose turn it is and the time left. If the time runs out or you are away, the computer decides for you.</li>
