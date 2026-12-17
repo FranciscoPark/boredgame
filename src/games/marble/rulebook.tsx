@@ -72,7 +72,7 @@ export const rulebook: Rulebook = {
               게임판은 {SPACES}칸, 한 변에 {SIDE}칸씩이에요. 네 모서리(출발, 무인도, 사회복지기금, 세계여행), {GROUPS.length}개 색 그룹의 도시 {CITIES.length}곳(한 그룹에 {fewest}~{most}곳), 황금열쇠 {KEY_SPACES.length}칸, 여행세 {TAX_SPACES.length}칸. 땅값은 출발에서 멀어질수록 비싸지고, 서울이 가장 비싸요.
             </li>
             <li>황금열쇠 {CARDS.length}장을 섞어 쌓아 둬요. 순서는 아무도 몰라요.</li>
-            <li>방장은 게임 길이를 정해요: 10, 20, 30바퀴, 또는 끝까지. 다섯 명이면 20바퀴가 한 시간쯤이에요.</li>
+            <li>방장은 게임 길이를 정해요: 10, 20, 30바퀴, 또는 제한 없음. 다섯 명이면 20바퀴가 한 시간쯤이에요.</li>
             <li>방장은 누가 파산했을 때를 정해요: 바로 끝(기본) 또는 계속하기 (한 명만 남을 때까지).</li>
           </ul>
         ),
@@ -202,7 +202,7 @@ export const rulebook: Rulebook = {
             <li>방장이 &lsquo;계속하기&rsquo;를 골랐다면 파산한 사람만 빠지고 게임이 계속돼요. 한 명만 남으면 그 사람이 이겨요.</li>
             <li>바퀴 수를 정했다면 마지막 바퀴가 끝날 때 멈추고, 총자산이 가장 많은 사람이 이겨요. 총자산 = 현금 + 도시 땅값 (저당이면 절반) + 지은 건물 값.</li>
             <li>순위: 남은 사람들은 총자산 순, 파산한 사람들은 늦게 파산할수록 위예요. 총자산이 같으면 같은 순위예요.</li>
-            <li>끝까지 하는 게임도 {SAFETY_ROUNDS}바퀴가 되면 같은 방법으로 끝나요.</li>
+            <li>제한 없음으로 하는 게임도 {SAFETY_ROUNDS}바퀴가 되면 같은 방법으로 끝나요.</li>
           </ul>
         ),
       },
@@ -390,7 +390,7 @@ export const rulebook: Rulebook = {
             <li>If the host chose to play on, a bankrupt player just drops out and play continues. When only one player is left, they win.</li>
             <li>With a round limit, the game stops at the end of the last round and the highest total worth wins. Total worth = cash + city prices (half for a mortgaged one) + what was paid for buildings.</li>
             <li>Places: players still in by total worth, then bankrupt players, the later to fall placed higher. Equal worth shares the place.</li>
-            <li>A game to the last also stops this way after {SAFETY_ROUNDS} rounds.</li>
+            <li>A game with no limit also stops this way after {SAFETY_ROUNDS} rounds.</li>
           </ul>
         ),
       },
