@@ -34,8 +34,26 @@ const shell = selected.includes('shell');
 const games = gameGroups().filter((id) => selected.includes(id));
 const PORT = Number(process.env.E2E_PORT) || 5188;
 
-const host = await startHost({ port: PORT });
-const t = await makeContext({ base: host.base, headless: process.env.HEADED !== '1' });
+// Each game's own check, loaded up front: a game may ask for its own host timing (`export const hostEnv`).
+const mods = new Map();
+for (const id of games) mods.set(id, await import(pathToFileURL(`${gamesDir}${id}/e2e.mjs`).href));
+const same = (a, b) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+// The host starts with a game's timing when that game runs alone (one CI job per game), else the default.
+let hostEnv = !shell && games.length === 1 ? mods.get(games[0]).hostEnv : undefined;
+const t0 = Date.now();
+const since = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`;
+// The host and Chrome start at the same time.
+let [host, t] = await Promise.all([
+  startHost({ port: PORT, env: hostEnv }).then((h) => (console.log(`host listening after ${since()}`), h)),
+  makeContext({ base: `http://localhost:${PORT}`, headless: process.env.HEADED !== '1' }).then((c) => (console.log(`Chrome ready after ${since()}`), c)),
+]);
+/** Restart the host on the same port with this timing, if it runs with another one. */
+async function useHostEnv(env) {
+  if (same(env, hostEnv)) return;
+  await host.stop();
+  host = await startHost({ port: PORT, env });
+  hostEnv = env;
+}
 process.on('unhandledRejection', async (e) => {
   console.error(e);
   await host.stop();
@@ -172,7 +190,9 @@ for (const id of fitGames().filter((g) => games.includes(g))) await fit(t, [id])
 /* ---------------------------------------------------------------- each game's own check */
 for (const id of games) {
   console.log(`\n== ${id} ==`);
-  const mod = await import(pathToFileURL(`${gamesDir}${id}/e2e.mjs`).href);
+  const mod = mods.get(id);
+  // The host restarts on the same port when this game asks for other timing than it runs with.
+  await useHostEnv(mod.hostEnv);
   try {
     await mod.default(t, host);
   } catch (e) {

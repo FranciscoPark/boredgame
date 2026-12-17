@@ -5,10 +5,18 @@
  * the host hands the seat over and they take it back), the rulebook drawer, the results and a rematch.
  * Run with: npm run build && npm run e2e -- dalmuti
  */
+
+/**
+ * Host timing for this check (scripts/e2e.mjs restarts the host with it; server env only, never set by a
+ * normal host): a computer move waits 20 ms (150 in the other checks, 900 in a real game), and the pause
+ * after each trick and each hand (1.2 s and 2 s in a real game) runs at a fiftieth of its length. No check
+ * here looks at those pauses; the players move as soon as the room waits on them.
+ */
+export const hostEnv = { BOREDGAME_STEP_SCALE: '0.02', BOREDGAME_BOT_DELAY_MS: '20' };
 const JESTER = 13;
 
 export default async function dalmuti(t) {
-  const [ana, bo, cy, di] = await Promise.all(['Ana', 'Bo', 'Cy', 'Di'].map((n) => t.player(n)));
+  const [ana, bo, cy, di] = await Promise.all(['Ana', 'Bo', 'Cy', 'Di'].map((n) => t.player(n, { reducedMotion: true })));
   const code = await t.openRoom(ana, 'dalmuti');
   t.check(/^[A-Z0-9]{5}$/.test(code), `room ${code} opened from the main page`);
   await t.joinByLink(bo, code);
@@ -79,7 +87,7 @@ export default async function dalmuti(t) {
         }
       } else return false;
       moves++;
-      await page.waitForTimeout(120);
+      await t.settle(p, 120);
       return true;
     } catch {
       return false;
@@ -92,7 +100,7 @@ export default async function dalmuti(t) {
       if (Date.now() > end) return false;
       let any = false;
       for (const p of players) any = (await move(p)) || any;
-      if (!any) await ana.page.waitForTimeout(150);
+      if (!any) await t.settle(players, 150);
     }
     return true;
   };
@@ -189,7 +197,7 @@ export default async function dalmuti(t) {
 
   // Phone width: Cy turns their screen to a 390 px phone.
   await cy.page.setViewportSize({ width: 390, height: 844 });
-  await cy.page.waitForTimeout(300);
+  await t.still(cy.page, 300);
   const overflow = await cy.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   t.check(!overflow, 'the table fits a 390 px phone without sideways scrolling');
   await t.shot(cy, 'dalmuti-phone');

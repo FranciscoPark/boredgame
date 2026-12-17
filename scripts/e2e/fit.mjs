@@ -83,7 +83,7 @@ export async function fitGame(t, id, { sizes = MUST_FIT, phone = PHONE, shotDir 
   const lobby = [];
   for (const size of [...sizes, phone]) {
     await host.page.setViewportSize(size);
-    await host.page.waitForTimeout(150);
+    await t.still(host.page, 150);
     const m = await host.page.evaluate(measure, ['lobby-start']);
     const isPhone = size === phone;
     const fits = m.docX <= 0 && !!m.action?.inside && !!m.action?.clear && (isPhone || m.docY <= 0);
@@ -104,12 +104,12 @@ export async function fitGame(t, id, { sizes = MUST_FIT, phone = PHONE, shotDir 
     await host.page.screenshot({ path: `${OUT}fit-stuck-${id}.png` }).catch(() => {});
     throw new Error(`${id}: the game never waited for the host with an action on screen (${spec.actions.join(', ')}): ${e.message}`);
   });
-  await host.page.waitForTimeout(600);
+  await t.still(host.page, 600);
   const rows = [];
   for (const size of [...sizes, phone]) {
     await host.page.setViewportSize(size);
     await host.page.evaluate(() => window.scrollTo(0, 0));
-    await host.page.waitForTimeout(250);
+    await t.still(host.page, 250);
     const m = await host.page.evaluate(measure, spec.actions);
     const isPhone = size === phone;
     const fits = isPhone
