@@ -508,3 +508,8 @@
 .jo b {
   font-weight: 700;
 }
+
+/* With the table's dock (bottom right of the window) the closed pills sit over the corner of the screen: keep it free. */
+.jo[data-dock] {
+  padding-bottom: var(--pd-room);
+}

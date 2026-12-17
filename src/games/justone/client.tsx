@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Card, Felt } from '../../ui/kit.tsx';
+import { useDockLog } from '../../ui/tableChat.tsx';
 import { CARDS, MAX_CLUE, MAX_GUESS, ratingKey, type Options, type Played, type View, type ViewClue, type WordLang } from './engine.ts';
 import { rulebook } from './rulebook.tsx';
 import './styles.css';
@@ -11,9 +12,22 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const name = (i: number) => view.names[i] ?? '?';
   const last = view.history.at(-1) ?? null;
   const showLast = !!last && view.phase !== 'reveal' && view.phase !== 'done';
-  const side = showLast || view.history.length > 0;
+  // The list of cards played goes to the table's dock (bottom right); a phone has no dock, so it stays under the felt there.
+  const feed = useMemo(
+    () => ({
+      title: t('justone.history', { count: view.history.length }),
+      lines: view.history.map((h, i) => ({
+        id: i + 1,
+        text: `${h.word}: ${t(`justone.out.${h.outcome}`)}. ${h.outcome === 'pass' ? t('justone.passed', { name: name(h.guesser) }) : h.outcome === 'none' ? t('justone.allStruck') : t('justone.guessedBy', { name: name(h.guesser), guess: h.guess ?? '-' })}`,
+      })),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view.history, view.names, t],
+  );
+  const dock = useDockLog(view.history.length > 0 ? feed : null);
+  const side = showLast || (!dock && view.history.length > 0);
   return (
-    <div className={`jo ${showLast ? 'has-side' : ''}`} data-testid="jo" data-phase={view.phase} data-card={view.cardNo} data-won={view.won.length}>
+    <div className={`jo ${showLast ? 'has-side' : ''}`} data-dock={dock || undefined} data-testid="jo" data-phase={view.phase} data-card={view.cardNo} data-won={view.won.length}>
       <Track view={view} t={t} />
       <Felt label={t('justone.table')}>
         {view.phase === 'pick' && <Pick view={view} me={me} act={act} t={t} name={name} />}
@@ -32,7 +46,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
               <Outcome played={last} t={t} name={name} />
             </section>
           )}
-          {view.history.length > 0 && (
+          {!dock && view.history.length > 0 && (
             <details className="jo-history" open={room.phase === 'over'}>
               <summary>{t('justone.history', { count: view.history.length })}</summary>
               <ol>
@@ -96,7 +110,7 @@ function WordCard({ view, t }: { view: View; t: T }) {
 function Pick({ view, me, act, t, name }: Part) {
   const mine = me === view.guesser;
   return (
-    <div className="jo-stage">
+    <div className="jo-stage" data-decision={mine ? 'mine' : undefined}>
       <p className="jo-prompt" data-testid="jo-prompt">
         {mine ? t('justone.pickYou') : t('justone.pickOther', { name: name(view.guesser) })}
       </p>
@@ -139,7 +153,7 @@ function Write({ view, me, act, t, name }: Part) {
     act({ type: 'clue', words: words.map((w) => w.trim()) });
   };
   return (
-    <div className="jo-stage">
+    <div className="jo-stage" data-decision="mine">
       <WordCard view={view} t={t} />
       <form className="jo-form" onSubmit={send} data-testid="jo-clue-form">
         <label className="jo-prompt" htmlFor="jo-clue-0">
@@ -206,7 +220,7 @@ function Review({ view, me, act, t, name }: Part) {
   const confirmed = view.done[me];
   const left = view.clues.filter((c) => !c.struck).length;
   return (
-    <div className="jo-stage">
+    <div className="jo-stage" data-decision={confirmed ? undefined : 'mine'}>
       <WordCard view={view} t={t} />
       <p className="jo-prompt" data-testid="jo-prompt">
         {confirmed ? t('justone.reviewDone') : t('justone.reviewYou', { name: name(view.guesser) })}
@@ -237,7 +251,7 @@ function Guess({ view, me, act, t, name }: Part) {
     act({ type: 'guess', text: text.trim() });
   };
   return (
-    <div className="jo-stage">
+    <div className="jo-stage" data-decision={mine && !judging ? 'mine' : undefined}>
       {view.giver && <WordCard view={view} t={t} />}
       {mine && !judging && (
         <p className="jo-prompt" data-testid="jo-prompt">
@@ -277,7 +291,7 @@ function Judge({ view, me, act, t, name }: Part) {
   const voted = view.votes?.[me];
   const votes = (view.votes ?? []).map((v, i) => ({ v, i })).filter((x) => x.v !== null);
   return (
-    <div className="jo-judge" data-testid="jo-judge">
+    <div className="jo-judge" data-testid="jo-judge" data-decision={view.giver && (voted === null || voted === undefined) ? 'mine' : undefined}>
       <p className="jo-prompt" data-testid="jo-prompt">
         {view.giver ? t('justone.judgeYou', { name: name(view.guesser), guess: view.guess ?? '' }) : t('justone.judgeWait', { guess: view.guess ?? '' })}
       </p>
@@ -372,6 +386,7 @@ function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
 export default defineGame<View, Options>({
   // The engine draws the first guesser; the guess then passes round the table.
   Screen,
+  dock: true,
   Options: OptionsForm,
   rulebook,
   text: {
