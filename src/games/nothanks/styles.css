@@ -3,11 +3,84 @@
  * contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: V, the chip is the one piece we draw ourselves; it uses the loud pair so it reads as the game's currency in every theme */
 /* Every rule is scoped under .nt (the game's prefix) and paints only with the shared tokens, so all three themes work. */
+/*
+ * The game fills the frame's screen (a size container, src/ui/styles.css) and never pushes it into
+ * scrolling: on a wide screen the felt and my chips sit on the left and the players' cards on the
+ * right; on a narrow one the players come first and the felt with the buttons sits at the bottom.
+ * Only the players' panel scrolls, and only when the piles grow longer than the room. The card,
+ * chips and held cards are sized from the screen, so a bigger window gets bigger pieces.
+ */
 .nt {
+  --nt-card: clamp(88px, min((100cqh - 30rem) / 1.4, 15cqw), 260px);
+  --nt-deck: calc(var(--nt-card) * 0.75);
+  --nt-tok: clamp(26px, 5.6cqh, 60px);
+  --nt-held: clamp(44px, 5.4cqh, 60px);
   position: relative;
+  height: 100cqh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'felt players'
+    'mine players';
   gap: var(--space-md);
   min-width: 0;
+}
+.nt > .felt {
+  grid-area: felt;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  overflow-y: auto;
+}
+.nt[data-phase='done'] {
+  grid-template-areas:
+    'felt players'
+    'felt players';
+}
+@container screen (max-width: 640px) {
+  .nt {
+    --nt-card: 72px;
+    --nt-deck: 50px;
+    --nt-tok: 26px;
+    --nt-held: 44px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'players'
+      'mine'
+      'felt';
+    gap: var(--space-sm);
+  }
+  .nt[data-phase='done'] {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'felt'
+      'players';
+  }
+  .nt > .felt {
+    padding: var(--space-sm) var(--space-md);
+    gap: var(--space-sm);
+  }
+  /* The players become one row you swipe through, so a phone keeps the felt and both buttons on screen. */
+  .nt-players {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(78%, 260px);
+    align-items: start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+  .nt-player {
+    scroll-snap-align: start;
+  }
+  /* My chip count is in words right beside it; the drawn pile is the part a phone can spare. */
+  .nt-mine {
+    padding: var(--space-xs) var(--space-md);
+  }
+  .nt-mine .nt-pile {
+    display: none;
+  }
 }
 
 /* ---------------------------------------------------------------- the offer */
@@ -29,19 +102,24 @@
   font-size: var(--text-sm);
   font-weight: 700;
 }
+.nt-deck .card {
+  --w: var(--nt-deck);
+}
 .nt-current .card {
-  --w: 96px;
+  --w: var(--nt-card);
+  /* A two-digit minus fills the card; a little under the kit's figure keeps air at its sides. */
+  font-size: calc(var(--w) * 0.32);
 }
 .nt-slot {
   display: block;
-  width: 72px;
-  height: calc(72px * 1.4);
+  width: var(--nt-deck);
+  height: calc(var(--nt-deck) * 1.4);
   border: var(--rule-hair) dashed var(--color-rule-2);
   border-radius: var(--radius-face);
 }
 .nt-current .nt-slot {
-  width: 96px;
-  height: calc(96px * 1.4);
+  width: var(--nt-card);
+  height: calc(var(--nt-card) * 1.4);
 }
 .nt-last {
   text-align: center;
@@ -87,6 +165,9 @@
   gap: calc(var(--tok) * 0.12);
   min-width: var(--tok);
   min-height: calc(var(--tok) * 1.66);
+}
+.nt-pot .nt-pile {
+  --tok: var(--nt-tok);
 }
 .nt-pile.sm {
   --tok: 22px;
@@ -227,6 +308,7 @@
 
 /* ---------------------------------------------------------------- me */
 .nt-mine {
+  grid-area: mine;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -246,11 +328,16 @@
 
 /* ---------------------------------------------------------------- players and their runs */
 .nt-players {
+  grid-area: players;
   list-style: none;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  align-content: start;
   gap: var(--space-sm);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .nt-player {
   display: grid;
@@ -313,6 +400,8 @@
 }
 .nt-run {
   display: flex;
+  /* A long run in a narrow tile goes on to a second line rather than out of the tile. */
+  flex-wrap: wrap;
   gap: var(--space-3xs);
 }
 .nt-run.long {
@@ -321,6 +410,11 @@
   border-radius: var(--radius-control);
 }
 /* Cards after the first in a run do not count: their numbers fade toward the face. */
+.nt-runs .card,
+.nt-removed-cards .card {
+  --w: var(--nt-held);
+  font-size: max(14px, calc(var(--w) * 0.36));
+}
 .nt-held.free .card {
   color: color-mix(in oklab, var(--color-face-ink) 55%, var(--color-face));
   box-shadow: none;
@@ -331,16 +425,16 @@
   color: var(--color-muted);
 }
 
-@media (max-width: 520px) {
+@container screen (max-width: 520px) {
   .nt-offer {
     gap: var(--space-md);
   }
-  .nt-current .card {
-    --w: 80px;
+  .nt-prompt {
+    font-size: var(--text-md);
   }
-  .nt-current .nt-slot {
-    width: 80px;
-    height: calc(80px * 1.4);
+  /* The buttons already say what each choice costs; the sentence stays only when taking is forced. */
+  .nt-decide:has([data-testid='nt-pass']:not(:disabled)) .nt-prompt {
+    display: none;
   }
   .nt-buttons {
     display: grid;
