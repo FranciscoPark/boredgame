@@ -60,7 +60,8 @@ for (const id of games) {
   const { default: engine } = await import(pathToFileURL(`${GAMES}${id}/engine.ts`).href);
   const { scenes } = await import(pathToFileURL(`${GAMES}${id}/scenes.ts`).href);
   const dir = `${GAMES}${id}/shots/`;
-  const full = !process.env.ONLY;
+  // Only a run of every scene in every language may drop old pictures; ONLY= or SHOT_LANGS= runs keep the rest.
+  const full = !process.env.ONLY && !process.env.SHOT_LANGS;
   mkdirSync(dir, { recursive: true });
   const index = [];
   const failedBefore = failed;
@@ -73,6 +74,9 @@ for (const id of games) {
         const injected = buildScene(engine, scene, lang);
         ctx = await browser.newContext({ viewport: { width: scene.width ?? 480, height: 2400 }, deviceScaleFactor: SCALE, locale: lang === 'ko' ? 'ko-KR' : 'en-US', reducedMotion: 'reduce' });
         await ctx.addInitScript((s) => (window.__BOREDGAME_SCENE__ = s), injected);
+        // The first draw is slow in headless Chrome (World Trader's board: ~17 s on an idle M-series Mac, longer with
+        // other browsers running), past Playwright's 30 s default under load: give every wait room instead.
+        ctx.setDefaultTimeout(120000);
         const page = await ctx.newPage();
         const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
@@ -87,7 +91,7 @@ for (const id of games) {
         });
         // Nothing mid-move: a game marks a running animation (World Trader: the board's data-moving while a pawn walks,
         // the dice's data-rolling while they tumble); wait until no such mark is left.
-        await page.waitForFunction(() => !document.querySelector('[data-testid="game-screen"] [data-moving], [data-testid="game-screen"] [data-rolling]'), null, { timeout: 15000 });
+        await page.waitForFunction(() => !document.querySelector('[data-testid="game-screen"] [data-moving], [data-testid="game-screen"] [data-rolling]'));
         await page.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}' });
         await page.waitForTimeout(300);
         if (errors.length) throw new Error(errors.join(' | '));
@@ -110,7 +114,7 @@ for (const id of games) {
         const groups = scene.parts ? scene.parts.map((p) => [p]) : [scene.clip ? [scene.clip].flat() : ['']];
         const pngs = [];
         for (const g of groups) {
-          const clip = g[0] === '' ? await page.locator('[data-testid="game-screen"]').boundingBox() : await boxOf(g);
+          const clip = g[0] === '' ? await page.evaluate(paintedBox) : await boxOf(g);
           pngs.push((await page.screenshot({ animations: 'disabled', clip })).toString('base64'));
         }
         // Chrome stacks the parts (a gap of the page colour between them), adds an even margin all round (a crop at the
@@ -162,7 +166,35 @@ server.kill();
 console.log('\nThe shots/index.ts files are generated; commit them with the pictures.');
 process.exit(failed ? 1 : 0);
 
-/** A partial run (ONLY=…): keep the other pictures' entries of the existing list. */
+/**
+ * The whole screen, down to the last thing the game draws. The screen is a size container that fills the column
+ * (src/ui/styles.css, .table-main > .screen), so in the tall viewport its own box runs far below the game: stop at
+ * the lowest element that paints something (a background, border, shadow, image, or its own text). Runs in the page.
+ */
+function paintedBox() {
+  const screen = document.querySelector('[data-testid="game-screen"]');
+  const s = screen.getBoundingClientRect();
+  let bottom = s.top;
+  for (const el of screen.querySelectorAll('*')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.top >= s.bottom) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'contents') continue;
+    const paints =
+      cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+      cs.backgroundImage !== 'none' ||
+      cs.boxShadow !== 'none' ||
+      ['Top', 'Bottom', 'Left', 'Right'].some((k) => parseFloat(cs[`border${k}Width`]) > 0 && cs[`border${k}Style`] !== 'none') ||
+      el instanceof SVGSVGElement ||
+      ['IMG', 'CANVAS', 'VIDEO', 'INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) ||
+      [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+    if (paints) bottom = Math.max(bottom, r.bottom);
+  }
+  const pad = 4;
+  return { x: s.x, y: s.y, width: s.width, height: Math.min(s.bottom, bottom + pad) - s.y };
+}
+
+/** A partial run (ONLY=… or SHOT_LANGS=…): keep the other pictures' entries of the existing list. */
 function merge(dir, index) {
   const old = existsSync(`${dir}index.ts`) ? readFileSync(`${dir}index.ts`, 'utf8') : '';
   const kept = [...old.matchAll(/'([^']+)': \{ src: \w+, w: (\d+), h: (\d+) \}/g)].map((m) => ({ name: m[1], w: Number(m[2]), h: Number(m[3]) }));
