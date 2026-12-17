@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClientMsg, DmLine, RoomView, SeatView } from '../core/protocol.ts';
 import { composing as imeComposing } from './hotkey.ts';
 
@@ -124,7 +124,10 @@ export function useDm(room: RoomView, lines: DmLine[], send: (m: ClientMsg) => b
   const visible = usePageVisible();
   const showing = open && active && visible ? list.find((t) => t.pid === active) : undefined;
   const lastShown = showing?.lines.at(-1)?.id ?? 0;
-  useEffect(() => {
+  // A layout effect, so the open conversation's badge goes before the screen is painted. An update
+  // from a passive effect renders a task later: the tab kept its unread badge for a frame or more
+  // next to the conversation that had just opened.
+  useLayoutEffect(() => {
     if (!showing || lastShown <= (seen[showing.pid] ?? 0)) return;
     const next = { ...seen, [showing.pid]: lastShown };
     setSeen(next);

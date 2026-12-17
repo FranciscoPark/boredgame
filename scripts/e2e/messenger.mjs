@@ -56,6 +56,8 @@ export default async function messenger(t) {
   await bo.page.waitForSelector('[data-testid="dm-line"]:has-text("안녕")');
   t.check(true, 'the next Enter sends the whole word');
   await bo.page.click('[data-testid="dm-close"]');
+  await bo.page.waitForSelector('[data-testid="dm-chat"]', { state: 'detached' });
+  t.check(!(await bo.page.$('[data-testid="dm-badge"]')), 'what was read with the conversation open stays read after closing it');
 
   // Bo starts typing to Ana while the host starts the game: the conversation and the draft stay.
   await bo.page.click(tab('Ana'));
