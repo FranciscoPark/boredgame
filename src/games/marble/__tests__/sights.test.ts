@@ -112,9 +112,9 @@ describe('the engine records arrivals', () => {
 describe('the photos', () => {
   const files = readdirSync(DIR).filter((f) => f.endsWith('.webp'));
 
-  // A city the board has just gained may have no photos yet: its arrivals show no card until they come.
-  // Every city that has photos has all five; no photo belongs to a city the board does not have.
-  it('has five per city (or none yet for a new city), and no others', () => {
+  // Every city on the board has all five; no photo belongs to a city the board does not have.
+  // (A city added to the board later shows no card until its photos come, but this test then asks for them.)
+  it('has five per city, and no others', () => {
     const codes = new Set(CITIES.map((i) => BOARD[i].code!));
     const byCity = new Map<string, string[]>();
     for (const f of files) {
@@ -123,7 +123,7 @@ describe('the photos', () => {
       byCity.set(code, [...(byCity.get(code) ?? []), f]);
     }
     for (const [code, mine] of byCity) expect(mine.sort(), code).toEqual(Array.from({ length: SIGHTS_PER_CITY }, (_, k) => sightFile(code, k)));
-    expect(byCity.size).toBeGreaterThan(0);
+    expect([...byCity.keys()].sort()).toEqual([...codes].sort());
   });
 
   it('keeps every picture small', () => {
