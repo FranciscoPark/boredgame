@@ -26,8 +26,8 @@ import s_counter_en from './counter-en.webp';
 export const shots: Shots = {
   'buy-ko': { src: s_buy_ko, w: 708, h: 942 },
   'buy-en': { src: s_buy_en, w: 708, h: 942 },
-  'toll-ko': { src: s_toll_ko, w: 708, h: 915 },
-  'toll-en': { src: s_toll_en, w: 708, h: 915 },
+  'toll-ko': { src: s_toll_ko, w: 708, h: 1349 },
+  'toll-en': { src: s_toll_en, w: 708, h: 1349 },
   'build-ko': { src: s_build_ko, w: 708, h: 905 },
   'build-en': { src: s_build_en, w: 708, h: 905 },
   'key-ko': { src: s_key_ko, w: 708, h: 1184 },
