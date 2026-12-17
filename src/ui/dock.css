@@ -225,3 +225,63 @@
     animation: none !important;
   }
 }
+
+/*
+ * A phone held sideways (the window is wide enough for the dock but under 30rem tall): the pills shrink to round
+ * icon buttons, the log or chat opens as a bottom sheet across the window (it covers the table while it is open;
+ * its close button and Escape return to it), and the table keeps a foot under the page so scrolling to the end
+ * brings every button clear of the pills. Wider and taller windows are not touched.
+ */
+@media (max-height: 30rem) {
+  /* The dock's box is its own layer here, so the sheet lies over the seat rail, not under it. */
+  .pd {
+    z-index: var(--pd-z);
+  }
+  .pd-pill {
+    min-width: 40px;
+    justify-content: center;
+    padding: 0 var(--space-sm);
+  }
+  .pd-pill-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .pd-pill .pd-count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    line-height: 18px;
+  }
+  .pd-pill {
+    position: relative;
+  }
+  .pd-pop {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 92dvh;
+    padding-bottom: max(var(--space-md), env(safe-area-inset-bottom));
+    border-width: var(--rule-hair) 0 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    animation-name: pd-sheet;
+  }
+  .pd-chatbox .chat-lines {
+    min-height: 4rem;
+    max-height: 30dvh;
+  }
+  .table-page.has-dock .table-main {
+    padding-bottom: calc(var(--pd-room) + var(--space-sm));
+  }
+}
+@keyframes pd-sheet {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
