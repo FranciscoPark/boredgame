@@ -152,7 +152,8 @@ export default async function marble(t) {
     // Space is the roll button's keyboard shortcut: the button shows a Space keycap (on a screen with a mouse).
     t.check(((await rp.textContent('[data-testid="mb-roll-key"]')) ?? '').trim() === 'Space' && (await rp.getAttribute('[data-testid="mb-roll"]', 'aria-keyshortcuts')) === 'Space', 'the roll button carries a Space keycap and aria-keyshortcuts');
     // Typing in the room chat: Space is a space, it never rolls.
-    await rp.click('[data-testid="pd-chat"]');
+    // (The chat window may still be open from the dock check above; a second click on the pill would close it.)
+    if (!(await rp.isVisible('[data-testid="chat-input"]'))) await rp.click('[data-testid="pd-chat"]');
     await rp.click('[data-testid="chat-input"]');
     await rp.keyboard.type('a b');
     await rp.waitForTimeout(400);
