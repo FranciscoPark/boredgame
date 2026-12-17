@@ -146,6 +146,26 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | vie-4.webp | Belvedere Palace (벨베데레 궁전) | Ignaz Wiradi | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:6 of 15 - Belvedere Palace, Vienna - AUSTRIA.jpg](https://commons.wikimedia.org/wiki/File:6_of_15_-_Belvedere_Palace,_Vienna_-_AUSTRIA.jpg) |
 | vie-5.webp | Hofburg (호프부르크 궁전) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Monumento al emperador Francisco I y Amalienburg, Hofburg, Viena, Austria, 2020-01-31, DD 134-136 HDR.jpg](https://commons.wikimedia.org/wiki/File:Monumento_al_emperador_Francisco_I_y_Amalienburg,_Hofburg,_Viena,_Austria,_2020-01-31,_DD_134-136_HDR.jpg) |
 
+## Ulsan (USN)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| usn-1.webp | Daewangam Park (대왕암공원) | Choi2451 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Daewangam Park on August 17th, 2018.jpg](https://commons.wikimedia.org/wiki/File:Daewangam_Park_on_August_17th,_2018.jpg) |
+| usn-2.webp | Taehwagang National Garden (태화강 국가정원 십리대숲) | Lin Xiangru | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Boardwalk in the Sipri Bamboo Grove, Taehwagang National Garden, Ulsan.jpg](https://commons.wikimedia.org/wiki/File:Boardwalk_in_the_Sipri_Bamboo_Grove,_Taehwagang_National_Garden,_Ulsan.jpg) |
+| usn-3.webp | Ulsan Bridge (울산대교) | Glabb | Public domain | [File:Ulsan Bridge over the Taehwa River.jpg](https://commons.wikimedia.org/wiki/File:Ulsan_Bridge_over_the_Taehwa_River.jpg) |
+| usn-4.webp | Bangudae Petroglyphs (반구대 암각화) | Korea Heritage Service | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:울주 대곡리 반구대 암각화.jpg](https://commons.wikimedia.org/wiki/File:%EC%9A%B8%EC%A3%BC_%EB%8C%80%EA%B3%A1%EB%A6%AC_%EB%B0%98%EA%B5%AC%EB%8C%80_%EC%95%94%EA%B0%81%ED%99%94.jpg) |
+| usn-5.webp | Ulsan Shipyard (울산 조선소) | Wvdp | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Hyundai Heavy Industries Ulsan Shipyard from Jujeon Beacon Mound - 2023-07-24.jpg](https://commons.wikimedia.org/wiki/File:Hyundai_Heavy_Industries_Ulsan_Shipyard_from_Jujeon_Beacon_Mound_-_2023-07-24.jpg) |
+
+## Philadelphia (PHL)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| phl-1.webp | Independence Hall (인디펜던스 홀) | Andrew Rehbein | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Independence Hall Exterior Front.jpg](https://commons.wikimedia.org/wiki/File:Independence_Hall_Exterior_Front.jpg) |
+| phl-2.webp | Liberty Bell (자유의 종) | Gage Skidmore | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Liberty Bell (55258483492).jpg](https://commons.wikimedia.org/wiki/File:Liberty_Bell_(55258483492).jpg) |
+| phl-3.webp | Philadelphia Museum of Art (필라델피아 미술관) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Museum of Art-Philadelphia5736.JPG](https://commons.wikimedia.org/wiki/File:Museum_of_Art-Philadelphia5736.JPG) |
+| phl-4.webp | Philadelphia City Hall (필라델피아 시청) | Foolish Productions Photography | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:City Hall Tower 0007.jpg](https://commons.wikimedia.org/wiki/File:City_Hall_Tower_0007.jpg) |
+| phl-5.webp | Schuylkill River skyline (스쿨킬강과 도심 스카이라인) | King of Hearts | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Philadelphia from South Street Bridge July 2016 panorama 1.jpg](https://commons.wikimedia.org/wiki/File:Philadelphia_from_South_Street_Bridge_July_2016_panorama_1.jpg) |
+
 ## Montréal (YUL)
 
 | File | Sight | Author | Licence | Source |
@@ -205,6 +225,26 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | bcn-3.webp | Casa Batlló (카사 바트요) | José Luiz | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Exterior of Casa Batló - Barcelona 2014.jpg](https://commons.wikimedia.org/wiki/File:Exterior_of_Casa_Batl%C3%B3_-_Barcelona_2014.jpg) |
 | bcn-4.webp | Casa Milà (카사 밀라) | C messier | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Casa Milà 2877.jpg](https://commons.wikimedia.org/wiki/File:Casa_Mil%C3%A0_2877.jpg) |
 | bcn-5.webp | Palau de la Música (카탈루냐 음악당) | Tudoi61 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Palau de la Música Catalana-Palace of Catalan Music (Image 2).jpg](https://commons.wikimedia.org/wiki/File:Palau_de_la_M%C3%BAsica_Catalana-Palace_of_Catalan_Music_(Image_2).jpg) |
+
+## Suwon (SWN)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| swn-1.webp | Paldalmun Gate (팔달문) | Mobius6 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Paldalmun 20240929 001.jpg](https://commons.wikimedia.org/wiki/File:Paldalmun_20240929_001.jpg) |
+| swn-2.webp | Hwahongmun (화홍문) | Bernard Gagnon | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Hwahongmun 01.jpg](https://commons.wikimedia.org/wiki/File:Hwahongmun_01.jpg) |
+| swn-3.webp | Dongbuk Gongsimdon (동북공심돈) | Bernard Gagnon | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Dongbuk Gongsimdon (North-East Observation Tower) 01.jpg](https://commons.wikimedia.org/wiki/File:Dongbuk_Gongsimdon_(North-East_Observation_Tower)_01.jpg) |
+| swn-4.webp | Hwaseong Haenggung (화성행궁) | Rtflakfizer | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Haenggung Palace in autumn, Suwon.jpg](https://commons.wikimedia.org/wiki/File:Haenggung_Palace_in_autumn,_Suwon.jpg) |
+| swn-5.webp | Changnyongmun Gate (창룡문) | Bernard Gagnon | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Changnyongmun (East Gate) 01.jpg](https://commons.wikimedia.org/wiki/File:Changnyongmun_(East_Gate)_01.jpg) |
+
+## Jeju (CJU)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| cju-1.webp | Seongsan Ilchulbong (성산일출봉) | Basile Morin | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Hydrangea macrophylla in front of Seongsan Ilchulbong volcano at blue hour in Jeju Island South Korea.jpg](https://commons.wikimedia.org/wiki/File:Hydrangea_macrophylla_in_front_of_Seongsan_Ilchulbong_volcano_at_blue_hour_in_Jeju_Island_South_Korea.jpg) |
+| cju-2.webp | Hallasan (한라산) | Korea.net / Korean Culture and Information Service | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [File:KOCIS Halla Mountain in Jeju-do (6387785543).jpg](https://commons.wikimedia.org/wiki/File:KOCIS_Halla_Mountain_in_Jeju-do_(6387785543).jpg) |
+| cju-3.webp | Cheonjiyeon Falls (천지연폭포) | Yhnn0065 | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Cheonjiyeon Waterfall 20160616 092608.jpg](https://commons.wikimedia.org/wiki/File:Cheonjiyeon_Waterfall_20160616_092608.jpg) |
+| cju-4.webp | Jeongbang Falls (정방폭포) | SpaceFox | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [File:Jeongbang loin de la mer.jpg](https://commons.wikimedia.org/wiki/File:Jeongbang_loin_de_la_mer.jpg) |
+| cju-5.webp | Manjanggul Lava Tube (만장굴) | Norton Ip from Hong Kong | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [File:Lava pillar, Manjanggul (14338549039).jpg](https://commons.wikimedia.org/wiki/File:Lava_pillar,_Manjanggul_(14338549039).jpg) |
 
 ## Mexico City (MEX)
 
