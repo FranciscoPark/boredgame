@@ -85,22 +85,26 @@
     justify-items: start;
     column-gap: var(--space-xs);
     min-width: 0;
-    padding: var(--space-xs) var(--space-sm);
+    padding: var(--space-2xs) var(--space-sm);
     text-align: start;
   }
-  .jo-clue:has(button) > :not(button) {
+  /* The word gets the tile's whole width (six players' clues stay on one line); the name and the button share the row below. */
+  .jo-clue:has(button) > .jo-clue-text {
+    grid-column: 1 / -1;
+    font-size: var(--text-lg);
+  }
+  .jo-clue:has(button) > :not(button, .jo-clue-text) {
     grid-column: 1;
   }
   .jo-clue:has(button) button {
     grid-column: 2;
-    grid-row: 1 / span 3;
+    grid-row: 2 / span 2;
     margin-top: 0;
   }
-  /* Seven players' clues can still run past a phone's screen: the confirm, guess and vote buttons stay
-     pinned to its bottom edge while the clues scroll under them. */
+  /* The judges' panel (the guess, the verdict buttons) stays in view as a whole: the buttons alone cannot stick, their parent is short and sits below the clues. */
   .jo-stage > .jo-actions,
   .jo-stage > .jo-form,
-  .jo-judge > .jo-actions {
+  .jo-stage > .jo-judge[data-decision='mine'] {
     position: sticky;
     bottom: 0;
     justify-self: stretch;
