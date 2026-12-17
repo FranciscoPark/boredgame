@@ -202,6 +202,11 @@ export const text: GameText = {
     'marble.t.cashLine': '{a} cash',
     'marble.t.toll': 'toll {a}',
     'marble.t.buildings': 'The buildings go with their city to the new owner.',
+    'marble.t.giftAsk': 'This gives {what} to {to} for nothing. You get nothing back. Send it as it is?',
+    'marble.t.giftFix': 'Go back and fix it',
+    'marble.t.giftSend': 'Send anyway',
+    'marble.t.free': '{from} asks for nothing in return.',
+    'marble.t.askOnly': 'You offer nothing in return, so {to} will probably decline.',
 
     // the log
     'marble.e.roll': '{name} rolled {d}.',
@@ -610,6 +615,11 @@ export const text: GameText = {
     'marble.t.cashLine': '현금 {a}',
     'marble.t.toll': '통행료 {a}',
     'marble.t.buildings': '건물도 도시와 함께 새 주인에게 넘어가요.',
+    'marble.t.giftAsk': '{what}을(를) {to} 님에게 0원에 그냥 주는 제안이에요. 받는 게 없어요. 이대로 보낼까요?',
+    'marble.t.giftFix': '돌아가서 고치기',
+    'marble.t.giftSend': '그래도 보내기',
+    'marble.t.free': '{from} 님은 대가를 바라지 않아요.',
+    'marble.t.askOnly': '드리는 게 없어서 {to} 님이 거절할 수 있어요.',
 
     'marble.e.roll': '{name} 님이 {d}을(를) 굴렸어요.',
     'marble.e.three': '{name} 님이 세 번째 더블을 굴려 무인도로 표류했어요.',

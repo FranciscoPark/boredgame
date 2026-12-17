@@ -155,6 +155,36 @@ export default async function marble(t) {
       const chips = await ana.page.$$eval('[data-testid^="mb-give-"]', (els) => els.map((e) => Number(e.dataset.testid.slice(8))));
       t.check(owned.every((c) => chips.includes(c)) && chips.length === owned.length, `the offer form lists every city Ana owns, built ones too (${owned.map((c) => `${c}:${g.lands[c].level}`).join(' ')})`);
       await ana.page.click(`[data-testid="mb-give-${mine}"]`);
+      // A city for nothing is usually a slip: the form asks once more, and nothing is sent until Ana confirms.
+      await ana.page.click('[data-testid="mb-send"]');
+      await ana.page.waitForSelector('[data-testid="mb-gift-confirm"]');
+      await ana.page.waitForTimeout(400);
+      t.check(!(await bo.page.$('[data-testid="mb-accept"]')) && !t.lastRoom(ana).game.trade, 'a city for nothing is not sent before it is confirmed');
+      // Screenshots for the pull request: the page with the question in view, at table width and at phone width.
+      const shoot = async (name) => {
+        await ana.page.$eval('[data-testid="mb-gift-confirm"]', (e) => e.scrollIntoView({ block: 'center' }));
+        await ana.page.waitForTimeout(350);
+        await ana.page.screenshot({ path: `screenshots/e2e-marble-gift-confirm-${name}.png` }).catch(() => {});
+      };
+      const wide = ana.page.viewportSize();
+      await ana.page.setViewportSize({ width: 1480, height: 900 });
+      await shoot('desktop');
+      await ana.page.setViewportSize({ width: 390, height: 844 });
+      await shoot('phone');
+      t.check(await ana.page.$eval('[data-testid="mb-gift-confirm"]', (e) => e.getBoundingClientRect().right <= innerWidth), 'the confirmation fits at phone width');
+      if (wide) await ana.page.setViewportSize(wide);
+      await ana.page.click('[data-testid="mb-gift-fix"]');
+      t.check(!(await ana.page.$('[data-testid="mb-gift-confirm"]')) && !!(await ana.page.$('[data-testid="mb-trade-form"]')), 'going back keeps the form and closes the question');
+      // Confirming sends it; Bo is told it asks nothing in return and turns it down.
+      await ana.page.click('[data-testid="mb-send"]');
+      await ana.page.click('[data-testid="mb-gift-send"]');
+      await bo.page.waitForSelector('[data-testid="mb-accept"]');
+      t.check(!!(await bo.page.$('[data-testid="mb-offer"] [data-testid="mb-offer-free"]')), 'Bo sees that the offer asks for nothing in return');
+      await bo.page.click('[data-testid="mb-decline"]');
+      await ana.page.waitForSelector('[data-testid="mb-trade"]');
+      await ana.page.click('[data-testid="mb-trade"]');
+      await ana.page.click(`[data-testid="mb-partner-${B}"]`);
+      await ana.page.click(`[data-testid="mb-give-${mine}"]`);
       await ana.page.click('[data-testid="mb-theypay"]');
       await ana.page.fill('[data-testid="mb-cash-input"]', '20');
       await ana.page.click('[data-testid="mb-send"]');

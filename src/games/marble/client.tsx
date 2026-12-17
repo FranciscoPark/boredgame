@@ -11,6 +11,7 @@ import { CityFlag, countryName } from './ui/Flag.tsx';
 import { ARRIVAL_WAIT_MS, BROKE_MS, Cash, Fund, Stage, useFx } from './ui/Fx.tsx';
 import { TakeoverAnswer, TakeoverCard } from './ui/Takeover.tsx';
 import { takeoverSpot } from './ui/takeoverSpot.ts';
+import { isAskForNothing, isGiveaway } from './ui/tradeGift.ts';
 import { SightCard, useSight } from './ui/Sight.tsx';
 import { text } from './ui/text.ts';
 import './styles.css';
@@ -539,6 +540,11 @@ function OfferView({ o, v, t, fmt }: { o: Offer; v: View; t: T; fmt: (n: number)
       <p>{t('marble.t.offer', { from: v.names[o.from], to: v.names[o.to] })}</p>
       {side(o.from, o.give, o.cash)}
       {side(o.to, o.get, -o.cash)}
+      {isGiveaway(o) && (
+        <p className="hint" data-testid="mb-offer-free">
+          {t('marble.t.free', { from: v.names[o.from] })}
+        </p>
+      )}
       {[...o.give, ...o.get].some((c) => (v.lands[c]?.level ?? 0) > 0) && <p className="hint" data-testid="mb-offer-buildings">{t('marble.t.buildings')}</p>}
     </div>
   );
@@ -556,6 +562,12 @@ function TradeForm({ v, me, t, fmt, onCancel, onSend }: { v: View; me: number; t
   const payer = iPay ? me : to;
   const cash = Math.max(0, Math.min(Math.round(amount) || 0, v.cash[payer] ?? 0));
   const ready = to >= 0 && give.length + get.length > 0;
+  const offer = { to, give, get, cash: iPay ? cash : -cash };
+  // A giveaway is confirmed once; any change to the form takes the question back.
+  const sig = JSON.stringify(offer);
+  const [askedSig, setAskedSig] = useState('');
+  const asking = ready && isGiveaway(offer) && askedSig === sig;
+  const gift = [...give.map((c) => spaceName(c, t)), ...(cash > 0 && iPay ? [t('marble.t.cashLine', { a: fmt(cash) })] : [])].join(', ');
   const chips = (seat: number, list: number[], set: (x: number[]) => void, id: string) => {
     const cities = tradable(seat);
     if (!cities.length) return <p className="hint">{t('marble.t.none')}</p>;
@@ -621,16 +633,35 @@ function TradeForm({ v, me, t, fmt, onCancel, onSend }: { v: View; me: number; t
           <span className="hint">≤ {fmt(v.cash[payer] ?? 0)}</span>
         </div>
       </fieldset>
+      {ready && isAskForNothing(offer) && (
+        <p className="hint" data-testid="mb-trade-askonly">
+          {t('marble.t.askOnly', { to: v.names[to] })}
+        </p>
+      )}
       <p className="hint">{t('marble.t.rule')}</p>
       <p className="hint">{t('marble.t.left', { count: TRADES_PER_TURN - v.trades })}</p>
-      <div className="mb-actions">
-        <button className="primary" disabled={!ready} onClick={() => onSend({ to, give, get, cash: iPay ? cash : -cash })} data-testid="mb-send">
-          {t('marble.b.send')}
-        </button>
-        <button onClick={onCancel} data-testid="mb-cancel">
-          {t('marble.b.cancel')}
-        </button>
-      </div>
+      {asking ? (
+        <div className="mb-confirm" role="alert" data-testid="mb-gift-confirm">
+          <p>{t('marble.t.giftAsk', { what: gift, to: v.names[to] })}</p>
+          <div className="mb-confirm-actions">
+            <button className="primary" autoFocus onClick={() => setAskedSig('')} data-testid="mb-gift-fix">
+              {t('marble.t.giftFix')}
+            </button>
+            <button onClick={() => onSend(offer)} data-testid="mb-gift-send">
+              {t('marble.t.giftSend')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mb-actions">
+          <button className="primary" disabled={!ready} onClick={() => (isGiveaway(offer) ? setAskedSig(sig) : onSend(offer))} data-testid="mb-send">
+            {t('marble.b.send')}
+          </button>
+          <button onClick={onCancel} data-testid="mb-cancel">
+            {t('marble.b.cancel')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
