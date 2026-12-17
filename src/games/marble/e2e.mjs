@@ -16,6 +16,9 @@ export const hostEnv = { BOREDGAME_AWAY_SEC: '1.5' };
 import { CITIES, SPACES, START_CASH } from './engine/board.ts';
 import money from './e2e-money.mjs';
 
+let T;
+let buyKeyChecked = false;
+
 /** Make one move for this player if the screen offers one. Returns true when it clicked something. */
 async function step(p, { end = true } = {}) {
   const page = p.page;
@@ -41,6 +44,16 @@ async function step(p, { end = true } = {}) {
     return click('mb-fly');
   }
   if (await click('mb-roll')) return true;
+  // Space must not answer the buy decision: hammer it, the buy button stays and nothing is bought or skipped.
+  if (!buyKeyChecked && (await has('mb-buy'))) {
+    buyKeyChecked = true;
+    const g0 = T.lastRoom(p).game;
+    await page.evaluate(() => document.activeElement?.blur?.());
+    for (let i = 0; i < 4; i++) await page.keyboard.press(' ');
+    await page.waitForTimeout(500);
+    const g1 = T.lastRoom(p).game;
+    T.check((await has('mb-buy')) && g1.phase === 'buy' && g1.cash[T.lastRoom(p).you] === g0.cash[T.lastRoom(p).you], 'Space does nothing while the buy decision is showing: nothing is bought or skipped');
+  }
   if (await click('mb-buy')) return true;
   // Build once through the screen, then keep cities empty so one can be mortgaged and traded.
   if (!p.built && (await click('mb-build'))) return (p.built = true);
@@ -69,6 +82,7 @@ function dump(t, players) {
 }
 
 export default async function marble(t) {
+  T = t;
   const [ana, bo, cy] = await Promise.all(['Ana', 'Bo', 'Cy'].map((n) => t.player(n)));
   const code = await t.openRoom(ana, 'marble');
   t.check(/^[A-Z0-9]{5}$/.test(code), `room ${code} opened from the main page`);
@@ -132,12 +146,34 @@ export default async function marble(t) {
   }
   if (roller) {
     const rs = seatOf(roller);
+    const rp = roller.page;
     const before = t.lastRoom(roller).game.log.at(-1)?.n ?? 0;
-    await roller.page.click('[data-testid="mb-roll"]');
-    await roller.page.waitForFunction(() => document.querySelector('[data-testid="mb-dice"]')?.dataset.dice !== '');
+    const rolled = () => t.lastRoom(roller).game.log.some((e) => e.s === rs && e.n > before);
+    // Space is the roll button's keyboard shortcut: the button shows a Space keycap (on a screen with a mouse).
+    t.check(((await rp.textContent('[data-testid="mb-roll-key"]')) ?? '').trim() === 'Space' && (await rp.getAttribute('[data-testid="mb-roll"]', 'aria-keyshortcuts')) === 'Space', 'the roll button carries a Space keycap and aria-keyshortcuts');
+    // Typing in the room chat: Space is a space, it never rolls.
+    // (The chat window may still be open from the dock check above; a second click on the pill would close it.)
+    if (!(await rp.isVisible('[data-testid="chat-input"]'))) await rp.click('[data-testid="pd-chat"]');
+    await rp.click('[data-testid="chat-input"]');
+    await rp.keyboard.type('a b');
+    await rp.waitForTimeout(400);
+    t.check((await rp.inputValue('[data-testid="chat-input"]')) === 'a b' && !rolled(), 'Space typed in the room chat is a space and does not roll');
+    await rp.fill('[data-testid="chat-input"]', '');
+    // The chat window open but the cursor elsewhere (the window itself): still a dialog, still no roll.
+    await rp.$eval('[data-testid="pd-pop"]', (e) => e.focus());
+    await rp.keyboard.press(' ');
+    await rp.waitForTimeout(400);
+    t.check(!rolled(), 'Space does nothing while the 전체채팅 window is open');
+    await rp.keyboard.press('Escape');
+    await rp.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+    await rp.evaluate(() => document.activeElement?.blur?.());
+    const scrollY = await rp.evaluate(() => scrollY);
+    await rp.keyboard.press(' ');
+    await rp.waitForFunction(() => document.querySelector('[data-testid="mb-dice"]')?.dataset.dice !== '');
     const until = Date.now() + 10000;
-    while (!t.lastRoom(roller).game.log.some((e) => e.s === rs && e.n > before) && Date.now() < until) await roller.page.waitForTimeout(100);
-    t.check(t.lastRoom(roller).game.log.some((e) => e.s === rs && e.n > before), `${roller.name} rolled the dice on their first turn`);
+    while (!rolled() && Date.now() < until) await rp.waitForTimeout(100);
+    t.check(rolled(), `${roller.name} rolled the dice on their first turn with the Space key`);
+    t.check((await rp.evaluate(() => scrollY)) === scrollY, 'Space did not scroll the page');
   } else t.check(false, 'a friend rolled the dice on their first turn');
 
   // Play until Ana owns a city and it is her move, then mortgage it and offer it to Bo, who accepts.

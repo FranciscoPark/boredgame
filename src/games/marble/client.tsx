@@ -4,6 +4,7 @@ import type { T } from '../../ui/i18n.ts';
 import { BANK, type Ev, answerer, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
 import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, SHIELD_CARD, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll } from './engine/board.ts';
 import { useDockLog } from '../../ui/tableChat.tsx';
+import { useShortcut } from '../../ui/hotkey.ts';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
 import { CardChoice, Festivals, KeptCards, KeptTags, KeyReveal } from './ui/Cards.tsx';
@@ -11,6 +12,7 @@ import { CityFlag, countryName } from './ui/Flag.tsx';
 import { ARRIVAL_WAIT_MS, BROKE_MS, Cash, Fund, Stage, useFx } from './ui/Fx.tsx';
 import { TakeoverAnswer, TakeoverCard } from './ui/Takeover.tsx';
 import { takeoverSpot } from './ui/takeoverSpot.ts';
+import { canRollByKey } from './ui/rollKey.ts';
 import { isAskForNothing, isGiveaway } from './ui/tradeGift.ts';
 import { CityActions, RaisePanel } from './ui/Raise.tsx';
 import { SightLayer } from './ui/Sight.tsx';
@@ -74,6 +76,9 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const spot = mine && !trading ? takeoverSpot(v, me) : null;
   const spotKey = spot ? `${v.round}:${v.current}:${spot.city}:${spot.n}` : '';
   const [toGone, setToGone] = useState('');
+  // Space rolls like the button, only when the roll is the one thing to do (ui/rollKey.ts); every new state re-arms it, so doubles need a fresh press.
+  const rollKey = canRollByKey(v, me, mine, trading || (!!spot && toGone !== spotKey));
+  useShortcut(' ', () => act({ type: 'roll' }), rollKey, `${v.round}:${v.log.at(-1)?.n ?? 0}`);
 
   return (
     <div className={`mb ${raising ? 'mb-raising' : ''}`} ref={root} data-dock={dock || undefined} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
@@ -253,8 +258,11 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading, answer }: {
           <>
             <p className="mb-prompt">{t(v.passHolder === me ? 'marble.p.island' : 'marble.p.islandNoPass', { left: ISLAND_TRIES - v.island[me], a: fmt(ISLAND_FINE) })}</p>
             <div className="mb-actions">
-              <button className="primary" onClick={() => act({ type: 'roll' })} data-testid="mb-roll">
+              <button className="primary" onClick={() => act({ type: 'roll' })} aria-keyshortcuts="Space" data-testid="mb-roll">
                 {t('marble.b.rollIsland')}
+                <kbd className="keycap" aria-hidden="true" data-testid="mb-roll-key">
+                  {t('marble.spaceKey')}
+                </kbd>
               </button>
               <button disabled={cash < ISLAND_FINE} onClick={() => act({ type: 'fine' })} data-testid="mb-fine">
                 {t('marble.b.fine', { a: fmt(ISLAND_FINE) })}
@@ -273,8 +281,11 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading, answer }: {
         <>
           <p className="mb-prompt">{v.again ? t('marble.p.again') : t('marble.p.roll')}</p>
           <div className="mb-actions">
-            <button className="primary big" onClick={() => act({ type: 'roll' })} data-testid="mb-roll">
+            <button className="primary big" onClick={() => act({ type: 'roll' })} aria-keyshortcuts="Space" data-testid="mb-roll">
               {t('marble.b.roll')}
+              <kbd className="keycap" aria-hidden="true" data-testid="mb-roll-key">
+                {t('marble.spaceKey')}
+              </kbd>
             </button>
             {trade}
           </div>

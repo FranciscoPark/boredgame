@@ -88,16 +88,17 @@ export function shortcutAllowed(e: KeyLike, key: string, ctx: { doc?: DocLike | 
 /**
  * Run `run` when `key` (a KeyboardEvent.key, e.g. ' ' for Space) is pressed and `enabled` is true, following
  * the rules above. It runs at most once per stretch of `enabled` (a second quick tap before the next view
- * arrives does not send the move again). When it runs, the key's default is cancelled on keydown and keyup so
- * the page does not scroll.
+ * arrives does not send the move again). A game where the same move can be legal twice in a row (a roll
+ * again after doubles) passes `turn`, a value that changes with every new game state, to arm it again. When it runs, the key's default is cancelled on keydown and keyup
+ * so the page does not scroll.
  */
-export function useShortcut(key: string, run: () => void, enabled: boolean) {
-  const latest = useRef({ run, enabled, fired: false });
+export function useShortcut(key: string, run: () => void, enabled: boolean, turn?: string | number) {
+  const latest = useRef({ run, enabled, fired: false, turn });
   // After commit, not during render, so a render React throws away cannot arm the key.
   useLayoutEffect(() => {
-    const fired = latest.current.enabled === enabled ? latest.current.fired : false;
-    latest.current = { run, enabled, fired };
-  }, [run, enabled]);
+    const fired = latest.current.enabled === enabled && latest.current.turn === turn ? latest.current.fired : false;
+    latest.current = { run, enabled, fired, turn };
+  }, [run, enabled, turn]);
   useEffect(() => {
     let held = false;
     let swallowUp = false;
