@@ -1691,7 +1691,7 @@ kbd.keycap {
   border-radius: 4px;
   font-family: inherit;
   font-size: 0.65em;
-  font-weight: 700;
+  font-weight: inherit;
   line-height: 1.5;
   letter-spacing: 0.02em;
   vertical-align: 0.15em;
@@ -1711,5 +1711,5 @@ kbd.keycap {
   border-radius: 4px;
   font-family: inherit;
   font-size: 0.85em;
-  font-weight: 700;
+  font-weight: inherit;
 }
