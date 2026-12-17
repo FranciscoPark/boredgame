@@ -52,6 +52,8 @@ const GAP = 8;
  */
 function keepClear(pop: HTMLElement, close: () => void) {
   for (const p of ['bottom', 'right', 'max-height']) pop.style.removeProperty(p);
+  // A short window (a phone held sideways): the panel is a bottom sheet over the table, nothing to keep clear of.
+  if (matchMedia('(max-height: 30rem)').matches) return;
   const zone = document.querySelector<HTMLElement>('[data-decision="mine"]');
   if (!zone) return;
   const kids = [...zone.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
@@ -190,11 +192,11 @@ export function LogChatDock({ log, chat, unread, last, setShown }: Props) {
         )}
         {hasLog && (
           <button type="button" className={`pd-pill ${fresh.length ? 'new' : ''} ${hot ? 'hot' : ''}`} aria-expanded={logShown} aria-controls="pd-pop" onClick={(e) => show('log', e.currentTarget)} data-testid="pd-log">
-            <Icon name="book" /> {logTitle} {count(fresh.length)}
+            <Icon name="book" /> <span className="pd-pill-label">{logTitle}</span> {count(fresh.length)}
           </button>
         )}
         <button type="button" className={`pd-pill ${unread ? 'new' : ''}`} aria-expanded={chatShown} aria-controls="pd-pop" onClick={(e) => show('chat', e.currentTarget)} data-testid="pd-chat">
-          <Icon name="chat" /> {chatTitle} {count(unread)}
+          <Icon name="chat" /> <span className="pd-pill-label">{chatTitle}</span> {count(unread)}
         </button>
       </div>
 
