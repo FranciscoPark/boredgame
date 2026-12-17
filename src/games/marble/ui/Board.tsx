@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import type { T } from '../../../ui/i18n.ts';
 import { ROLL_MS, tumbleFaces } from './walk.ts';
 import { Tokens, useRollClock } from './Tokens.tsx';
-import { type Land, type View, auditTarget, tollNow } from '../engine.ts';
+import { type Land, type View, tollNow } from '../engine.ts';
 import { BOARD, MAX_LEVEL, SIDE, SPACES, isCorner } from '../engine/board.ts';
 import { CityFlag, countryName } from './Flag.tsx';
 
@@ -78,7 +78,7 @@ function Pips({ land, t }: { land: Land; t: T }) {
 
 export function Board({ view, t, lang, selected, target, onSelect, children, overlay }: { view: View; t: T; lang: string; selected: number | null; target: boolean; onSelect: (i: number) => void; children: ReactNode; overlay?: ReactNode }) {
   // The tax office waits on the charity fund for the one richest player (only when there is a fund to lose).
-  const watched = view.fund > 0 && view.phase !== 'over' ? auditTarget(view.worth, view.out) : -1;
+  const watched = view.fund > 0 && view.phase !== 'over' ? view.taxWatch : -1;
   return (
     <div className={`mb-board ${target ? 'targeting' : ''}`} style={{ '--mb-mid': SIDE - 1 } as CSSProperties} aria-label={t('marble.board')} data-testid="mb-board">
       {Array.from({ length: SPACES }, (_, i) => {

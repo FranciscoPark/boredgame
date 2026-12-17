@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../../core/random.ts';
 import engine, { type Action, type State, auditTarget, worthOf } from '../engine.ts';
-import { FUND, SPACES, START_CASH, cityAt, mortgageValue } from '../engine/board.ts';
+import { BOARD, FUND, SPACES, START_CASH, cityAt, mortgageValue } from '../engine/board.ts';
 import { readBeat, splitBeat } from '../ui/motion.ts';
 
 /**
@@ -92,6 +92,54 @@ describe('the tax office on the charity fund', () => {
     s = play(s, 0, { type: 'bankrupt' });
     expect(s.out[0]).toBe(true);
     expect(s.fund).toBe(500);
+  });
+
+  it('judges the richest as the turn began: selling on the way to the fund does not dodge it', () => {
+    const city = cityAt('OSL');
+    // Seat 1 ends its turn; seat 0's turn begins 10 ahead by total worth (cash + the city + one building step).
+    // Selling the step back loses half its cost in worth, which would put seat 0 behind.
+    const cash = START_CASH + 10 - BOARD[city].price! - BOARD[city].house!;
+    let s = game(2, { fund: 300, cash: [cash, START_CASH], current: 1, phase: 'done' });
+    s = { ...s, lands: s.lands.map((l, i) => (i === city ? { owner: 0, level: 1, mortgaged: false } : l)) };
+    s = play(s, 1, { type: 'end' });
+    expect(s.current).toBe(0);
+    expect(s.taxWatch).toBe(0);
+    expect(engine.view(s, 1).taxWatch).toBe(0);
+    s = play(s, 0, { type: 'sell', space: city }); // now behind seat 1 by total worth
+    expect(worthOf(s.cash, s.lands, 0)).toBeLessThan(worthOf(s.cash, s.lands, 1));
+    expect(engine.view(s, 1).taxWatch).toBe(0); // still watched this turn
+    s = landOnFund(s);
+    expect(s.log.some((e) => e.k === 'audit' && e.s === 0)).toBe(true);
+    expect(s.fund).toBe(600);
+  });
+
+  it('lifting a mortgage on the way to the fund does not dodge it either', () => {
+    const city = cityAt('OSL');
+    // Seat 0's turn begins 5 ahead (cash + the mortgaged city at half); lifting it costs the 10 % and would put seat 0 behind.
+    const cash = START_CASH + 5 - mortgageValue(city);
+    let s = game(2, { fund: 300, cash: [cash, START_CASH], current: 1, phase: 'done' });
+    s = { ...s, lands: s.lands.map((l, i) => (i === city ? { owner: 0, level: 0, mortgaged: true } : l)) };
+    s = play(s, 1, { type: 'end' });
+    expect(s.taxWatch).toBe(0);
+    s = play(s, 0, { type: 'redeem', space: city });
+    expect(worthOf(s.cash, s.lands, 0)).toBeLessThan(worthOf(s.cash, s.lands, 1));
+    s = landOnFund(s);
+    expect(s.log.some((e) => e.k === 'audit' && e.s === 0)).toBe(true);
+  });
+
+  it('nobody passes it on by growing richer mid-turn: a seat level at the start of the turn takes the fund', () => {
+    let s = game(2, { fund: 300, current: 1, phase: 'done' });
+    s = play(s, 1, { type: 'end' });
+    expect(s.taxWatch).toBe(-1);
+    s = { ...s, cash: [START_CASH + 200, START_CASH], bankNet: s.bankNet + 200 }; // richer since the turn began
+    s = landOnFund(s);
+    expect(s.log.some((e) => e.k === 'audit')).toBe(false);
+    expect(s.fund).toBe(0);
+  });
+
+  it('a game saved before the rule (no taxWatch) judges as things stand', () => {
+    const s = landOnFund(game(2, { fund: 300, cash: [START_CASH + 100, START_CASH] }));
+    expect(s.log.some((e) => e.k === 'audit')).toBe(true);
   });
 
   it('auditTarget: the single richest live seat, -1 on a tie', () => {
