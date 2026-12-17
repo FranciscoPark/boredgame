@@ -63,8 +63,8 @@ export async function makeContext({ base, lang = 'en', headless = true }) {
    * app's transitions and animations end at once, so clicks do not wait for a card to stop moving. Leave it
    * off where the motion or its timing is what is checked.
    */
-  async function player(name, { viewport = { width: 1280, height: 800 }, theme, fresh = false, reducedMotion = false } = {}) {
-    const ctx = await browser.newContext({ viewport, locale: fresh || lang !== 'ko' ? 'en-US' : 'ko-KR', reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
+  async function player(name, { viewport = { width: 1280, height: 800 }, deviceScaleFactor, theme, fresh = false, reducedMotion = false } = {}) {
+    const ctx = await browser.newContext({ viewport, deviceScaleFactor, locale: fresh || lang !== 'ko' ? 'en-US' : 'ko-KR', reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
     contexts.push(ctx);
     await ctx.addInitScript(
       ([l, th]) => {

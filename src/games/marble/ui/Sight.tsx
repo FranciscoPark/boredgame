@@ -3,7 +3,13 @@
  * middle of the board, for everyone at the table. It waits until the pawn has walked there (mb-settled, as
  * the arrival effects in ui/Fx.tsx do), closes by itself after a couple of seconds or on a tap, and only
  * covers the board's centre (the dice and the last line), never the buttons beside or below the board, so
- * play never waits for it. Which photo: ui/sights.ts. The picture is fetched while the pawn walks.
+ * play never waits for it. Which photo: ui/sights.ts. The picture is fetched and decoded while the pawn walks.
+ *
+ * Smoothness: the card comes up in a frame of its own, after its picture is decoded (or a moment after the
+ * pawn settles, so a slow network shows it as before: cardGate in ui/sights.ts), never in the commit that lands the pawn: the pawn
+ * layer measures the board in that commit (ui/Tokens.tsx), and a card added to it would be laid out there
+ * too, with the rest of the page. Its state lives in SightLayer, so showing, holding and closing it redraws
+ * the card alone, not the board and the side panel.
  */
 import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react';
 import type { T } from '../../../ui/i18n.ts';
@@ -12,7 +18,7 @@ import { ARRIVAL_WAIT_MS } from './Fx.tsx';
 import { CityFlag, countryName } from './Flag.tsx';
 import { spaceName } from './Board.tsx';
 import { plan } from './walk.ts';
-import { type SightCredit, arrivalKey, loadSights, preloadSight, sightOf } from './sights.ts';
+import { type SightCredit, arrivalKey, cardGate, decodeSight, loadSights, sightOf } from './sights.ts';
 import './sight.css';
 
 /** How long the card stays (ms) unless tapped away; the CSS timeline in sight.css fits inside it. */
@@ -27,6 +33,8 @@ export interface Shown {
   arrival: Arrival;
   url: string;
   credit: SightCredit | undefined;
+  /** The picture was decoded before the card showed (false only when DECODE_WAIT_MS ran out first). */
+  decoded: boolean;
 }
 
 /**
@@ -68,41 +76,43 @@ export function useSight(v: View, root: RefObject<HTMLElement | null>, busy: boo
     pending.current?.cancel();
     let cancelled = false;
     let unhook = () => {};
-    const cancel = () => {
-      cancelled = true;
-      unhook();
-      if (pending.current?.cancel === cancel) pending.current = null;
-    };
-    const board = root.current?.querySelector<HTMLElement>('[data-testid="mb-board"]');
-    // The walk is playing (the pawn layer set data-moving before this effect ran): fetch the picture now,
-    // show the card when the pawn gets there.
-    let settled = !board?.hasAttribute('data-moving') || reduced();
-    let ready: Shown | null = null;
-    const show = () => {
-      if (cancelled || !settled || !ready) return;
+    let card: Shown | null = null;
+    const gate = cardGate((decoded) => {
+      if (cancelled || !card) return;
       pending.current = pending.current?.cancel === cancel ? null : pending.current;
       // A signing card holds the board's centre: this arrival goes without its photo rather than flash by.
       if (busyNow.current) return;
       setLeaving(false);
       setHold(false);
-      setShown(ready);
+      setShown({ ...card, decoded });
+    });
+    const cancel = () => {
+      cancelled = true;
+      unhook();
+      gate.cancel();
+      if (pending.current?.cancel === cancel) pending.current = null;
     };
+    const board = root.current?.querySelector<HTMLElement>('[data-testid="mb-board"]');
+    // The walk is playing (the pawn layer set data-moving before this effect ran): fetch and decode the
+    // picture now, show the card when the pawn gets there.
+    const settled = !board?.hasAttribute('data-moving') || reduced();
     loadSights().then(
       (book) => {
         const url = book.urls[sight.file];
-        if (!url) return; // a city without photos yet (one the board has just gained): no card
-        preloadSight(url);
-        ready = { key, arrival: a, url, credit: book.credits[sight.file] };
-        show();
+        if (!url || cancelled) return; // a city without photos yet (one the board has just gained): no card
+        card = { key, arrival: a, url, credit: book.credits[sight.file], decoded: false };
+        // Not decoded (a lost connection): the card shows after the gate's wait and loads the picture itself.
+        decodeSight(url).then(gate.decoded, () => {});
+        gate.ready();
       },
       () => {},
     );
     pending.current = { n: latest, cancel };
-    if (!settled && board) {
+    if (settled) gate.settle();
+    else if (board) {
       const go = () => {
         unhook();
-        settled = true;
-        show();
+        gate.settle();
       };
       const timer = setTimeout(go, ARRIVAL_WAIT_MS);
       board.addEventListener('mb-settled', go);
@@ -141,12 +151,23 @@ export function useSight(v: View, root: RefObject<HTMLElement | null>, busy: boo
   return { shown, leaving, hold, close: () => setLeaving(true), setHold };
 }
 
+/**
+ * The arrival card's own corner of the screen: it watches the view and draws the card. Its state (shown,
+ * leaving, held) lives here, so those changes redraw this alone, not the game screen around it.
+ */
+export function SightLayer({ v, root, busy, t, lang }: { v: View; root: RefObject<HTMLElement | null>; busy: boolean; t: T; lang: string }) {
+  const sight = useSight(v, root, busy);
+  if (!sight.shown) return null;
+  return <SightCard key={sight.shown.key} s={sight.shown} leaving={sight.leaving} hold={sight.hold} close={sight.close} setHold={sight.setHold} v={v} t={t} lang={lang} />;
+}
+
 /** The postcard over the board's centre. Tap to close; a mouse resting on it keeps it up (to read or follow the credit). */
 export function SightCard({ s, leaving, hold, close, setHold, v, t, lang }: { s: Shown; leaving: boolean; hold: boolean; close: () => void; setHold: (on: boolean) => void; v: View; t: T; lang: string }) {
   const { arrival: a, credit: c } = s;
   const name = c ? (lang === 'ko' ? c.ko : c.en) : '';
   const other = c ? (lang === 'ko' ? c.en : c.ko) : '';
-  const [loaded, setLoaded] = useState(false);
+  // A decoded picture starts its push-in with the card's pop, in the same frame (no second commit for it).
+  const [loaded, setLoaded] = useState(s.decoded);
   return (
     <div className="mb-sight-stage" data-testid="mb-sight-stage">
       <figure

@@ -9,6 +9,9 @@
   min-height: 0;
   pointer-events: none;
   z-index: 6;
+  /* Its size is the board's middle, never its content: the card coming, animating and going is laid out in
+     here alone, not with the board and the page around it. */
+  contain: size layout style;
 }
 .mb-sight {
   --sight-ms: 2800ms;
