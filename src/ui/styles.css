@@ -1094,8 +1094,8 @@ input[type='checkbox'] {
     overflow-y: auto;
     align-content: start;
     /* Room for focus rings inside the scrolling column. */
-    padding: 4px;
-    margin: -4px;
+    padding: var(--space-2xs);
+    margin: calc(-1 * var(--space-2xs));
   }
   .lobby-main > button.primary.big {
     position: sticky;
