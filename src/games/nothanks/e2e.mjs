@@ -151,6 +151,25 @@ export default async function nothanks(t) {
     if (!spaced) await t.settle([ana, bo, cy], 150);
   }
   t.check(spaced, 'a friend said no thanks with the Space key');
+
+  // The room chat is the dock's pill (no log here, so no log pill): a line from a friend counts up on it, Escape closes the panel.
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+  t.check(!(await ana.page.$('[data-testid="pd-log"]')) && !!(await ana.page.$('[data-testid="pd-chat"]')), 'No Thanks has the chat pill only (no log pill)');
+  // Earlier round-trip lines may still be unread: read them (open, close), so the next count starts from zero.
+  await t.openChat(ana.page);
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count', { state: 'detached' });
+  await t.openChat(bo.page);
+  await bo.page.fill('[data-testid="chat-input"]', 'dock hello');
+  await bo.page.press('[data-testid="chat-input"]', 'Enter');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count');
+  t.check((await ana.page.textContent('[data-testid="pd-chat"] .pd-count')) === '1', 'a chat line shows as an unread count on the chat pill while it is closed');
+  await ana.page.click('[data-testid="pd-chat"]');
+  await ana.page.waitForSelector('[data-testid="chat-line"]:has-text("dock hello")');
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+  await bo.page.keyboard.press('Escape');
   await t.shot(ana, 'nothanks-table');
 
   // Cy drops mid-game. The others keep deciding; when it is Cy's call the computer decides after the away wait.
