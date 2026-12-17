@@ -173,6 +173,8 @@ function useHops(layer: RefObject<HTMLElement | null>, nodes: RefObject<Map<numb
   /** The hop each pawn is playing, to stop it without asking the element (getAnimations() forces a style and layout pass). */
   const playing = useRef(new Map<number, Animation>());
   const frame = useRef(0);
+  /** Waiting for the board to get a size, when it had none at the first measure. */
+  const sized = useRef<ResizeObserver | null>(null);
 
   useLayoutEffect(() => {
     const moved: number[] = [];
@@ -195,7 +197,20 @@ function useHops(layer: RefObject<HTMLElement | null>, nodes: RefObject<Map<numb
     const measurePending = () => {
       frame.current = 0;
       const box = layer.current?.getBoundingClientRect();
-      if (!box?.width) return;
+      if (!box?.width) {
+        // No size yet (hidden, or not laid out): measure when the board gets one, after that layout (cheap reads).
+        if (layer.current && !sized.current) {
+          const ro = new ResizeObserver(() => {
+            if (!layer.current?.getBoundingClientRect().width) return;
+            ro.disconnect();
+            sized.current = null;
+            measurePending();
+          });
+          ro.observe(layer.current);
+          sized.current = ro;
+        }
+        return;
+      }
       for (const s of pending.current) {
         const node = nodes.current.get(s);
         if (!node) continue;
@@ -242,7 +257,13 @@ function useHops(layer: RefObject<HTMLElement | null>, nodes: RefObject<Map<numb
     }
   });
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      sized.current?.disconnect();
+    },
+    [],
+  );
 }
 
 export function Tokens({ view: v, t }: { view: View; t: T }) {
