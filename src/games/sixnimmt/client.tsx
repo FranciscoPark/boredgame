@@ -60,8 +60,6 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
         {view.tactical && <span>{t('sixnimmt.tacticalOn', { n: view.deckSize })}</span>}
       </p>
 
-      {summary && <RoundSummary view={view} me={me} act={act} t={t} over={over} />}
-
       <Felt label={t('sixnimmt.table')}>
         <ol className={`sn-rows ${choosing ? 'choose' : ''}`} data-testid="sn-rows">
           {view.rows.map((row, r) => {
@@ -101,20 +99,10 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
             );
           })}
         </ol>
+      </Felt>
 
-        {view.queue.length > 0 && (
-          <div className="sn-reveal" data-testid="sn-reveal">
-            <span className="sn-label">{t('sixnimmt.revealed')}</span>
-            <ol className="sn-queue">
-              {view.queue.map((q, i) => (
-                <li key={q.card} className={i === 0 ? 'next' : ''}>
-                  <NimmtCard card={q.card} t={t} size="sm" testid={`sn-queue-${q.card}`} />
-                  <span className={`sn-tag ${seatClass(q.seat)}`}>{view.names[q.seat]}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
+      {/* Beside the rows on a wide screen (below them on a phone): what just happened, the cards being placed and the scores, or the round's table between rounds. */}
+      <aside className="sn-side">
         <p className="sn-event" data-testid="sn-event" aria-live="polite">
           {view.phase === 'choose' && next
             ? choosing
@@ -126,9 +114,30 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
                 ? t('sixnimmt.newRound')
                 : ' '}
         </p>
-      </Felt>
-
-      {!summary && <Scores view={view} me={me} t={t} />}
+        {summary ? (
+          <RoundSummary view={view} me={me} act={act} t={t} over={over} />
+        ) : (
+          <>
+            {view.queue.length > 0 && (
+              <div className="sn-reveal" data-testid="sn-reveal">
+                <span className="sn-label">{t('sixnimmt.revealed')}</span>
+                <ol className="sn-queue">
+                  {view.queue.map((q, i) => (
+                    <li key={q.card} className={i === 0 ? 'next' : ''}>
+                      <NimmtCard card={q.card} t={t} size="sm" testid={`sn-queue-${q.card}`} />
+                      <span className="sn-tag">
+                        <span className={`sn-dot ${seatClass(q.seat)}`} aria-hidden="true" />
+                        <span>{view.names[q.seat]}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            <Scores view={view} me={me} t={t} />
+          </>
+        )}
+      </aside>
 
       {seated && !over && view.phase !== 'roundEnd' && (
         <section className="sn-mine">

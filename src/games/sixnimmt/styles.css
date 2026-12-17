@@ -2,13 +2,49 @@
  * signature: four rows on the felt, each ending in a sixth slot that lights up when the row is full · states: choosing, chosen, revealed, placing, choosing a row, round over, game over
  * contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, a table of numbered cards; the sixth slot and the bullhead pips carry the game's own look */
+/* Hallmark · waive 39b · button.card in your hand grows with the window, 42 to 118px tall · it is a playing card you pick, so it keeps a card's proportions (the same waiver as src/ui/styles.css) */
 /* Every rule is scoped under .sn (the game's prefix) and paints only with the shared tokens, so all three themes work. */
+/* The game fills the screen container (src/ui/styles.css .screen): the rows on the felt take the free
+ * height and width, the side panel (event, revealed cards, scores) sits beside them, your hand runs
+ * along the bottom. Card sizes come from container units, so a bigger window means bigger cards. */
 .sn {
-  --sn-w: clamp(34px, 8.6vw, 56px);
+  /* your hand: ten cards and the Play button on one line, about a tenth of the height */
+  --sn-hw: clamp(40px, min(10cqh, (100cqw - 13rem) / 10.6), 84px);
+  height: 100cqh;
   display: grid;
-  gap: var(--space-md);
+  grid-template-columns: minmax(0, 1fr) clamp(15rem, 27cqw, 24rem);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'info info'
+    'felt side'
+    'mine mine';
+  gap: var(--space-sm) var(--space-md);
+}
+.sn > .felt {
+  grid-area: felt;
+  /* the rows size their cards from the felt's own box */
+  container: sn-felt / size;
+  padding: var(--space-md);
+  align-content: center;
+  justify-content: center;
+}
+.sn-side {
+  grid-area: side;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+/* the long lists (scores, the round's table) scroll inside the side panel, never the page */
+.sn-side > :last-child {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.sn-mine {
+  grid-area: mine;
 }
 .sn-info {
+  grid-area: info;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3xs) var(--space-md);
@@ -22,6 +58,8 @@
 
 /* ---------------------------------------------------------------- rows */
 .sn-rows {
+  /* the largest card for which four rows of six slots fit the felt both ways */
+  --sn-w: clamp(30px, min((100cqh - 4.5rem) / 5.6, (100cqw - 9.5rem) / 6.3), 136px);
   list-style: none;
   padding: 0;
   margin: 0;
@@ -30,7 +68,7 @@
 }
 .sn-row-btn {
   display: grid;
-  grid-template-columns: 6.5rem 1fr;
+  grid-template-columns: 6.5rem auto;
   align-items: center;
   justify-content: start;
   gap: var(--space-sm);
@@ -149,14 +187,24 @@ button.sn-row-btn:hover:not(:disabled) {
   outline-offset: 1px;
 }
 .sn-tag {
-  max-width: 7ch;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  max-width: 8ch;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+/* the name in ink beside a seat-coloured dot: a coloured chip behind small text was too faint for some seats */
+.sn-tag > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 0 var(--space-3xs);
-  border-radius: var(--radius-control);
-  font-size: var(--text-xs);
-  font-weight: 700;
+}
+.sn-tag .sn-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
 }
 .sn-event {
   min-height: 1.5em;
@@ -174,17 +222,20 @@ button.sn-row-btn:hover:not(:disabled) {
 .sn-seat-7 { background: var(--color-seat-7); color: var(--color-seat-ink); }
 
 /* ---------------------------------------------------------------- scores */
+.sn-scores {
+  min-height: 0;
+  overflow-y: auto;
+}
 .sn-scores ol {
   list-style: none;
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 18rem));
-  gap: var(--space-2xs) var(--space-xl);
+  gap: var(--space-2xs);
 }
 .sn-scores li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 4rem 2.5ch 3.5ch;
+  grid-template-columns: auto minmax(0, 1fr) 3rem 2.5ch 3.5ch;
   align-items: center;
   gap: var(--space-xs);
   font-size: var(--text-sm);
@@ -231,9 +282,19 @@ button.sn-row-btn:hover:not(:disabled) {
 /* ---------------------------------------------------------------- your hand */
 .sn-mine {
   display: grid;
-  gap: var(--space-2xs);
+  grid-template-columns: minmax(0, auto) auto;
+  grid-template-areas:
+    'prompt prompt'
+    'hand play';
+  justify-content: start;
+  align-items: center;
+  column-gap: var(--space-md);
+}
+.sn-mine .card {
+  --w: var(--sn-hw);
 }
 .sn-prompt {
+  grid-area: prompt;
   min-height: 1.5em;
   color: var(--color-ink-2);
 }
@@ -242,15 +303,22 @@ button.sn-row-btn:hover:not(:disabled) {
   color: var(--color-ink);
 }
 .sn-mine .hand {
-  padding: var(--space-xs) 0;
+  grid-area: hand;
+  flex-wrap: nowrap;
+  gap: calc(var(--sn-hw) * 0.1);
+  /* room above for the lift of a chosen card */
+  padding: var(--space-xs) 0 var(--space-2xs);
 }
 .sn-play {
-  justify-self: start;
+  grid-area: play;
   min-width: 10rem;
 }
 
 /* ---------------------------------------------------------------- round summary */
 .sn-summary {
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
   display: grid;
   gap: var(--space-sm);
   justify-items: start;
@@ -260,6 +328,11 @@ button.sn-row-btn:hover:not(:disabled) {
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
+/* Next round stays in sight at the bottom of the table's panel when the table is long (ten players). */
+.sn-summary > .primary {
+  position: sticky;
+  bottom: 0;
+}
 .sn-summary h2 {
   font-size: var(--text-xl);
   font-weight: 700;
@@ -267,11 +340,11 @@ button.sn-row-btn:hover:not(:disabled) {
 }
 .sn-summary table {
   border-collapse: collapse;
-  min-width: min(100%, 22rem);
+  width: 100%;
 }
 .sn-summary th,
 .sn-summary td {
-  padding: var(--space-3xs) var(--space-sm);
+  padding: var(--space-3xs) var(--space-xs);
   border-bottom: var(--rule-hair) solid var(--color-rule);
   text-align: left;
 }
@@ -301,17 +374,54 @@ button.sn-row-btn:hover:not(:disabled) {
   font-weight: 700;
 }
 
-@media (max-width: 560px) {
+/* A phone (narrow screen): one column. The rows and your hand with the Play button come first and
+ * share the height; the side panel follows below and is reached by scrolling the game screen. */
+@container screen (max-width: 40rem) {
+  .sn {
+    --sn-hw: clamp(30px, (100cqw - 2.5rem) / 10.4, 44px);
+    height: auto;
+    min-height: 100cqh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas: 'info' 'felt' 'mine' 'side';
+    align-content: start;
+  }
+  .sn > .felt {
+    container-type: normal;
+    padding: var(--space-sm);
+  }
+  .sn-rows {
+    /* sized from the screen's width here (the felt is no container on a phone) */
+    --sn-w: clamp(30px, (100cqw - 10rem) / 6, 48px);
+  }
   .sn-row-btn {
-    grid-template-columns: 1fr;
-    gap: var(--space-3xs);
+    grid-template-columns: 5.5rem auto;
+    gap: var(--space-xs);
+    padding: var(--space-3xs) var(--space-2xs);
   }
-  .sn-row-head {
-    display: flex;
-    gap: var(--space-sm);
+  .sn-mine {
+    /* the Play button and your hand stay on screen while the rest scrolls */
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: var(--color-paper);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'prompt' 'hand' 'play';
+    padding-bottom: var(--space-2xs);
   }
-  .sn-scores li {
-    grid-template-columns: auto minmax(0, 1fr) 3rem 2.5ch 3.5ch;
+  .sn-mine .hand {
+    flex-wrap: wrap;
+  }
+  .sn-play {
+    justify-self: stretch;
+  }
+  /* Between rounds the score table comes first, so Next round is near the top. */
+  .sn[data-phase='roundEnd'],
+  .sn[data-phase='done'] {
+    grid-template-areas: 'info' 'side' 'felt' 'mine';
+  }
+  .sn-summary {
+    overflow: visible;
   }
 }
 
