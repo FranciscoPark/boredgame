@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { DM_MAX, type DmLine } from '../core/protocol.ts';
-import { type Dm, type Thread, isSendKey } from './dm.ts';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { DM_MAX, type DmLine, type RoomView } from '../core/protocol.ts';
+import { type Dm, type Thread, isSendKey, useDm } from './dm.ts';
 import { Icon } from './Icon.tsx';
 import { type T, useI18n } from './i18n.ts';
 import './messenger.css';
@@ -14,16 +14,15 @@ import './messenger.css';
  * The envelope, not the speech bubble: the bubble is the room chat everyone reads.
  */
 
-const Ctx = createContext<Dm | null>(null);
-
-/** Wraps a room screen (lobby or table) and puts the dock on it. */
-export function DmProvider({ dm, children }: { dm: Dm; children: ReactNode }) {
-  return (
-    <Ctx.Provider value={dm}>
-      {children}
-      {dm.enabled && dm.threads.length > 0 && <Dock />}
-    </Ctx.Provider>
-  );
+/**
+ * The messenger for one room: mounted next to the lobby or the table (not inside either), so an
+ * open conversation stays open when the game starts. Nothing while messages are off, for a
+ * spectator, or with nobody else to write to.
+ */
+export function Messenger({ room, conn }: { room: RoomView; conn: { dms: DmLine[]; send: Parameters<typeof useDm>[2]; error: { code: string; at: number } | null } }) {
+  const dm = useDm(room, conn.dms, conn.send, conn.error);
+  if (!dm.enabled || dm.threads.length === 0) return null;
+  return <Dock dm={dm} />;
 }
 
 function DmBadge({ count, label }: { count: number; label?: string }) {
@@ -46,9 +45,13 @@ function Avatar({ thread }: { thread: Thread }) {
 /* ================================================================== the conversation */
 
 /** Single line; Enter sends, but never the Enter that only finishes a Korean syllable (isSendKey). */
-function Composer({ name, onSend, t }: { name: string; onSend: (text: string) => boolean; t: T }) {
+function Composer({ name, onSend, refused, t }: { name: string; onSend: (text: string) => boolean; refused: Dm['refused']; t: T }) {
   const [text, setText] = useState('');
   const composing = useRef(false);
+  // The server turned the last message down: it comes back into the box (unless something new is being typed).
+  useEffect(() => {
+    if (refused) setText((now) => now || refused.text);
+  }, [refused]);
   const send = () => {
     const v = text.trim();
     // Not connected: keep what was typed so it can be sent again.
@@ -93,7 +96,10 @@ function Lines({ thread, me, t, lang }: { thread: Thread; me: string; t: T; lang
   }, [last, thread.pid]);
   const lines = thread.lines;
   // The time goes under the last line of a run from the same sender.
-  const endsRun = (l: DmLine, i: number) => lines[i + 1]?.from !== l.from || lines[i + 1].at - l.at > 5 * 60000;
+  const endsRun = (l: DmLine, i: number) => {
+    const next = lines[i + 1];
+    return !next || next.from !== l.from || next.at - l.at > 5 * 60000;
+  };
   return (
     <ol className="dm-lines" ref={list} aria-live="polite" data-testid="dm-lines">
       <li className="dm-only">
@@ -102,11 +108,12 @@ function Lines({ thread, me, t, lang }: { thread: Thread; me: string; t: T; lang
       {lines.length === 0 && <li className="dm-empty">{t('dm.empty')}</li>}
       {lines.map((l, i) => {
         const mine = l.from === me;
+        const end = endsRun(l, i);
         return (
-          <li key={l.id} className={`dm-line ${mine ? 'mine' : 'theirs'} ${endsRun(l, i) ? 'end' : ''}`} data-testid="dm-line">
+          <li key={l.id} className={`dm-line ${mine ? 'mine' : 'theirs'} ${end ? 'end' : ''}`} data-testid="dm-line">
             <span className="sr-only">{mine ? t('dm.you') : thread.seat.name}: </span>
             <span className="dm-bubble">{l.text}</span>
-            {endsRun(l, i) && <time className="dm-time">{clock(l.at, lang)}</time>}
+            {end && <time className="dm-time">{clock(l.at, lang)}</time>}
           </li>
         );
       })}
@@ -128,31 +135,25 @@ function DmConversation({ dm, thread, onClose }: { dm: Dm; thread: Thread; onClo
         </button>
       </header>
       <Lines thread={thread} me={dm.me} t={t} lang={lang} />
-      <Composer key={thread.pid} name={thread.seat.name} onSend={(text) => dm.send(thread.pid, text)} t={t} />
+      <Composer key={thread.pid} name={thread.seat.name} onSend={(text) => dm.send(thread.pid, text)} refused={dm.refused?.to === thread.pid ? dm.refused : null} t={t} />
     </section>
   );
 }
 
 /* ================================================================== the dock */
 
-function Dock() {
-  const dm = useContext(Ctx)!;
+function Dock({ dm }: { dm: Dm }) {
   const { t } = useI18n();
   const { setOpen } = dm;
   const close = useCallback(() => setOpen(false), [setOpen]);
   const th = dm.open ? dm.threads.find((x) => x.pid === dm.active) : undefined;
-  useEffect(() => {
-    if (!th) return;
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [th, close]);
   // Names fit next to the avatars for up to three people; beyond that the avatars carry them.
   const compact = dm.threads.length > 3;
   return (
     <div className="dm-dock" data-testid="dm-dock">
       {th && (
-        <div className="dm-dock-window" role="dialog" aria-label={t('dm.with', { name: th.seat.name })}>
+        // Escape closes the conversation, only from inside it (not from the game, the room chat or a drawer).
+        <div className="dm-dock-window" role="dialog" aria-label={t('dm.with', { name: th.seat.name })} onKeyDown={(e) => e.key === 'Escape' && close()}>
           <DmConversation dm={dm} thread={th} onClose={close} />
         </div>
       )}

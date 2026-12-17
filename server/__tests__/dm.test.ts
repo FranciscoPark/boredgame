@@ -288,12 +288,17 @@ describe('private messages', () => {
     host.do({ t: 'dm', to: bo.pid, text: 'saved' });
     cy.do({ t: 'dm', to: bo.pid, text: 'also saved' });
     const snap = JSON.parse(JSON.stringify(host.room!.snapshot()));
+    // A damaged save: a repeated id with extra fields, and an over-long line. One copy each, cleaned.
+    snap.dms.push({ ...snap.dms[0], text: 'duplicate', extra: 'x' }, { id: 99, from: cy.pid, to: bo.pid, text: 'y'.repeat(DM_MAX + 10), at: Date.now() });
     const room = RoomClass.restore(snap, highcard, { ...DEFAULT_ROOM_OPTIONS, stepScale: 0 });
     try {
       const again = new Client(manager());
       room.join(again, 'Bo', bo.joined.token);
       expect(again.pid).toBe(bo.pid);
-      expect(again.history()?.map((l) => l.text)).toEqual(['saved', 'also saved']);
+      const restored = again.history()!;
+      expect(restored.map((l) => l.text.slice(0, 5))).toEqual(['saved', 'also ', 'yyyyy']);
+      expect(restored.at(-1)!.text).toHaveLength(DM_MAX);
+      expect(Object.keys(restored[0]).sort()).toEqual(['at', 'from', 'id', 'text', 'to']);
       // New messages carry on after the saved ids.
       room.handle(again, { t: 'dm', to: host.pid, text: 'after restart' });
       expect(again.dms().at(-1)?.id).toBeGreaterThan(Math.max(...again.history()!.map((l) => l.id)));

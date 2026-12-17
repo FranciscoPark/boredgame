@@ -55,19 +55,40 @@ export default async function messenger(t) {
   await ana.page.press('[data-testid="dm-input"]', 'Enter');
   await bo.page.waitForSelector('[data-testid="dm-line"]:has-text("안녕")');
   t.check(true, 'the next Enter sends the whole word');
-  await ana.page.click('[data-testid="dm-close"]');
   await bo.page.click('[data-testid="dm-close"]');
 
-  // The game starts (the play order is drawn again): messages still go to the right person.
+  // Bo starts typing to Ana while the host starts the game: the conversation and the draft stay.
+  await bo.page.click(tab('Ana'));
+  await bo.page.fill('[data-testid="dm-input"]', 'half a thought');
+  await ana.page.click('[data-testid="dm-close"]');
   await ana.page.click('[data-testid="lobby-count-3"]');
   await ana.page.click('[data-testid="hc-tricks-3"]');
   await ana.page.click('[data-testid="lobby-start"]');
   await Promise.all([ana, bo, cy].map((p) => p.page.waitForSelector('[data-testid="table"]')));
+  t.check((await bo.page.inputValue('[data-testid="dm-input"]')) === 'half a thought', 'a conversation open when the game starts stays open, with what was typed');
+  await bo.page.click('[data-testid="dm-close"]');
+
+  // The game started (the play order is drawn again): messages still go to the right person.
   await cy.page.click(tab('Bo'));
   await cy.page.fill('[data-testid="dm-input"]', 'Cy to Bo at the table');
   await cy.page.press('[data-testid="dm-input"]', 'Enter');
   await bo.page.waitForSelector(badge('Cy'));
   t.check(!ana.frames.some((f) => f.includes('Cy to Bo')), 'during the game, after the seats were redrawn: Bo gets it, Ana does not');
+
+  // Too many at once: the server turns one down, and it comes back into the box instead of vanishing.
+  // (Keep sending until one is refused: how many still count from before depends on timing.)
+  let last = '';
+  for (let i = 1; i <= 12 && !(await cy.page.$('[data-testid="toast"]')); i++) {
+    last = `quick ${i}`;
+    await cy.page.fill('[data-testid="dm-input"]', last);
+    await cy.page.press('[data-testid="dm-input"]', 'Enter');
+    await cy.page.waitForTimeout(80);
+  }
+  await cy.page.waitForSelector('[data-testid="toast"]');
+  await cy.page.waitForFunction((v) => document.querySelector('[data-testid="dm-input"]')?.value === v, last, { timeout: 5000 });
+  await bo.page.waitForTimeout(300);
+  t.check(!bo.frames.some((f) => f.includes(`"${last}"`)), `a message the server refuses (too fast) is not delivered and is back in the box ("${last}")`);
+  await cy.page.click('[data-testid="dm-close"]');
   await t.shot(bo, 'messenger-table-badge');
 
   // Bo reloads: the conversations come back.

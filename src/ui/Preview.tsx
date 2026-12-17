@@ -4,6 +4,7 @@ import type { ClientMsg, DmLine, RoomView, SeatView } from '../core/protocol.ts'
 import { pick, seeded } from '../core/random.ts';
 import type { GameClient } from './gameClient.ts';
 import { useI18n } from './i18n.ts';
+import { Messenger } from './Messenger.tsx';
 import { type Connection, Lobby, Table, type Toast } from './Online.tsx';
 import { useGameClient } from './Rulebook.tsx';
 
@@ -187,7 +188,12 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
   };
   const conn: Connection = { room, receivedAt: Date.now(), status: 'open', fatal: null, error, dms, send, stop: () => {}, retry: () => {} };
   const leave = () => (location.href = '/');
-  return state === null ? <Lobby conn={conn} room={room} client={client} onLeave={leave} /> : <Table conn={conn} room={room} client={client} onLeave={leave} />;
+  return (
+    <>
+      {state === null ? <Lobby conn={conn} room={room} client={client} onLeave={leave} /> : <Table conn={conn} room={room} client={client} onLeave={leave} />}
+      <Messenger room={room} conn={conn} />
+    </>
+  );
 }
 
 /** One step of the game: an auto step if one is due, else a move by a pending seat (computers only, unless `anyone`). */

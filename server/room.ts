@@ -791,11 +791,16 @@ export class Room {
     room.counted = !!snap.counted;
     room.chat = snap.chat ?? [];
     room.chatSeq = snap.chatSeq ?? 0;
-    for (const l of Array.isArray(snap.dms) ? snap.dms : []) {
-      if (!l || !Number.isSafeInteger(l.id) || l.id < 1 || typeof l.text !== 'string' || typeof l.at !== 'number') continue;
+    // Saved lines are read like messages off the wire: checked, cleaned, one per id, oldest first.
+    const seen = new Set<number>();
+    const saved = (Array.isArray(snap.dms) ? snap.dms : []).filter((l) => l && Number.isSafeInteger(l.id) && l.id > 0).sort((x, y) => x.id - y.id);
+    for (const l of saved) {
+      const text = cleanText(l.text, DM_MAX);
+      if (seen.has(l.id) || !text || typeof l.at !== 'number' || !Number.isFinite(l.at)) continue;
       if (typeof l.from !== 'string' || typeof l.to !== 'string' || l.from === l.to || !pids.has(l.from) || !pids.has(l.to)) continue;
+      seen.add(l.id);
       const key = pairKey(l.from, l.to);
-      room.dms.set(key, [...(room.dms.get(key) ?? []), l].slice(-DM_KEEP));
+      room.dms.set(key, [...(room.dms.get(key) ?? []), { id: l.id, from: l.from, to: l.to, text, at: l.at }].slice(-DM_KEEP));
     }
     room.dmSeq = Math.max(Number.isSafeInteger(snap.dmSeq) ? snap.dmSeq! : 0, ...[...room.dms.values()].flat().map((l) => l.id));
     room.schedule();

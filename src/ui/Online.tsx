@@ -9,8 +9,8 @@ import { TopBar } from './Home.tsx';
 import { Icon } from './Icon.tsx';
 import { num } from './number.ts';
 import { type GameText, type T, hasKey, useI18n } from './i18n.ts';
-import { mergeDms, useDm } from './dm.ts';
-import { DmProvider } from './Messenger.tsx';
+import { mergeDms } from './dm.ts';
+import { Messenger } from './Messenger.tsx';
 import { go, useTitle } from './nav.ts';
 import { LanguageSwitch, Prefs, ThemeSwitch } from './Prefs.tsx';
 import { RulebookBody, useGameClient } from './Rulebook.tsx';
@@ -388,11 +388,12 @@ function RoomScreen({ conn, room, onLeave }: { conn: Connection; room: RoomView;
       </div>
     );
   }
-  if (room.phase === 'lobby') return <Lobby conn={conn} room={room} client={client} onLeave={onLeave} />;
+  // The messenger sits beside the screen, not in it: an open conversation (and what is typed in it) stays when the lobby becomes the table.
   return (
     <>
-      <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} fresh={fresh} />
-      <TurnCueLayer cue={cue} t={t} />
+      {room.phase === 'lobby' ? <Lobby conn={conn} room={room} client={client} onLeave={onLeave} /> : <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} fresh={fresh} />}
+      {room.phase !== 'lobby' && <TurnCueLayer cue={cue} t={t} />}
+      <Messenger room={room} conn={conn} />
     </>
   );
 }
@@ -639,10 +640,8 @@ export function Lobby({ conn, room, client, onLeave }: { conn: Connection; room:
   const host = room.seats[room.hostSeat];
   const counts = Array.from({ length: room.maxPlayers - room.minPlayers + 1 }, (_, i) => room.minPlayers + i);
   const Options = client.Options;
-  const dm = useDm(room, conn.dms, send);
 
   return (
-    <DmProvider dm={dm}>
     <div className="page">
       <TopBar>
         <Prefs />
@@ -761,7 +760,6 @@ export function Lobby({ conn, room, client, onLeave }: { conn: Connection; room:
         </aside>
       </main>
     </div>
-    </DmProvider>
   );
 }
 
@@ -803,10 +801,8 @@ export function Table({ conn, room, client, onLeave, cue, fresh = false }: { con
   const waitingOn = room.seats.filter((s) => s.pending);
   const myMove = room.phase === 'playing' && waitingOn.some((s) => s.seat === room.you);
   const unread = useUnread(room, chatOpen);
-  const dm = useDm(room, conn.dms, send);
 
   return (
-    <DmProvider dm={dm}>
     <div className="table-page" data-testid="table" data-phase={room.phase} data-turn-cues={cue?.count ?? 0}>
       <header className="topbar">
         <a
@@ -917,7 +913,6 @@ export function Table({ conn, room, client, onLeave, cue, fresh = false }: { con
         </div>
       )}
     </div>
-    </DmProvider>
   );
 }
 

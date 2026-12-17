@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClientMsg, DmLine, RoomView, SeatView } from '../core/protocol.ts';
 
 /*
@@ -82,7 +82,12 @@ export interface Dm {
   setOpen: (open: boolean) => void;
   /** False when it could not go out (no connection): the text should stay where it was typed. */
   send: (to: string, text: string) => boolean;
+  /** The last message the server turned down (too fast, messages switched off, partner gone), to put back in its box. */
+  refused: { to: string; text: string; at: number } | null;
 }
+
+/** Server errors that mean "your private message was not delivered". */
+const DM_REFUSALS = new Set(['rate-dm', 'dm-off', 'dm-to', 'dm-seat']);
 
 /** The page is on screen (not a background tab or a locked phone): only then does an open conversation count as read. */
 function usePageVisible(): boolean {
@@ -100,10 +105,19 @@ function usePageVisible(): boolean {
  * The messenger's state for one room screen. `lines` is everything the server sent this viewer.
  * The conversation on screen while the messenger is open counts as read.
  */
-export function useDm(room: RoomView, lines: DmLine[], send: (m: ClientMsg) => boolean | void, initial?: { open?: boolean; active?: string | null }): Dm {
+export function useDm(room: RoomView, lines: DmLine[], send: (m: ClientMsg) => boolean | void, error?: { code: string; at: number } | null): Dm {
   const [seen, setSeen] = useState(() => loadSeen(room.code));
-  const [active, setActive] = useState<string | null>(initial?.active ?? null);
-  const [open, setOpen] = useState(!!initial?.open);
+  const [active, setActive] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  // The last message sent, until the server answers it with the line itself or a refusal.
+  const pending = useRef<{ to: string; text: string; at: number } | null>(null);
+  const [refused, setRefused] = useState<Dm['refused']>(null);
+  useEffect(() => {
+    const p = pending.current;
+    if (!p || !error || !DM_REFUSALS.has(error.code) || error.at < p.at) return;
+    pending.current = null;
+    setRefused({ ...p, at: error.at });
+  }, [error]);
   const enabled = dmEnabled(room);
   const list = useMemo(() => (enabled ? threads(room, lines, seen) : []), [enabled, room, lines, seen]);
   const visible = usePageVisible();
@@ -119,6 +133,13 @@ export function useDm(room: RoomView, lines: DmLine[], send: (m: ClientMsg) => b
       // Private mode: read marks last for this page only.
     }
   }, [showing, lastShown, seen, room.code]);
-  const sendTo = useCallback((to: string, text: string) => send({ t: 'dm', to, text }) !== false, [send]);
-  return { enabled, me: myPid(room), threads: list, unread: list.reduce((n, t) => n + t.unread, 0), active, setActive, open, setOpen, send: sendTo };
+  const sendTo = useCallback(
+    (to: string, text: string) => {
+      if (send({ t: 'dm', to, text }) === false) return false;
+      pending.current = { to, text, at: Date.now() };
+      return true;
+    },
+    [send],
+  );
+  return { enabled, me: myPid(room), threads: list, unread: list.reduce((n, t) => n + t.unread, 0), active, setActive, open, setOpen, send: sendTo, refused };
 }
