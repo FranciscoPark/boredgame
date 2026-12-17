@@ -19,6 +19,7 @@ import {
   baseToll,
   cityAt,
   isCity,
+  bankLandValue,
   mortgageValue,
   sellValue,
 } from '../engine/board.ts';
@@ -347,9 +348,9 @@ describe('the newer cards and the contract', () => {
     expect([s.cash, s.phase]).toEqual([[10, 1500 + gift], 'done']);
     const short = gift - loan - 30;
     let broke = draw(id('poorest'), own(game(2, { cash: [short, 1500] }), 0, NBO));
-    expect(botMove(broke, 0)).toEqual({ type: 'bankrupt' }); // cash + Nairobi's loan < the gift
+    expect(botMove(broke, 0)).toEqual({ type: 'bankrupt' }); // cash + Nairobi sold to the bank < the gift
     broke = play(broke, 0, { type: 'bankrupt' });
-    expect([broke.out[0], broke.phase, broke.cash[1], broke.fund]).toEqual([true, 'over', 1500 + short + loan, 0]);
+    expect([broke.out[0], broke.phase, broke.cash[1], broke.fund]).toEqual([true, 'over', 1500 + short + bankLandValue(NBO), 0]);
     expect(TO_FUND).toBe(-2);
   });
 });

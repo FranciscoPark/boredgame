@@ -26,12 +26,15 @@
  *  - World tour (corner): next turn, instead of rolling, fly to any space
  *    (passing Start pays the salary).
  *  - Money: sell building steps back to the bank for half, mortgage an empty
- *    city for half its price, lift a mortgage for the loan + 10 %. Trade
+ *    city for half its price, lift a mortgage for the loan + 10 %, or sell a
+ *    city to the bank for three quarters of its price (one quarter when it is
+ *    mortgaged: the bank keeps the loan), its buildings at half; the city is
+ *    then for sale again at full price to whoever lands on it. Trade
  *    cities and cash with other players on your turn: a city keeps its
  *    buildings (same level) and its mortgage when it changes hands.
  *  - Owing more than you have: raise money, then pay. If even selling
- *    everything cannot cover it you are bankrupt: everything is sold to the
- *    bank, the creditor gets what that raises, your cities return to the bank.
+ *    every city to the bank cannot cover it you are bankrupt: everything is sold
+ *    to the bank, the creditor gets what that raises.
  *  - The game ends as soon as one player goes bankrupt (that player is last, the
  *    rest by total worth), or after the host's round limit (richest total worth
  *    wins). The host may switch the first rule off: play then goes on until one
@@ -64,6 +67,7 @@ import {
   TAX,
   TOUR,
   TRADES_PER_TURN,
+  bankLandValue,
   baseToll,
   cityAt,
   isCity,
@@ -226,6 +230,8 @@ export type Action =
   | { type: 'sell'; space: number }
   | { type: 'mortgage'; space: number }
   | { type: 'redeem'; space: number }
+  /** Sell a city (with its buildings) to the bank: see bankSaleValue. */
+  | { type: 'sellCity'; space: number }
   | { type: 'pay' }
   | { type: 'bankrupt' }
   | { type: 'offer'; to: number; give: number[]; get: number[]; cash: number }
@@ -374,14 +380,22 @@ const richestNow = (s: State) => auditTarget(s.names.map((_, i) => worthOf(s.cas
 /** The seat the tax office watches this turn: as judged when the turn began (State.taxWatch), else as things stand. */
 const audited = (s: State) => (s.taxWatch === undefined ? richestNow(s) : s.taxWatch);
 
-/** What a seat could raise by selling every building and mortgaging every city. */
+/**
+ * What the bank pays for city `c` as it stands (0 when nobody owns it): the land at three quarters of its price (BANK_SALE),
+ * less the loan already received on it when mortgaged (never below 0), plus every building at its usual half (the same
+ * as selling them one by one first, so the sale is one step and there is no cheaper way round). Selling always pays more
+ * than mortgaging, so it is also the most a city can raise.
+ */
+export function bankSaleValue(s: Pick<State, 'lands'>, c: number): number {
+  const l = s.lands[c];
+  if (!l || l.owner < 0) return 0;
+  return Math.max(0, bankLandValue(c) - (l.mortgaged ? mortgageValue(c) : 0)) + l.level * sellValue(c);
+}
+
+/** What a seat could raise by selling every city (buildings and all) to the bank. */
 export function liquidation(s: Pick<State, 'cash' | 'lands'>, seat: number): number {
   let v = s.cash[seat];
-  for (const c of CITIES) {
-    const l = s.lands[c]!;
-    if (l.owner !== seat) continue;
-    v += l.level * sellValue(c) + (l.mortgaged ? 0 : mortgageValue(c));
-  }
+  for (const c of CITIES) if (s.lands[c]!.owner === seat) v += bankSaleValue(s, c);
   return v;
 }
 
@@ -594,7 +608,7 @@ function goBankrupt(s: State, seat: number): State {
   for (const c of CITIES) {
     const l = s.lands[c]!;
     if (l.owner !== seat) continue;
-    bank(s, seat, l.level * sellValue(c) + (l.mortgaged ? 0 : mortgageValue(c)));
+    bank(s, seat, bankSaleValue(s, c));
     s.lands[c] = { owner: -1, level: 0, mortgaged: false };
   }
   for (const d of s.debts.filter((x) => x.from === seat)) {
@@ -729,8 +743,8 @@ const engine: GameEngine<State, Action, View, Options> = {
     const me = seat;
     s.festival = s.festival.filter((f) => s.lands[f.space]?.owner === f.seat); // a city traded away ends its festival
 
-    // Money management: sell a building step, mortgage, lift a mortgage.
-    if (a.type === 'sell' || a.type === 'mortgage' || a.type === 'redeem') {
+    // Money management: sell a building step, mortgage, lift a mortgage, sell a city to the bank.
+    if (a.type === 'sell' || a.type === 'mortgage' || a.type === 'redeem' || a.type === 'sellCity') {
       if (manager(s) !== me) return err('not-now');
       const c = a.space;
       if (!isInt(c) || !isCity(c)) return err('bad-action');
@@ -747,6 +761,14 @@ const engine: GameEngine<State, Action, View, Options> = {
         l.mortgaged = true;
         bank(s, me, mortgageValue(c));
         log(s, { k: 'mortgage', s: me, sp: c, a: mortgageValue(c) });
+      } else if (a.type === 'sellCity') {
+        // Back on the market at full price, for anyone (the seller too) who lands on it: no cooldown is needed, since
+        // buying it back always costs more than the sale paid, and more than lifting the mortgage would have.
+        const value = bankSaleValue(s, c);
+        s.lands[c] = { owner: BANK, level: 0, mortgaged: false };
+        s.festival = s.festival.filter((f) => f.space !== c);
+        if (value > 0) bank(s, me, value);
+        log(s, { k: 'sell-city', s: me, sp: c, a: value });
       } else {
         if (s.phase === 'debt') return err('not-now');
         if (!l.mortgaged) return err('not-mortgaged');
@@ -952,6 +974,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       if (sell !== undefined) out.push({ type: 'sell', space: sell });
       if (mort !== undefined) out.push({ type: 'mortgage', space: mort });
       if (red !== undefined && s.phase !== 'debt') out.push({ type: 'redeem', space: red });
+      if (mine.length) out.push({ type: 'sellCity', space: mine[mine.length - 1] });
     };
     const sampleOffer = () => {
       if (s.trades >= TRADES_PER_TURN) return;
@@ -1222,19 +1245,32 @@ function tradeGain(s: State, seat: number, o: Offer, after = afterTrade(s, o)): 
   return value(gets) - value(gives) + (collect - pay) * left * LAND_RATE;
 }
 
-/** The cheapest way to raise money: lift the least toll per coin, mortgaging (lose 10 % later) before selling buildings (lose half). */
+/**
+ * The cheapest way to raise money: the least worth and toll lost per coin raised. Mortgaging (lose 10 % later, the toll
+ * until it is lifted) comes before selling buildings (lose half and their toll). Selling a city to the bank loses the rest of its price, its toll for good (counted twice) and the whole-group bonus on the rest of its group, so a
+ * computer player mortgages first, then sells the cities that earn least (mortgaged ones included), and keeps its buildings longest.
+ */
 function cheapestRaise(s: State, seat: number): Action | null {
   let best: { a: Action; cost: number } | null = null;
-  for (const c of owned(s, seat)) {
+  const consider = (a: Action, cost: number) => {
+    if (!best || cost < best.cost) best = { a, cost };
+  };
+  const mine = owned(s, seat);
+  const tolls = (lands: (Land | null)[]) => mine.reduce((a, c) => a + toll(lands, c), 0);
+  for (const c of mine) {
     const l = s.lands[c]!;
-    let opt: { a: Action; cost: number } | null = null;
     if (l.level > 0) {
       const drop = toll(s.lands, c) - toll(s.lands.map((x, i) => (i === c ? { ...x!, level: l.level - 1 } : x)), c);
-      opt = { a: { type: 'sell', space: c }, cost: 1 + drop / sellValue(c) };
-    } else if (!l.mortgaged) opt = { a: { type: 'mortgage', space: c }, cost: 0.1 + toll(s.lands, c) / mortgageValue(c) };
-    if (opt && (!best || opt.cost < best.cost)) best = opt;
+      consider({ type: 'sell', space: c }, 1 + drop / sellValue(c));
+    } else if (!l.mortgaged) consider({ type: 'mortgage', space: c }, 0.1 + toll(s.lands, c) / mortgageValue(c));
+    const value = bankSaleValue(s, c);
+    if (value > 0) {
+      const lost = (l.mortgaged ? mortgageValue(c) : BOARD[c].price!) + l.level * BOARD[c].house! - value;
+      const drop = tolls(s.lands) - tolls(s.lands.map((x, i) => (i === c ? { owner: BANK, level: 0, mortgaged: false } : x)));
+      consider({ type: 'sellCity', space: c }, (lost + 2 * drop) / value);
+    }
   }
-  return best?.a ?? null;
+  return (best as { a: Action } | null)?.a ?? null;
 }
 
 /** Lift a mortgage when there is plenty to spare; the city that charges the most first. */
@@ -1257,7 +1293,7 @@ function flight(s: State, seat: number): number {
     const sp = BOARD[to];
     const l = s.lands[to];
     if (sp.kind === 'city' && l) {
-      if (l.owner < 0) score += affordable(p, sp.price!, mortgageValue(to), 50) ? sp.price! * (1 + groupPull(s, seat, to)) : -50;
+      if (l.owner < 0) score += affordable(p, sp.price!, bankLandValue(to), 50) ? sp.price! * (1 + groupPull(s, seat, to)) : -50;
       else if (l.owner === seat) score += !l.mortgaged && l.level < MAX_LEVEL && affordable(p, sp.house!, sellValue(to)) ? baseToll(to, l.level + 1) : 0;
       else score -= tollNow(s, to) * 2;
     } else if (sp.kind === 'fund') score += fundFor(s, seat);
@@ -1321,7 +1357,7 @@ export function botMove(s: State, seat: number): Action {
     case 'buy': {
       const c = s.pos[seat];
       const pull = groupPull(s, seat, c);
-      return affordable(purse(s, seat), BOARD[c].price!, mortgageValue(c), pull * 75) ? { type: 'buy' } : { type: 'skip' };
+      return affordable(purse(s, seat), BOARD[c].price!, bankLandValue(c), pull * 75) ? { type: 'buy' } : { type: 'skip' };
     }
     case 'build': {
       const c = s.pos[seat];
@@ -1342,7 +1378,7 @@ export function botMove(s: State, seat: number): Action {
           if (l.owner < 0 || !group.some((g) => s.lands[g]!.owner === seat)) continue;
           const worth = tradeGain(s, seat, { from: seat, to: l.owner, give: [], get: [c], cash: 0 });
           const cash = Math.min(Math.ceil((tradeValue(s, c) + BOARD[c].price! / 2) / 10) * 10, Math.floor(worth));
-          if (cash > 0 && worth >= tradeValue(s, c) && affordable(p, cash, l.level * sellValue(c) + (l.mortgaged ? 0 : mortgageValue(c))))
+          if (cash > 0 && worth >= tradeValue(s, c) && affordable(p, cash, bankSaleValue(s, c)))
             return { type: 'offer', to: l.owner, give: [], get: [c], cash };
         }
       }
@@ -1686,7 +1722,7 @@ function spotValue(s: State, seat: number, to: number): number {
   const sp = BOARD[to];
   const l = s.lands[to];
   if (sp.kind === 'city' && l) {
-    if (l.owner < 0) return affordable(p, sp.price!, mortgageValue(to), 50) ? (sp.price! * (1 + groupPull(s, seat, to))) / 2 : 0;
+    if (l.owner < 0) return affordable(p, sp.price!, bankLandValue(to), 50) ? (sp.price! * (1 + groupPull(s, seat, to))) / 2 : 0;
     if (l.owner === seat) return !l.mortgaged && l.level < MAX_LEVEL && affordable(p, sp.house!, sellValue(to)) ? baseToll(to, l.level + 1) : 0;
     return -tollNow(s, to) * 2;
   }

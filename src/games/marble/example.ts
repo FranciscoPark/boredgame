@@ -2,7 +2,7 @@
  * World trader: the rulebook's worked example, used by the rulebook, its screenshots (scenes.ts) and the engine
  * test that replays it. DOM-free.
  */
-import { BOARD, GROUPS, TOLL_MULT, baseToll, cityAt, mortgageValue } from './engine/board.ts';
+import { BOARD, GROUPS, TOLL_MULT, bankLandValue, baseToll, cityAt, mortgageValue } from './engine/board.ts';
 
 /**
  * The worked example, figured from the price list: Mina rolls doubles onto Oslo, where Jun has two houses and
@@ -37,5 +37,7 @@ export const example = (() => {
     afterHanoi: cash + loanHanoi,
     afterLima: cash + loanHanoi + loanLima,
     left: cash + loanHanoi + loanLima - toll,
+    /** All she could raise: both cities sold to the bank (three quarters of their price). */
+    raiseAll: cash + bankLandValue(hanoi) + bankLandValue(lima),
   };
 })();

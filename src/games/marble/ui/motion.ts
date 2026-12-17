@@ -119,6 +119,8 @@ export function flowOf(e: Ev): Flow | null {
     case 'sell':
     case 'mortgage':
       return { ...base, from: 'bank', to: e.s, amount: a, why: e.k };
+    case 'sell-city':
+      return { ...base, from: 'bank', to: e.s, amount: a, why: 'sell' };
     case 'fund':
       return { ...base, from: 'fund', to: e.s, amount: a, why: 'fund' };
     case 'fine':
