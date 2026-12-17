@@ -150,15 +150,129 @@ function slots(shown: Shown, v: View): Map<number, { c: number; r: number; crowd
   return out;
 }
 
+/** What a pawn's position depends on: when it changes, the pawn is measured again (and hops there from where it stood). */
+const placeKey = (pos: number, at: { c: number; r: number }, hop: Hop | null) => `${pos} ${at.c} ${at.r} ${hop ? `${hop.seat}.${hop.at}.${hop.to}` : '-'}`;
+
+/**
+ * The pawns' hops, played the FLIP way for the whole layer at once: after a commit that moved pawns, stop their
+ * hops still playing (writes), measure the board and those pawns (reads: one layout for all of them), then
+ * start each hop from where it stood (writes). Measuring pawn by pawn would force a layout per pawn, since
+ * stopping one pawn's hop invalidates the layout the previous pawn's measure just paid for. The hops are stopped
+ * through the Animation objects kept here, not element.getAnimations(), which itself forces a style and layout pass.
+ *
+ * Nothing is measured on the first draw or before the board has a size: there is no earlier position to hop
+ * from, so the first measure waits for the next frame, when the browser lays the page out anyway.
+ */
+function useHops(layer: RefObject<HTMLElement | null>, nodes: RefObject<Map<number, HTMLElement>>, keys: Map<number, string>, hops: (Hop | null)[], reduced: boolean) {
+  /** Where each pawn stood last, relative to the board and in board widths (so a resize never throws it). */
+  const last = useRef(new Map<number, { x: number; y: number }>());
+  /** The key each pawn was last placed for. */
+  const placed = useRef(new Map<number, string>());
+  /** Pawns waiting for their first measure (next frame). */
+  const pending = useRef(new Set<number>());
+  /** The hop each pawn is playing, to stop it without asking the element (getAnimations() forces a style and layout pass). */
+  const playing = useRef(new Map<number, Animation>());
+  const frame = useRef(0);
+
+  useLayoutEffect(() => {
+    const moved: number[] = [];
+    for (const [s, k] of keys) if (placed.current.get(s) !== k) moved.push(s);
+    for (const s of placed.current.keys()) if (!keys.has(s)) (placed.current.delete(s), last.current.delete(s), pending.current.delete(s), playing.current.delete(s));
+    if (!moved.length) return;
+    for (const s of moved) placed.current.set(s, keys.get(s)!);
+    // Writes first: stop the hops still playing, so each pawn is measured where it really stands.
+    for (const s of moved) {
+      playing.current.get(s)?.cancel();
+      playing.current.delete(s);
+    }
+    if (reduced) {
+      // No hops to play: nothing to measure either (the first move after motion is allowed again snaps).
+      for (const s of moved) last.current.delete(s);
+      return;
+    }
+    const known = moved.filter((s) => last.current.has(s));
+    for (const s of moved) if (!last.current.has(s)) pending.current.add(s);
+    const measurePending = () => {
+      frame.current = 0;
+      const box = layer.current?.getBoundingClientRect();
+      if (!box?.width) return;
+      for (const s of pending.current) {
+        const node = nodes.current.get(s);
+        if (!node) continue;
+        const rect = node.getBoundingClientRect();
+        last.current.set(s, { x: (rect.left - box.left) / box.width, y: (rect.top - box.top) / box.width });
+      }
+      pending.current.clear();
+    };
+    if (pending.current.size && !frame.current) frame.current = requestAnimationFrame(measurePending);
+    if (!known.length) return;
+    // Reads: the board and every moved pawn, in one go.
+    const box = layer.current?.getBoundingClientRect();
+    if (!box?.width) {
+      for (const s of known) (last.current.delete(s), pending.current.add(s));
+      if (!frame.current) frame.current = requestAnimationFrame(measurePending);
+      return;
+    }
+    const plays: { s: number; node: HTMLElement; dx: number; dy: number; h: number; hop: Hop | null }[] = [];
+    for (const s of known) {
+      const node = nodes.current.get(s);
+      if (!node) continue;
+      const rect = node.getBoundingClientRect();
+      const at = { x: (rect.left - box.left) / box.width, y: (rect.top - box.top) / box.width };
+      const prev = last.current.get(s)!;
+      last.current.set(s, at);
+      const dx = (prev.x - at.x) * box.width;
+      const dy = (prev.y - at.y) * box.width;
+      if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) plays.push({ s, node, dx, dy, h: rect.height, hop: hops[s] });
+    }
+    // Writes: each hop from where the pawn stood.
+    for (const { s, node, dx, dy, h, hop } of plays) {
+      const glide = hop?.kind === 'glide';
+      const lift = h * (glide ? 1.6 : 0.5);
+      const a = node.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)` },
+          { transform: `translate(${dx / 2}px, ${dy / 2 - lift}px) scale(${glide ? 1.3 : 1.12})`, offset: 0.5 },
+          { transform: 'none' },
+        ],
+        { duration: hop ? hop.ms : 220, easing: glide ? 'cubic-bezier(0.3, 0, 0.3, 1)' : 'ease-out' },
+      );
+      playing.current.set(s, a);
+      a.onfinish = () => playing.current.get(s) === a && playing.current.delete(s);
+    }
+  });
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+}
+
 export function Tokens({ view: v, t }: { view: View; t: T }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const board = useRef<HTMLElement | null>(null);
+  const nodes = useRef(new Map<number, HTMLElement>());
+  /** One ref callback per seat, kept across renders, so React attaches each pawn once. */
+  const refs = useRef(new Map<number, (el: HTMLElement | null) => () => void>());
+  const refFor = (s: number) => {
+    let f = refs.current.get(s);
+    if (!f) {
+      f = (el) => {
+        if (el) nodes.current.set(s, el);
+        return () => {
+          if (nodes.current.get(s) === el) nodes.current.delete(s);
+        };
+      };
+      refs.current.set(s, f);
+    }
+    return f;
+  };
   useLayoutEffect(() => {
     board.current = anchor.current?.closest<HTMLElement>('.mb-board') ?? null;
   }, []);
   const reduced = useReducedMotion();
   const shown = useMoves(v, board);
   const place = slots(shown, v);
+  const keys = new Map<number, string>();
+  for (const [s, at] of place) keys.set(s, placeKey(shown.pos[s], at, shown.hop[s]));
+  useHops(board, nodes, keys, shown.hop, reduced);
   return (
     <>
       <span ref={anchor} hidden />
@@ -166,48 +280,18 @@ export function Tokens({ view: v, t }: { view: View; t: T }) {
       {v.names.map((name, s) => {
         const at = place.get(s);
         if (!at) return null;
-        return <Token key={s} reduced={reduced} seat={s} name={s === v.me ? `${name} (${t('lobby.you')})` : name} pos={shown.pos[s]} c={at.c} r={at.r} crowd={!!at.crowd} hop={shown.hop[s]} mine={s === v.me} now={s === v.current} moving={s === shown.moving} />;
+        return <Token key={s} nodeRef={refFor(s)} seat={s} name={s === v.me ? `${name} (${t('lobby.you')})` : name} pos={shown.pos[s]} c={at.c} r={at.r} crowd={!!at.crowd} mine={s === v.me} now={s === v.current} moving={s === shown.moving} />;
       })}
     </>
   );
 }
 
-function Token({ reduced, seat, name, pos, c, r, crowd, hop, mine, now, moving }: { reduced: boolean; seat: number; name: string; pos: number; c: number; r: number; crowd: boolean; hop: Hop | null; mine: boolean; now: boolean; moving: boolean }) {
-  const el = useRef<HTMLElement>(null);
-  /** Where it stood last, relative to the board and in board widths (so a resize never throws it). */
-  const last = useRef<{ x: number; y: number } | null>(null);
+function Token({ nodeRef, seat, name, pos, c, r, crowd, mine, now, moving }: { nodeRef: (el: HTMLElement | null) => () => void; seat: number; name: string; pos: number; c: number; r: number; crowd: boolean; mine: boolean; now: boolean; moving: boolean }) {
   const { row, col, side } = cellPlace(pos);
   const corner = isCorner(pos);
-
-  useLayoutEffect(() => {
-    const node = el.current;
-    const box = node?.parentElement?.getBoundingClientRect();
-    if (!node || !box || !box.width) return;
-    // Stop the hop still playing first, so the pawn is measured where it really stands.
-    for (const a of node.getAnimations()) if (!(a instanceof CSSAnimation)) a.cancel();
-    const rect = node.getBoundingClientRect();
-    const at = { x: (rect.left - box.left) / box.width, y: (rect.top - box.top) / box.width };
-    const prev = last.current;
-    last.current = at;
-    if (!prev || reduced) return;
-    const dx = (prev.x - at.x) * box.width;
-    const dy = (prev.y - at.y) * box.width;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-    const glide = hop?.kind === 'glide';
-    const lift = rect.height * (glide ? 1.6 : 0.5);
-    node.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px)` },
-        { transform: `translate(${dx / 2}px, ${dy / 2 - lift}px) scale(${glide ? 1.3 : 1.12})`, offset: 0.5 },
-        { transform: 'none' },
-      ],
-      { duration: hop ? hop.ms : 220, easing: glide ? 'cubic-bezier(0.3, 0, 0.3, 1)' : 'ease-out' },
-    );
-  }, [pos, c, r, hop, reduced]);
-
   return (
     <i
-      ref={el}
+      ref={nodeRef}
       className={`mb-tok seat-${seat} side-${side} ${corner ? 'corner' : ''} ${crowd ? 'crowd' : ''} ${mine ? 'mine' : ''} ${now ? 'now' : ''} ${moving ? 'moving' : ''}`}
       style={{ gridRow: row, gridColumn: col, '--c': c, '--r': r } as CSSProperties}
       title={name}
