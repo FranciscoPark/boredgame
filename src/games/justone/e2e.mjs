@@ -191,7 +191,11 @@ export default async function justone(t) {
         const all = final.history[g.history.length]?.clues ?? [];
         const mine = all.filter((c) => c.seat === m.room.you).map((c) => c.text);
         const others = all.filter((c) => c.seat !== m.room.you && !mine.includes(c.text)).map((c) => c.text);
-        for (const o of others) if (text.includes(`"${o}"`)) leaks.push(`${p.name} saw clue "${o}" while writing`);
+        // Only the fields that carry clues: a clue is often another card word, so the rest of the view
+        // holds it for innocent reasons (the computer writes "letter" for "write" once "letter" is in
+        // `won`; the card's word before an "unknown" can be a clue for the word played after it).
+        const clueText = JSON.stringify({ clues: g.clues, myClues: g.myClues, guess: g.guess });
+        for (const o of others) if (clueText.includes(`"${o}"`)) leaks.push(`${p.name} saw clue "${o}" while writing`);
       }
     }
   }
