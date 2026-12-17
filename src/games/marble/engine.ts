@@ -183,6 +183,18 @@ export interface State {
   festival: Festival[];
   /** A golden key card waiting for its drawer's choice (phase 'card'). */
   pick: CardPick | null;
+  /** The last time a pawn stopped on a city (public; the screens show a photo of it). Missing in older saves. */
+  arrival?: Arrival | null;
+}
+
+/**
+ * A pawn stopping on a city: `n` is the log line that moved it there (the roll, the flight, the card), so every
+ * arrival has its own, and every screen derives the same thing from it (ui/sights.ts picks the photo).
+ */
+export interface Arrival {
+  n: number;
+  seat: number;
+  space: number;
 }
 
 export interface Festival {
@@ -249,6 +261,7 @@ export interface View {
   hands: number[][];
   festival: Festival[];
   pick: CardPick | null;
+  arrival: Arrival | null;
 }
 
 const LOG_SIZE = 14;
@@ -457,6 +470,7 @@ function land(s: State): State {
     case 'start':
       return afterMove(s);
     case 'city': {
+      s.arrival = { n: s.seq, seat, space: p };
       const l = s.lands[p]!;
       if (l.owner < 0) {
         s.phase = 'buy';
@@ -682,6 +696,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       hands: players.map(() => []),
       festival: [],
       pick: null,
+      arrival: null,
     };
   },
 
@@ -904,6 +919,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       hands: s.hands.map((h) => [...h]),
       festival: s.festival.map((f) => ({ ...f })),
       pick: s.pick ? { ...s.pick, options: [...s.pick.options] } : null,
+      arrival: s.arrival ? { ...s.arrival } : null,
     };
   },
 
