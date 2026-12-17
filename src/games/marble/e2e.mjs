@@ -14,6 +14,7 @@
  */
 export const hostEnv = { BOREDGAME_AWAY_SEC: '1.5' };
 import { CITIES, SPACES, START_CASH } from './engine/board.ts';
+import money from './e2e-money.mjs';
 
 /** Make one move for this player if the screen offers one. Returns true when it clicked something. */
 async function step(p, { end = true } = {}) {
@@ -45,11 +46,14 @@ async function step(p, { end = true } = {}) {
   if (!p.built && (await click('mb-build'))) return (p.built = true);
   if (await click('mb-skip')) return true;
   if (end && (await click('mb-end'))) return true;
-  // In debt with nothing to pay yet: mortgage or sell the first own city.
+  // In debt with nothing to pay yet: raise money from the first city row that offers a move (a building, a mortgage, a sale).
   if (await page.$('[data-testid="mb-panel"] [data-testid="mb-pay"][disabled]')) {
-    for (const mine of await page.$$('[data-testid^="mb-mine-"]')) {
-      await mine.click();
-      if ((await click('mb-sell')) || (await click('mb-mortgage'))) return true;
+    for (const prefix of ['building', 'mortgage', 'sell-city']) {
+      const move = await page.$(`[data-testid^="mb-raise-${prefix}-"]:not([disabled])`);
+      if (!move) continue;
+      await move.click().catch(() => {});
+      if (prefix === 'sell-city') await page.click('[data-testid="mb-sell-yes"]').catch(() => {});
+      return true;
     }
   }
   return false;
@@ -298,4 +302,7 @@ export default async function marble(t) {
 
   const errors = [ana, bo, cy].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+
+  // The money screens (mortgage, lift, sell to the bank, pay a debt) on a staged table.
+  await money(t);
 }
