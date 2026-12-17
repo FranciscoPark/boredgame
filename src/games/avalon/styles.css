@@ -73,15 +73,19 @@
     border-radius: 0 0 var(--radius-card) var(--radius-card);
     background: var(--color-table);
   }
-  /* While everyone reads their role, the table and its Ready button lead, the role card right under them. */
-  .av[data-phase='night'] > .felt {
+  /* While everyone reads their role, the role card leads (it is what the phase is for); the table and its Ready button, pinned at the foot, follow. */
+  .av[data-phase='night'] > .av-aside > .av-role {
     order: 0;
   }
-  .av[data-phase='night'] > .av-aside > .av-role {
+  .av[data-phase='night'] > .felt {
     order: 1;
   }
   .av[data-phase='night'] > .av-track {
     order: 2;
+  }
+  /* The game is over: the reveal shows everyone's role, yours too, so the card only pushes the record down. */
+  .av[data-phase='done'] > .av-aside > .av-role {
+    display: none;
   }
 }
 .av :where(b, strong, h2, h3) {
