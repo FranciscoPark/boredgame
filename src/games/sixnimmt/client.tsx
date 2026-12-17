@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { T } from '../../ui/i18n.ts';
-import { OwnChat } from '../../ui/tableChat.tsx';
+import { useDockLog } from '../../ui/tableChat.tsx';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Card, Felt, Hand } from '../../ui/kit.tsx';
 import { type Options, type Placement, ROW_MAX, TARGET_OPTIONS, type View, bullheads, sumBulls } from './engine.ts';
@@ -36,6 +36,9 @@ function placedLine(p: Placement, names: string[], t: T): string {
 }
 
 function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
+  // The room chat is the table's dock at the bottom right (a phone keeps the frame's own chat button). The game keeps no log
+  // (only the turn just placed is shown), so the dock has the chat pill alone.
+  const dock = useDockLog(null);
   const [sel, setSel] = useState<number | null>(null);
   const seated = me >= 0 && me < view.names.length;
   const picking = seated && view.phase === 'pick' && view.myPick === null;
@@ -53,7 +56,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const next = view.queue[0];
 
   return (
-    <div className="sn" data-testid="sn" data-phase={view.phase} data-round={view.round} data-turn={view.turn}>
+    <div className="sn" data-dock={dock || undefined} data-testid="sn" data-phase={view.phase} data-round={view.round} data-turn={view.turn}>
       <p className="sn-info" data-testid="sn-info">
         <span>{t('sixnimmt.round', { n: view.round })}</span>
         <span>{t('sixnimmt.turn', { n: Math.min(view.turn + 1, 10) })}</span>
@@ -138,12 +141,10 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
             <Scores view={view} me={me} t={t} />
           </>
         )}
-        {/* The room chat has its place at the foot of the side column (a phone keeps the table's own chat button). */}
-        <OwnChat className="sn-chat" />
       </aside>
 
       {seated && !over && view.phase !== 'roundEnd' && (
-        <section className="sn-mine">
+        <section className="sn-mine" data-decision={picking || choosing ? 'mine' : undefined}>
           <p className={`sn-prompt ${picking || choosing ? 'on' : ''}`} data-testid="sn-prompt">
             {choosing
               ? t('sixnimmt.promptChoose')
@@ -199,7 +200,7 @@ function RoundSummary({ view, me, act, t, over }: { view: View; me: number; act:
   const order = view.names.map((_, i) => i).sort((a, b) => view.scores[a] - view.scores[b] || a - b);
   const waiting = view.phase === 'roundEnd' && me >= 0 && me < view.names.length && !view.ready[me];
   return (
-    <section className="sn-summary" data-testid="sn-summary">
+    <section className="sn-summary" data-decision={waiting ? 'mine' : undefined} data-testid="sn-summary">
       <h2>{over ? t('sixnimmt.finalTitle', { n: view.round }) : t('sixnimmt.roundTitle', { n: view.round })}</h2>
       <table>
         <thead>
@@ -258,4 +259,4 @@ function OptionsForm({ options, disabled, set, t, players }: GameOptionsProps<Op
   );
 }
 
-export default defineGame<View, Options>({ ownChat: true, Screen, Options: OptionsForm, rulebook, text });
+export default defineGame<View, Options>({ dock: true, Screen, Options: OptionsForm, rulebook, text });
