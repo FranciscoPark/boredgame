@@ -10,8 +10,10 @@ import './styles.css';
 function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const name = (i: number) => view.names[i] ?? '?';
   const last = view.history.at(-1) ?? null;
+  const showLast = !!last && view.phase !== 'reveal' && view.phase !== 'done';
+  const side = showLast || view.history.length > 0;
   return (
-    <div className="jo" data-testid="jo" data-phase={view.phase} data-card={view.cardNo} data-won={view.won.length}>
+    <div className={`jo ${showLast ? 'has-side' : ''}`} data-testid="jo" data-phase={view.phase} data-card={view.cardNo} data-won={view.won.length}>
       <Track view={view} t={t} />
       <Felt label={t('justone.table')}>
         {view.phase === 'pick' && <Pick view={view} me={me} act={act} t={t} name={name} />}
@@ -21,25 +23,30 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
         {view.phase === 'reveal' && last && <Outcome played={last} t={t} name={name} big />}
         {view.phase === 'done' && <Final view={view} t={t} />}
       </Felt>
-      {last && view.phase !== 'reveal' && view.phase !== 'done' && (
-        <section className="jo-last" aria-label={t('justone.lastCard')} data-testid="jo-last">
-          <h3>{t('justone.lastCard')}</h3>
-          <Outcome played={last} t={t} name={name} />
-        </section>
-      )}
-      {view.history.length > 0 && (
-        <details className="jo-history" open={room.phase === 'over'}>
-          <summary>{t('justone.history', { count: view.history.length })}</summary>
-          <ol>
-            {view.history.map((h, i) => (
-              <li key={i} data-testid={`jo-history-${i}`}>
-                <b>{h.word}</b>
-                <span className={`jo-tag ${h.outcome}`}>{t(`justone.out.${h.outcome}`)}</span>
-                <small className="hint">{t('justone.guessedBy', { name: name(h.guesser), guess: h.guess ?? '-' })}</small>
-              </li>
-            ))}
-          </ol>
-        </details>
+      {/* The last card and the list sit beside the felt on a wide screen (below it on a phone) and scroll in their own panel. */}
+      {side && (
+        <aside className="jo-side">
+          {showLast && last && (
+            <section className="jo-last" aria-label={t('justone.lastCard')} data-testid="jo-last">
+              <h3>{t('justone.lastCard')}</h3>
+              <Outcome played={last} t={t} name={name} />
+            </section>
+          )}
+          {view.history.length > 0 && (
+            <details className="jo-history" open={room.phase === 'over'}>
+              <summary>{t('justone.history', { count: view.history.length })}</summary>
+              <ol>
+                {view.history.map((h, i) => (
+                  <li key={i} data-testid={`jo-history-${i}`}>
+                    <b>{h.word}</b>
+                    <span className={`jo-tag ${h.outcome}`}>{t(`justone.out.${h.outcome}`)}</span>
+                    <small className="hint">{t('justone.guessedBy', { name: name(h.guesser), guess: h.guess ?? '-' })}</small>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+        </aside>
       )}
     </div>
   );
