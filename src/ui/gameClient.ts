@@ -86,6 +86,13 @@ export interface GameClient<V = any, O = any> {
    * as a panel over the play area.
    */
   ownChat?: boolean;
+  /**
+   * The game uses the table's log and chat dock (ui/LogChatDock.tsx): two pills at the bottom right of the window, the
+   * game's log (given with useDockLog, ui/tableChat.tsx) and the room chat, each opening a panel over the screen. The game keeps no
+   * chat button, chat column or log box on a screen with a rail, and marks the box where the player decides with
+   * data-decision="mine" so the panel keeps clear of it. Replaces ownChat.
+   */
+  dock?: boolean;
 }
 
 export const defineGame = <V, O = any>(client: GameClient<V, O>) => client;

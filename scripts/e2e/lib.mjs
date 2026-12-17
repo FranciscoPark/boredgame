@@ -157,9 +157,9 @@ export async function makeContext({ base, lang = 'en', headless = true }) {
    * and no finite animation or transition is still running (endless ones, like a pulsing marker, are
    * ignored); after `ms` at the latest, so never longer than the fixed pause it replaces.
    */
-  /** On a table the room chat is a button (the rail's on a wide window, the top bar's on a phone): open it unless it is already showing. */
+  /** On a table the room chat is a button (the rail's on a wide window, the dock's pill in World Trader, the top bar's on a phone): open it unless it is already showing. */
   async function openChat(page) {
-    if (!(await page.isVisible('[data-testid="chat-input"]'))) await page.locator('[data-testid="rail-chat"], [data-testid="open-chat"]').locator('visible=true').click();
+    if (!(await page.isVisible('[data-testid="chat-input"]'))) await page.locator('[data-testid="rail-chat"], [data-testid="open-chat"], [data-testid="pd-chat"]').locator('visible=true').click();
     await page.waitForSelector('[data-testid="chat-input"]', { state: 'visible' });
   }
 

@@ -1,9 +1,9 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
 import { BANK, type Ev, answerer, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
 import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, SHIELD_CARD, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll } from './engine/board.ts';
-import { useTableChat } from '../../ui/tableChat.tsx';
+import { useDockLog } from '../../ui/tableChat.tsx';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
 import { CardChoice, Festivals, KeptCards, KeptTags, KeyReveal } from './ui/Cards.tsx';
@@ -42,17 +42,15 @@ function eventText(e: Ev, v: View, t: T, lang: string): string {
   });
 }
 
+/** A line worth noticing while the log is hidden: a toll or fee between players, an offer, a bankruptcy, a tax raid. */
+const HOT = new Set(['offer', 'counter', 'takeover', 'traded', 'declined', 'demolish', 'use-shield']);
+const isHot = (e: Ev, me: number) => (e.k.startsWith('pay-') && (e.to ?? -1) >= 0 ? e.s === me || e.to === me : e.k === 'bankrupt' || e.k === 'audit' || (HOT.has(e.k) && (e.s === me || e.to === me)));
+
 function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const [sel, setSel] = useState<number | null>(null);
-  const slot = useTableChat();
-  const [tab, setTab] = useState<'log' | 'chat'>('log');
-  const { setShown } = slot;
-  const hasChat = slot.chat !== null;
-  // The table counts chat lines as unread while the chat tab is not showing.
-  useEffect(() => {
-    setShown(hasChat && tab === 'chat');
-    return () => setShown(false);
-  }, [setShown, hasChat, tab]);
+  // The log goes to the table's dock (bottom right); a phone has no dock, so the log is a box in the side column there.
+  const feed = useMemo(() => ({ title: t('marble.log'), lines: v.log.map((e) => ({ id: e.n, text: eventText(e, v, t, lang), hot: isHot(e, me) })) }), [v, t, lang, me]);
+  const dock = useDockLog(feed);
   const [trading, setTrading] = useState(false);
   const [aim, setAim] = useState(false);
   const onAim = useCallback((on: boolean) => {
@@ -79,7 +77,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const sight = useSight(v, root, !!fx.deal);
 
   return (
-    <div className={`mb ${raising ? 'mb-raising' : ''}`} ref={root} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
+    <div className={`mb ${raising ? 'mb-raising' : ''}`} ref={root} data-dock={dock || undefined} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
       <div className="mb-fx" ref={fx.layer} aria-hidden="true" />
       <div className="mb-top">
         <p className="mb-round" data-testid="mb-round">
@@ -114,7 +112,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
         </Board>
 
         <div className="mb-side">
-          <section className={`mb-panel ${mine ? 'mine' : ''}`} data-testid="mb-panel" aria-live="polite">
+          <section className={`mb-panel ${mine ? 'mine' : ''}`} data-decision={mine ? 'mine' : undefined} data-testid="mb-panel" aria-live="polite">
             <KeyReveal v={v} t={t} side />
             <Controls
               v={v}
@@ -169,34 +167,20 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
             </section>
           )}
 
-          {/* The players, then the log under them: one box that scrolls in the room left in the side column. */}
+          {/* The players (and, on a screen without the dock, the log under them): one box that scrolls in the room left in the side column. */}
           <div className="mb-lists">
             <Ledger v={v} me={me} t={t} fmt={fmt} />
 
-            <section className={`mb-log ${hasChat ? 'mb-tabbed' : ''}`} aria-label={t('marble.log')}>
-              {hasChat ? (
-                <div className="mb-tabs" role="tablist">
-                  <button role="tab" aria-selected={tab === 'log'} className={tab === 'log' ? 'on' : ''} onClick={() => setTab('log')} data-testid="mb-log-tab">
-                    {t('marble.log')}
-                  </button>
-                  <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')} data-testid="mb-chat-tab">
-                    {t('chat.title')}
-                    {slot.unread > 0 && <span className="badge">{slot.unread}</span>}
-                  </button>
-                </div>
-              ) : (
+            {!dock && (
+              <section className="mb-log" aria-label={t('marble.log')}>
                 <h3>{t('marble.log')}</h3>
-              )}
-              {tab === 'chat' && hasChat ? (
-                <div className="mb-chat">{slot.chat}</div>
-              ) : (
                 <ol data-testid="mb-log">
                   {[...v.log].reverse().map((e) => (
                     <li key={e.n}>{eventText(e, v, t, lang)}</li>
                   ))}
                 </ol>
-              )}
-            </section>
+              </section>
+            )}
           </div>
         </div>
       </div>
@@ -690,7 +674,7 @@ function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
 }
 
 export default defineGame<View, Options>({
-  ownChat: true,
+  dock: true,
   Screen,
   Options: OptionsForm,
   rulebook,

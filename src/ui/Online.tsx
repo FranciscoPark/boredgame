@@ -14,6 +14,7 @@ import { Messenger } from './Messenger.tsx';
 import { go, useTitle } from './nav.ts';
 import { LanguageSwitch, Prefs, ThemeSwitch } from './Prefs.tsx';
 import { RulebookBody, useGameClient } from './Rulebook.tsx';
+import { LogChatDock, type LogFeed } from './LogChatDock.tsx';
 import { TableChat, useRail } from './tableChat.tsx';
 import { type TurnCue, TurnCueLayer, useTurnCue } from './TurnCue.tsx';
 
@@ -765,10 +766,14 @@ export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; 
   const rail = useRail();
   // A game with a chat place of its own (World Trader's log tab) draws the chat there, beside the rail; a phone keeps the frame's.
   const ownChat = !!client.ownChat && rail;
+  // A game with a dock (World Trader): the log and chat pills at the bottom right instead of the rail button or a chat place.
+  const dock = !!client.dock && rail;
+  const [feed, setFeed] = useState<LogFeed | null>(null);
+  const lastChat = room.chat.at(-1);
 
   return (
-    <TableChat.Provider value={{ chat: ownChat ? <Chat room={room} send={send} /> : null, unread, setShown: setChatOpen }}>
-    <div className="table-page" data-testid="table" data-phase={room.phase} data-turn-cues={cue?.count ?? 0}>
+    <TableChat.Provider value={{ chat: ownChat ? <Chat room={room} send={send} /> : null, unread, setShown: setChatOpen, dock, setLog: setFeed }}>
+    <div className={`table-page ${dock ? 'has-dock' : ''}`} data-testid="table" data-phase={room.phase} data-turn-cues={cue?.count ?? 0}>
       <header className="topbar">
         <a
           className="wordmark"
@@ -810,13 +815,13 @@ export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; 
             </button>
           </div>
         )}
-        {!ownChat && (
+        {!ownChat && !dock && (
           <button className="ghost-btn rail-chat" onClick={() => setChatOpen((o) => !o)} aria-expanded={chatOpen} aria-label={t('chat.title')} title={t('chat.title')} data-testid="rail-chat">
             <Icon name="chat" />
             {unread > 0 && <span className="badge">{unread}</span>}
           </button>
         )}
-        {!ownChat && (
+        {!ownChat && !dock && (
           <div className={`side-chat ${chatOpen ? 'open' : ''}`} onKeyDown={(e) => e.key === 'Escape' && setChatOpen(false)}>
             <button className="ghost-btn small chat-close" onClick={() => setChatOpen(false)} aria-label={t('common.close')}>
               <Icon name="close" />
@@ -842,6 +847,8 @@ export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; 
         </div>
         <ErrorToast error={conn.error} game={client.text} />
       </main>
+
+      {dock && <LogChatDock log={feed} chat={<Chat room={room} send={send} />} unread={unread} last={lastChat ? { id: lastChat.id, name: lastChat.name, text: lastChat.text } : null} setShown={setChatOpen} />}
 
       {drawer && (
         <div className="drawer-scrim" onClick={() => setDrawer(null)}>
