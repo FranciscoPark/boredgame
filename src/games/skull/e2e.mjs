@@ -88,6 +88,22 @@ export default async function skull(t) {
   t.check(v0.phase === 'open' && v0.mine.handRoses === 3 && v0.mine.handSkull && v0.discs.every((d) => d === 4), 'everyone starts with three flowers and a skull');
   await t.shot(ana, 'skull-table');
 
+  // The room chat is the 전체채팅 pill in the dock at the bottom right (Skull has no log, so it is the only pill): a line that arrives while it is closed is counted on the pill.
+  t.check(!(await ana.page.$('[data-testid="rail-chat"]')) && !(await ana.page.$('[data-testid="pd-log"]')), 'Skull uses the dock: no chat button in the rail, no log pill');
+  await bo.page.click('[data-testid="pd-chat"]');
+  await bo.page.fill('[data-testid="chat-input"]', 'hello from the dock');
+  await bo.page.press('[data-testid="chat-input"]', 'Enter');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count');
+  t.check((await ana.page.textContent('[data-testid="pd-chat"] .pd-count')) === '1', 'a chat line shows as an unread count on the chat pill while it is closed');
+  await ana.page.click('[data-testid="pd-chat"]');
+  await ana.page.waitForSelector('[data-testid="chat-line"]:has-text("hello from the dock")');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count', { state: 'detached' });
+  t.check(true, 'opening the chat clears the count and shows the line');
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+  await bo.page.keyboard.press('Escape');
+  t.check(true, 'Escape closes the panel');
+
   // The opening disc is secret: Bo sees that Ana placed, never what.
   const anaSeat = seatOf(ana);
   await ana.page.click('[data-testid="sk-place-skull"]');

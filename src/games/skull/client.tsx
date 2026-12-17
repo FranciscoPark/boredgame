@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Felt } from '../../ui/kit.tsx';
+import { useDockLog } from '../../ui/tableChat.tsx';
 import { type Disc, type Options, type View, WIN_OPTIONS } from './engine.ts';
 import { rulebook } from './rulebook.tsx';
 import { text } from './text.ts';
@@ -101,6 +102,8 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const skullHit = v.shown.find((x) => x.disc === 'skull');
   const mine = v.mine;
   const [boardRef, layout] = useBoardLayout(v.names.length);
+  // No log to show (only the last round's result), so the table's dock has the room chat pill alone; a phone keeps the frame's chat button.
+  const dock = useDockLog(null);
 
   // The one-line prompt for whoever must decide now; else what the table is doing.
   let prompt: string;
@@ -144,7 +147,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
       : null;
 
   return (
-    <div className="sk" data-testid="sk" data-phase={v.phase} data-round={v.round}>
+    <div className="sk" data-dock={dock || undefined} data-testid="sk" data-phase={v.phase} data-round={v.round}>
       <div className="sk-head">
         <p className="sk-round">{t('skull.round', { n: v.round })}</p>
         <p className="sk-meta">
@@ -251,7 +254,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
       </Felt>
 
       {mine && playing && !isOut(me) && (
-        <section className="sk-me" aria-label={t('skull.yourDiscs')}>
+        <section className="sk-me" data-decision={pendingMe ? 'mine' : undefined} aria-label={t('skull.yourDiscs')}>
           <div className="sk-hand" data-testid="sk-hand">
             <span className="sk-hand-label">{t('skull.inHand')}</span>
             {mine.handRoses + (mine.handSkull ? 1 : 0) === 0 && <span className="hint">{t('skull.handEmpty')}</span>}
@@ -319,7 +322,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
       {mine && playing && isOut(me) && <p className="hint">{t('skull.youOut')}</p>}
       {/* Knocked out by your own skull: you still choose who starts, so this sits outside your (now empty) discs. */}
       {pendingMe && v.phase === 'choose-start' && (
-        <div className="sk-actions" role="group" aria-label={t('skull.p.start')}>
+        <div className="sk-actions" data-decision="mine" role="group" aria-label={t('skull.p.start')}>
           {v.names.map((name, i) =>
             isOut(i) ? null : (
               <button key={i} onClick={() => act({ type: 'start', seat: i })} data-testid={`sk-start-${i}`}>
@@ -352,6 +355,7 @@ function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
 export default defineGame<View, Options>({
   Screen,
   Options: OptionsForm,
+  dock: true,
   rulebook,
   text,
   resultNote: (result, seat, t) => {

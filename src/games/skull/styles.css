@@ -82,6 +82,11 @@
   border-color: var(--color-bad);
 }
 
+/* With the table's dock (the room chat pill, bottom right of the window) the foot of the game keeps room for the closed pill. */
+.sk[data-dock] {
+  padding-bottom: var(--pd-room);
+}
+
 /* The mats around the table. */
 /*
  * --cols and --rows come from client.tsx (pickLayout), whose constants mirror this formula: the disc is
