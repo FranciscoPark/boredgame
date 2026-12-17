@@ -22,7 +22,7 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | --- | --- | --- | --- | --- |
 | lim-1.webp | Plaza de Armas (아르마스 광장) | Velvet | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Lima cathédrale.jpg](https://commons.wikimedia.org/wiki/File:Lima_cath%C3%A9drale.jpg) |
 | lim-2.webp | San Francisco Monastery (산프란시스코 수도원) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Iglesia de San Francisco, Lima, Perú, 2015-07-28, DD 71.jpg](https://commons.wikimedia.org/wiki/File:Iglesia_de_San_Francisco,_Lima,_Per%C3%BA,_2015-07-28,_DD_71.jpg) |
-| lim-3.webp | Miraflores coast (미라플로레스 해안) | Heiner Amado Cadillo | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Costa Verde - panoramio (4).jpg](https://commons.wikimedia.org/wiki/File:Costa_Verde_-_panoramio_(4).jpg) |
+| lim-3.webp | Presidential Guard (대통령궁 기마 근위대) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Escolta presidencial, Plaza de Armas, Lima, Perú, 2015-07-28, DD 24.JPG](https://commons.wikimedia.org/wiki/File:Escolta_presidencial,_Plaza_de_Armas,_Lima,_Per%C3%BA,_2015-07-28,_DD_24.JPG) |
 | lim-4.webp | Magic Water Circuit (마법의 분수 공원) | Felipe Restrpo Acosta | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:2017 Lima - Fuente multicolor del Circuito Mágico del Agua.jpg](https://commons.wikimedia.org/wiki/File:2017_Lima_-_Fuente_multicolor_del_Circuito_M%C3%A1gico_del_Agua.jpg) |
 | lim-5.webp | Bridge of Sighs (탄식의 다리) | HLaiza | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:PUENTE DE LOS SUSPIROS.jpg](https://commons.wikimedia.org/wiki/File:PUENTE_DE_LOS_SUSPIROS.jpg) |
 
@@ -43,7 +43,7 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | uio-1.webp | San Francisco Church (산프란시스코 성당) | Bernard Gagnon | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Iglesia de San Francisco, Quito 01.jpg](https://commons.wikimedia.org/wiki/File:Iglesia_de_San_Francisco,_Quito_01.jpg) |
 | uio-2.webp | La Compañía Church (라 콤파니아 성당) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Iglesia de La Compañía, Quito, Ecuador, 2015-07-22, DD 149-151 HDR.JPG](https://commons.wikimedia.org/wiki/File:Iglesia_de_La_Compa%C3%B1%C3%ADa,_Quito,_Ecuador,_2015-07-22,_DD_149-151_HDR.JPG) |
 | uio-3.webp | Basílica del Voto Nacional (보토 나시오날 대성당) | Michael Shade | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Basílica del Voto Nacional - Michael Shade.jpg](https://commons.wikimedia.org/wiki/File:Bas%C3%ADlica_del_Voto_Nacional_-_Michael_Shade.jpg) |
-| uio-4.webp | El Panecillo (엘 파네시요 언덕) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:El Panecillo, Quito, Ecuador, 2015-07-22, DD 183.JPG](https://commons.wikimedia.org/wiki/File:El_Panecillo,_Quito,_Ecuador,_2015-07-22,_DD_183.JPG) |
+| uio-4.webp | Quito Cathedral (키토 대성당) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Catedral de Quito, Quito, Ecuador, 2015-07-22, DD 72-74 HDR.JPG](https://commons.wikimedia.org/wiki/File:Catedral_de_Quito,_Quito,_Ecuador,_2015-07-22,_DD_72-74_HDR.JPG) |
 | uio-5.webp | La Ronda Street (라 론다 거리) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Calle de la Ronda, Quito, Ecuador, 2015-07-22, DD 215.JPG](https://commons.wikimedia.org/wiki/File:Calle_de_la_Ronda,_Quito,_Ecuador,_2015-07-22,_DD_215.JPG) |
 
 ## Tunis (TUN)
@@ -153,8 +153,8 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | usn-1.webp | Daewangam Park (대왕암공원) | Choi2451 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Daewangam Park on August 17th, 2018.jpg](https://commons.wikimedia.org/wiki/File:Daewangam_Park_on_August_17th,_2018.jpg) |
 | usn-2.webp | Taehwagang National Garden (태화강 국가정원 십리대숲) | Lin Xiangru | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Boardwalk in the Sipri Bamboo Grove, Taehwagang National Garden, Ulsan.jpg](https://commons.wikimedia.org/wiki/File:Boardwalk_in_the_Sipri_Bamboo_Grove,_Taehwagang_National_Garden,_Ulsan.jpg) |
 | usn-3.webp | Ulsan Bridge (울산대교) | Glabb | Public domain | [File:Ulsan Bridge over the Taehwa River.jpg](https://commons.wikimedia.org/wiki/File:Ulsan_Bridge_over_the_Taehwa_River.jpg) |
-| usn-4.webp | Bangudae Petroglyphs (반구대 암각화) | Korea Heritage Service | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:울주 대곡리 반구대 암각화.jpg](https://commons.wikimedia.org/wiki/File:%EC%9A%B8%EC%A3%BC_%EB%8C%80%EA%B3%A1%EB%A6%AC_%EB%B0%98%EA%B5%AC%EB%8C%80_%EC%95%94%EA%B0%81%ED%99%94.jpg) |
-| usn-5.webp | Ulsan Shipyard (울산 조선소) | Wvdp | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Hyundai Heavy Industries Ulsan Shipyard from Jujeon Beacon Mound - 2023-07-24.jpg](https://commons.wikimedia.org/wiki/File:Hyundai_Heavy_Industries_Ulsan_Shipyard_from_Jujeon_Beacon_Mound_-_2023-07-24.jpg) |
+| usn-4.webp | Taehwa River (태화강) | Rhythm | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Taehwa River.jpg](https://commons.wikimedia.org/wiki/File:Taehwa_River.jpg) |
+| usn-5.webp | Ganjeolgot sunrise (간절곶 해돋이) | Jh Jung | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [File:Sunrise (169520597).jpeg](https://commons.wikimedia.org/wiki/File:Sunrise_(169520597).jpeg) |
 
 ## Philadelphia (PHL)
 
@@ -231,7 +231,7 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | File | Sight | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
 | swn-1.webp | Paldalmun Gate (팔달문) | Mobius6 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Paldalmun 20240929 001.jpg](https://commons.wikimedia.org/wiki/File:Paldalmun_20240929_001.jpg) |
-| swn-2.webp | Hwahongmun (화홍문) | Bernard Gagnon | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Hwahongmun 01.jpg](https://commons.wikimedia.org/wiki/File:Hwahongmun_01.jpg) |
+| swn-2.webp | Hwahongmun (화홍문) | Mobius6 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Hwahongmun 20240929 003.jpg](https://commons.wikimedia.org/wiki/File:Hwahongmun_20240929_003.jpg) |
 | swn-3.webp | Dongbuk Gongsimdon (동북공심돈) | Bernard Gagnon | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Dongbuk Gongsimdon (North-East Observation Tower) 01.jpg](https://commons.wikimedia.org/wiki/File:Dongbuk_Gongsimdon_(North-East_Observation_Tower)_01.jpg) |
 | swn-4.webp | Hwaseong Haenggung (화성행궁) | Rtflakfizer | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Haenggung Palace in autumn, Suwon.jpg](https://commons.wikimedia.org/wiki/File:Haenggung_Palace_in_autumn,_Suwon.jpg) |
 | swn-5.webp | Changnyongmun Gate (창룡문) | Bernard Gagnon | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Changnyongmun (East Gate) 01.jpg](https://commons.wikimedia.org/wiki/File:Changnyongmun_(East_Gate)_01.jpg) |
@@ -243,7 +243,7 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | cju-1.webp | Seongsan Ilchulbong (성산일출봉) | Basile Morin | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Hydrangea macrophylla in front of Seongsan Ilchulbong volcano at blue hour in Jeju Island South Korea.jpg](https://commons.wikimedia.org/wiki/File:Hydrangea_macrophylla_in_front_of_Seongsan_Ilchulbong_volcano_at_blue_hour_in_Jeju_Island_South_Korea.jpg) |
 | cju-2.webp | Hallasan (한라산) | Korea.net / Korean Culture and Information Service | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [File:KOCIS Halla Mountain in Jeju-do (6387785543).jpg](https://commons.wikimedia.org/wiki/File:KOCIS_Halla_Mountain_in_Jeju-do_(6387785543).jpg) |
 | cju-3.webp | Cheonjiyeon Falls (천지연폭포) | Yhnn0065 | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Cheonjiyeon Waterfall 20160616 092608.jpg](https://commons.wikimedia.org/wiki/File:Cheonjiyeon_Waterfall_20160616_092608.jpg) |
-| cju-4.webp | Jeongbang Falls (정방폭포) | SpaceFox | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [File:Jeongbang loin de la mer.jpg](https://commons.wikimedia.org/wiki/File:Jeongbang_loin_de_la_mer.jpg) |
+| cju-4.webp | Jeongbang Falls (정방폭포) | Lcarrion88 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Jeongbang.jpg](https://commons.wikimedia.org/wiki/File:Jeongbang.jpg) |
 | cju-5.webp | Manjanggul Lava Tube (만장굴) | Norton Ip from Hong Kong | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [File:Lava pillar, Manjanggul (14338549039).jpg](https://commons.wikimedia.org/wiki/File:Lava_pillar,_Manjanggul_(14338549039).jpg) |
 
 ## Mexico City (MEX)
