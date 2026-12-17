@@ -10,6 +10,7 @@ import { CityFlag, countryName } from './ui/Flag.tsx';
 import { ARRIVAL_WAIT_MS, BROKE_MS, Cash, Fund, Stage, useFx } from './ui/Fx.tsx';
 import { TakeoverAnswer, TakeoverCard } from './ui/Takeover.tsx';
 import { takeoverSpot } from './ui/takeoverSpot.ts';
+import { SightCard, useSight } from './ui/Sight.tsx';
 import { text } from './ui/text.ts';
 import './styles.css';
 
@@ -61,6 +62,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const spot = mine && !trading ? takeoverSpot(v, me) : null;
   const spotKey = spot ? `${v.round}:${v.current}:${spot.city}:${spot.n}` : '';
   const [toGone, setToGone] = useState('');
+  const sight = useSight(v, root, !!fx.deal);
 
   return (
     <div className="mb" ref={root} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
@@ -73,7 +75,20 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
         <Festivals v={v} t={t} fmt={fmt} />
       </div>
       <div className="mb-wrap">
-        <Board view={v} t={t} lang={lang} selected={sel} target={flying || aim} onSelect={(i) => setSel(sel === i ? null : i)} overlay={<Stage deal={fx.deal} wallet={fx.wallet} marks={fx.marks} layer={fx.layer} v={v} t={t} fmt={fmt} />}>
+        <Board
+          view={v}
+          t={t}
+          lang={lang}
+          selected={sel}
+          target={flying || aim}
+          onSelect={(i) => setSel(sel === i ? null : i)}
+          overlay={
+            <>
+              <Stage deal={fx.deal} wallet={fx.wallet} marks={fx.marks} layer={fx.layer} v={v} t={t} fmt={fmt} />
+              {sight.shown && <SightCard key={sight.shown.key} s={sight.shown} leaving={sight.leaving} hold={sight.hold} close={sight.close} setHold={sight.setHold} v={v} t={t} lang={lang} />}
+            </>
+          }
+        >
           <Dice dice={v.dice} t={t} />
           {v.log.length > 0 && (
             <p className="mb-last" aria-live="polite" data-testid="mb-last">

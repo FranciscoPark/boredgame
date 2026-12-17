@@ -250,6 +250,9 @@ export const rulebook: Rulebook = {
             <li>오른쪽(휴대폰은 게임판 아래) 상자에 지금 할 일과 버튼이 나와요: 주사위 굴리기, 사기, 짓기, 내기, 차례 마치기.</li>
             <li>게임판의 칸을 누르면 그 칸의 카드가 열려요: 땅값, 단계별 통행료, 주인. 내 차례에 내 도시를 열면 건물 팔기, 저당, 저당 풀기 버튼이 있어요. 내 도시 목록에서도 열 수 있어요.</li>
             <li>세계여행에서는 갈 칸을 누르고 날아가기를 눌러요.</li>
+            <li>
+              말이 도시에 서면 그 도시의 관광지 사진이 잠깐 떠요(도시마다 5장 중 하나, 모두 같은 사진을 봐요). 누르면 바로 닫혀요. 사진은 위키미디어 공용의 자유 라이선스 사진이고, 사진 아래에 찍은 사람과 라이선스가 있어요. 전체 목록: <a href="https://github.com/FranciscoPark/boredgame/blob/main/src/games/marble/sights/CREDITS.md">사진 출처</a>.
+            </li>
             <li>거래 버튼으로 상대, 줄 도시, 받을 도시, 현금을 고르고 제안을 보내요. 받은 제안은 상자에 나오고 받아들이기나 거절을 눌러요.</li>
             <li>남의 도시에서 통행료를 치르면 상자에 인수 제안 카드가 나와요. 슬라이더, −10과 +10 버튼, 가격 칸으로 값을 정해 보내요. 받은 인수 제안에는 팔기, 안 팔아요, 가격 다시 부르기 버튼이 있어요.</li>
             <li>도시 칸 아래 숫자는 주인이 없으면 땅값, 있으면 지금 통행료예요. 점은 집, 네모는 호텔이에요. 칸 색은 주인의 색이에요.</li>
@@ -466,6 +469,9 @@ export const rulebook: Rulebook = {
             <li>The box on the right (below the board on a phone) says what to do now and has the buttons: Roll the dice, Buy, Build, Pay, End turn.</li>
             <li>Tap a space on the board to open its card: price, toll at each step, owner. On your turn your own city’s card has Sell a building, Mortgage and Lift mortgage. Your cities list opens them too.</li>
             <li>At the world tour, tap where you want to go, then Fly.</li>
+            <li>
+              When a pawn stops on a city, a photo of one of its sights pops up for a moment (one of five per city, the same for everyone); tap it to close it. The photos are freely licensed pictures from Wikimedia Commons, credited under each photo; the full list: <a href="https://github.com/FranciscoPark/boredgame/blob/main/src/games/marble/sights/CREDITS.md">photo credits</a>.
+            </li>
             <li>Trade opens a form: pick the player, the cities each side gives and the cash, then send. An offer to you shows in the box with Accept and Decline.</li>
             <li>After a toll on someone else’s city, a takeover card shows in the box: set the price with the slider, −10 and +10 or the price box, then send. A takeover offer to you has Sell, Keep it and Ask more.</li>
             <li>The number on a city is its price while it is for sale and its current toll once owned. Dots are houses, a block is a hotel. A city takes its owner’s colour.</li>
