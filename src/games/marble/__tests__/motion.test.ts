@@ -65,10 +65,13 @@ describe('world trader motion: reading the log', () => {
         }
         if (d.kind === 'trade') expect(d.toA.length + d.toB.length).toBeGreaterThan(0);
         if (d.kind === 'refused') {
-          // Nothing moved, and the card shows the offer that was on the table.
+          // Nothing moved, and the card shows the offer that was on the table: after a takeover's counter price,
+          // the owner (a) offering the city for that price to the proposer (b), who said no.
           expect(next.lands).toEqual(prev.lands);
-          expect(prev.trade).toMatchObject({ from: d.a, to: d.b, get: d.toA, give: d.toB, cash: d.cash });
+          if (prev.trade?.counter !== undefined) expect(prev.trade).toMatchObject({ from: d.b, to: d.a, get: d.toB, give: d.toA, counter: -d.cash });
+          else expect(prev.trade).toMatchObject({ from: d.a, to: d.b, get: d.toA, give: d.toB, cash: d.cash });
         }
+        if (d.kind === 'counter') expect(next.trade).toMatchObject({ from: d.b, to: d.a, get: d.toB, takeover: true, counter: -d.cash });
         if (d.kind === 'bankrupt') {
           expect(next.out[d.a]).toBe(true);
           expect(d.toB).toEqual(beat.cleared!.map((c) => c.sp));

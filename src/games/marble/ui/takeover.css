@@ -1,0 +1,175 @@
+/* Takeover proposals (ui/Takeover.tsx). Theme tokens only, so every theme keeps its own look. */
+
+/* The lander's card and the owner's card: a title deed with its colour band on top. */
+.mb-to-card,
+.mb-to-answer {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--space-xs);
+  padding: 0 var(--space-sm) var(--space-sm);
+  border: 2px solid var(--color-accent-deep);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+}
+.mb-to-card > *,
+.mb-to-answer > * {
+  margin: 0;
+}
+.mb-to-card > .mb-band,
+.mb-to-answer > .mb-band {
+  display: block;
+  height: 8px;
+  margin: 0 calc(var(--space-sm) * -1) var(--space-3xs);
+}
+/* The lander's card comes in once the move has played (the pawn's walk, the arrival photo over the board). */
+.mb-to-card {
+  box-shadow: var(--shadow-card);
+  animation: mb-to-in 360ms ease-out 1600ms both;
+}
+/* Hidden (not just transparent) until it comes in: nothing on it takes a click before it can be seen. */
+@keyframes mb-to-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mb-to-card {
+    animation: none;
+  }
+}
+.mb-to-kicker {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.mb-to-ask {
+  font-size: var(--text-lg);
+}
+.mb-to-deed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.mb-to-deed .mb-fl.big {
+  height: 30px;
+  width: auto;
+}
+.mb-to-deed > div {
+  display: grid;
+}
+.mb-to-deed b {
+  font-size: var(--text-md);
+}
+.mb-to-deed b small {
+  font-family: var(--font-figure);
+  color: var(--color-muted);
+}
+.mb-to-deed span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+.mb-to-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2xs);
+  margin: 0;
+}
+.mb-to-facts div {
+  padding: var(--space-2xs);
+  border-radius: var(--radius-control);
+  background: var(--color-paper-2);
+}
+.mb-to-facts dt {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-muted);
+}
+.mb-to-facts dd {
+  margin: 0;
+  font-weight: 800;
+  font-family: var(--font-figure);
+}
+
+/* The price: ±10 and a box to type it, a slider for the rough amount. */
+.mb-to-picker {
+  display: grid;
+  gap: var(--space-3xs);
+}
+.mb-to-exact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+.mb .mb-to-exact button {
+  min-width: 3rem;
+  font-family: var(--font-figure);
+  font-weight: 800;
+}
+.mb-to-exact input {
+  width: 6.5rem;
+  font-family: var(--font-figure);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  text-align: center;
+}
+.mb-to-exact small,
+.mb-to-scale {
+  color: var(--color-muted);
+}
+.mb-to-exact .up {
+  color: var(--color-accent-deep);
+  font-weight: 700;
+}
+.mb-to-picker input[type='range'] {
+  width: 100%;
+  accent-color: var(--color-accent-deep);
+}
+.mb-to-scale {
+  display: flex;
+  justify-content: space-between;
+}
+.mb-to-warn {
+  color: var(--color-danger, crimson);
+  font-weight: 700;
+}
+.mb-to-ask-box {
+  display: grid;
+  gap: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+/* The owner's card: the offer (or the counter price) against the city's value, 2 × value at the right end. */
+.mb-to-bar {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  padding-top: 14px;
+  font-size: var(--text-sm);
+}
+.mb-to-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--color-accent-deep) calc(var(--r) * 100%), var(--color-paper-2) 0);
+}
+.mb-to-bar-mark {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  background: var(--color-ink);
+}
+.mb-to-bar b {
+  font-family: var(--font-figure);
+}

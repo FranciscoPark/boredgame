@@ -110,6 +110,10 @@ export interface Offer {
   get: number[];
   /** Cash: positive = the proposer pays it, negative = the other player pays it. */
   cash: number;
+  /** A takeover proposal ("인수 제안"): the city the proposer just paid a toll on, for at least its trade value. */
+  takeover?: boolean;
+  /** The owner's counter price for a takeover (once): the proposer now accepts or declines it. */
+  counter?: number;
 }
 
 export type Phase = 'roll' | 'buy' | 'build' | 'done' | 'debt' | 'trade' | 'over' | 'card';
@@ -163,6 +167,8 @@ export interface State {
   tradeBack: Phase;
   /** Offers made this turn. */
   trades: number;
+  /** The rival's city whose toll the current player settled on this move, open to one takeover proposal; -1 none. */
+  landed: number;
   log: Ev[];
   seq: number;
   /** The last golden key drawn (public). */
@@ -204,6 +210,8 @@ export type Action =
   | { type: 'pay' }
   | { type: 'bankrupt' }
   | { type: 'offer'; to: number; give: number[]; get: number[]; cash: number }
+  | { type: 'takeover'; cash: number }
+  | { type: 'counter'; cash: number }
   | { type: 'accept' }
   | { type: 'decline' }
   | { type: 'choose'; pick: number }
@@ -233,6 +241,7 @@ export interface View {
   rounds: number;
   trade: Offer | null;
   trades: number;
+  landed: number;
   log: Ev[];
   card: State['card'];
   end: State['end'];
@@ -377,6 +386,7 @@ function nextTurn(s: State): State {
   s.doubles = 0;
   s.again = false;
   s.trades = 0;
+  s.landed = -1;
   s.dice = null;
   s.phase = 'roll';
   if ((s.rounds > 0 && s.round > s.rounds) || s.round > SAFETY_ROUNDS) {
@@ -442,6 +452,7 @@ function land(s: State): State {
   const seat = s.current;
   const p = s.pos[seat];
   const sp = BOARD[p];
+  s.landed = -1;
   switch (sp.kind) {
     case 'start':
       return afterMove(s);
@@ -458,6 +469,7 @@ function land(s: State): State {
         }
         return afterMove(s);
       }
+      s.landed = p;
       const amount = tollNow(s, p);
       if (amount === 0) {
         log(s, { k: 'free', s: seat, sp: p, to: l.owner });
@@ -661,6 +673,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       trade: null,
       tradeBack: 'roll',
       trades: 0,
+      landed: -1,
       log: [],
       seq: 0,
       card: null,
@@ -675,7 +688,7 @@ const engine: GameEngine<State, Action, View, Options> = {
   pending(s) {
     if (s.phase === 'over') return [];
     if (s.phase === 'debt') return s.debts.length ? [s.debts[0].from] : [];
-    if (s.phase === 'trade') return s.trade ? [s.trade.to] : [];
+    if (s.phase === 'trade') return s.trade ? [answerer(s.trade)] : [];
     return [s.current];
   },
 
@@ -726,6 +739,7 @@ const engine: GameEngine<State, Action, View, Options> = {
 
       case 'roll': {
         if (a.type === 'offer') return offer(s, me, a);
+        if (a.type === 'takeover') return takeover(s, me, a.cash);
         if (s.tour[me]) {
           if (a.type !== 'fly') return err(a.type === 'roll' ? 'must-fly' : 'bad-action');
           if (!isInt(a.to) || a.to < 0 || a.to >= SPACES || a.to === TOUR) return err('bad-space');
@@ -809,6 +823,7 @@ const engine: GameEngine<State, Action, View, Options> = {
 
       case 'done':
         if (a.type === 'offer') return offer(s, me, a);
+        if (a.type === 'takeover') return takeover(s, me, a.cash);
         if (a.type !== 'end') return err('bad-action');
         return ok(nextTurn(s));
 
@@ -828,16 +843,25 @@ const engine: GameEngine<State, Action, View, Options> = {
 
       case 'trade': {
         const o = s.trade!;
-        if (a.type === 'decline') {
-          log(s, { k: 'declined', s: me, to: o.from });
-        } else if (a.type === 'accept') {
-          const e = offerError(s, o);
+        if (a.type === 'counter') {
+          const e = counterError(s, o, a.cash);
           if (e) return err(e);
-          for (const c of o.give) s.lands[c]!.owner = o.to;
-          for (const c of o.get) s.lands[c]!.owner = o.from;
-          if (o.cash > 0) transfer(s, o.from, o.to, o.cash);
-          if (o.cash < 0) transfer(s, o.to, o.from, -o.cash);
-          log(s, { k: 'traded', s: o.from, to: o.to, a: o.cash });
+          o.counter = a.cash as number;
+          log(s, { k: 'counter', s: me, to: o.from, sp: o.get[0], a: o.counter });
+          return ok(s);
+        }
+        // After a counter the proposer answers, at the counter price.
+        const deal = terms(o);
+        if (a.type === 'decline') {
+          log(s, { k: 'declined', s: me, to: me === o.to ? o.from : o.to });
+        } else if (a.type === 'accept') {
+          const e = offerError(s, deal);
+          if (e) return err(e);
+          for (const c of deal.give) s.lands[c]!.owner = deal.to;
+          for (const c of deal.get) s.lands[c]!.owner = deal.from;
+          if (deal.cash > 0) transfer(s, deal.from, deal.to, deal.cash);
+          if (deal.cash < 0) transfer(s, deal.to, deal.from, -deal.cash);
+          log(s, { k: 'traded', s: deal.from, to: deal.to, a: deal.cash });
         } else return err('bad-action');
         s.trade = null;
         s.phase = s.tradeBack;
@@ -872,6 +896,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       rounds: s.rounds,
       trade: s.trade ? { ...s.trade, give: [...s.trade.give], get: [...s.trade.get] } : null,
       trades: s.trades,
+      landed: s.landed,
       log: s.log.map((e) => ({ ...e })),
       card: s.card ? { ...s.card } : null,
       end: s.end,
@@ -909,6 +934,10 @@ const engine: GameEngine<State, Action, View, Options> = {
         if (theirs.length && s.cash[seat] > 0) return void out.push({ type: 'offer', to: o, give: [], get: [theirs[0]], cash: Math.min(s.cash[seat], BOARD[theirs[0]].price!) });
       }
     };
+    const sampleTakeover = () => {
+      const c = takeoverCity(s, seat);
+      if (c >= 0 && s.cash[seat] >= takeoverMin(s, c)) out.push({ type: 'takeover', cash: takeoverMin(s, c) });
+    };
     switch (s.phase) {
       case 'roll':
         if (s.tour[seat]) out.push(...FLY_SAMPLES.map((to): Action => ({ type: 'fly', to })));
@@ -919,6 +948,7 @@ const engine: GameEngine<State, Action, View, Options> = {
         } else out.push({ type: 'roll' });
         manage();
         sampleOffer();
+        sampleTakeover();
         break;
       case 'buy':
         out.push({ type: 'skip' });
@@ -933,16 +963,21 @@ const engine: GameEngine<State, Action, View, Options> = {
         out.push({ type: 'end' });
         manage();
         sampleOffer();
+        sampleTakeover();
         break;
       case 'debt':
         if (s.cash[seat] >= s.debts[0].amount) out.push({ type: 'pay' });
         if (liquidation(s, seat) < owedBy(s, seat)) out.push({ type: 'bankrupt' });
         manage();
         break;
-      case 'trade':
+      case 'trade': {
+        const o = s.trade!;
         out.push({ type: 'decline' });
-        if (!offerError(s, s.trade!)) out.push({ type: 'accept' });
+        if (!offerError(s, terms(o))) out.push({ type: 'accept' });
+        const ask = Math.max(o.cash + 1, takeoverMin(s, o.get[0] ?? -1));
+        if (!counterError(s, o, ask)) out.push({ type: 'counter', cash: ask });
         break;
+      }
       case 'card':
         for (const pick of s.pick!.options) out.push({ type: 'choose', pick });
         break;
@@ -1001,6 +1036,8 @@ const engine: GameEngine<State, Action, View, Options> = {
       if (s.out[s.debts[0].from]) return 'a bankrupt player is asked to pay';
     } else if (s.debts.length) return `debts left outside the debt phase (${s.phase})`;
     if ((s.phase === 'trade') !== (s.trade !== null)) return 'offer and phase disagree';
+    if (s.trade?.counter !== undefined && !(s.trade.takeover && s.trade.counter > s.trade.cash)) return 'a counter price outside a takeover, or not above the offer';
+    if (s.landed >= 0 && !isCity(s.landed)) return 'landed on a space that is not a city';
     if (s.phase !== 'over') {
       if (s.out[s.current]) return 'a bankrupt player has the turn';
       if (s.out.filter((o) => !o).length < 2) return 'one player left but the game goes on';
@@ -1023,6 +1060,52 @@ function offer(s: State, me: number, a: Record<string, unknown>) {
   s.trades += 1;
   log(s, { k: 'offer', s: me, to: o.to });
   return ok(s);
+}
+
+/* ------------------------------------------------------------ takeover proposals ("인수 제안") */
+
+/** The lowest takeover price for city `c`: its trade value (price, less a loan on it, plus its buildings). */
+export const takeoverMin = (s: Pick<State, 'lands'>, c: number) => (isCity(c) ? tradeValue(s, c) : 0);
+
+/** The rival's city `seat` may propose to take over now (-1 if none): the city whose toll it just settled on this
+ * move, still there, still the rival's, no proposal made for it yet, offers left this turn. */
+export function takeoverCity(s: Pick<State, 'current' | 'landed' | 'pos' | 'lands' | 'out' | 'trades' | 'phase'>, seat: number): number {
+  if (seat !== s.current || (s.phase !== 'roll' && s.phase !== 'done') || s.trades >= TRADES_PER_TURN) return -1;
+  const c = s.landed;
+  if (c < 0 || s.pos[seat] !== c) return -1;
+  const owner = s.lands[c]?.owner ?? -1;
+  return owner >= 0 && owner !== seat && !s.out[owner] ? c : -1;
+}
+
+/** Propose to buy the city just landed on, for `cash` (at least its trade value). One proposal per landing; it counts as an offer. */
+function takeover(s: State, me: number, cash: unknown) {
+  const c = takeoverCity(s, me);
+  if (c < 0) return err<State>(s.trades >= TRADES_PER_TURN ? 'too-many-offers' : 'not-now');
+  if (!isInt(cash)) return err<State>('bad-action');
+  if (cash < takeoverMin(s, c)) return err<State>('too-low');
+  if (s.cash[me] < cash) return err<State>('no-cash');
+  s.trade = { from: me, to: s.lands[c]!.owner, give: [], get: [c], cash, takeover: true };
+  s.tradeBack = s.phase;
+  s.phase = 'trade';
+  s.trades += 1;
+  s.landed = -1;
+  log(s, { k: 'takeover', s: me, to: s.trade.to, sp: c, a: cash });
+  return ok(s);
+}
+
+/** Who answers the offer: its partner, or after a counter price the proposer. */
+export const answerer = (o: Offer) => (o.counter === undefined ? o.to : o.from);
+
+/** The offer as it would be carried out: at the counter price once there is one. */
+const terms = (o: Offer): Offer => (o.counter === undefined ? o : { ...o, cash: o.counter });
+
+/** Why the owner cannot name `cash` as the counter price (null if they can): once per takeover, above the offer, at least the city's value, within the proposer's cash. */
+function counterError(s: State, o: Offer, cash: unknown): string | null {
+  if (!o.takeover || o.counter !== undefined) return 'not-now';
+  if (!isInt(cash)) return 'bad-action';
+  if (cash <= o.cash || cash < takeoverMin(s, o.get[0])) return 'too-low';
+  if (s.cash[o.from] < cash) return 'partner-cash';
+  return null;
 }
 
 /* ------------------------------------------------------------ the computer player */
@@ -1078,7 +1161,7 @@ function groupPull(s: State, seat: number, c: number): number {
 }
 
 /** A city's value in a trade: its price, less the loan still on it, plus what its buildings cost. */
-export const tradeValue = (s: State, c: number) => BOARD[c].price! - (s.lands[c]!.mortgaged ? redeemCost(c) : 0) + s.lands[c]!.level * BOARD[c].house!;
+export const tradeValue = (s: Pick<State, 'lands'>, c: number) => BOARD[c].price! - (s.lands[c]!.mortgaged ? redeemCost(c) : 0) + s.lands[c]!.level * BOARD[c].house!;
 
 /** Rounds of tolls a computer player counts when a trade changes who collects them. */
 const TOLL_ROUNDS = 8;
@@ -1159,6 +1242,14 @@ export function botMove(s: State, seat: number): Action {
   switch (s.phase) {
     case 'trade': {
       const o = s.trade!;
+      // A counter price to my takeover proposal: buy at it if the city is still worth that much to me and I can spare it.
+      if (o.counter !== undefined) {
+        const deal = terms(o);
+        if (offerError(s, deal)) return { type: 'decline' };
+        const after = afterTrade(s, deal);
+        const gain = tradeGain(s, seat, deal, after) - deal.cash;
+        return gain >= 0 && affordable(purse({ ...s, lands: after }, seat), deal.cash, 0) ? { type: 'accept' } : { type: 'decline' };
+      }
       if (offerError(s, o)) return { type: 'decline' };
       const after = afterTrade(s, o);
       // Never hand the proposer a whole colour group, never break up my own.
@@ -1167,7 +1258,13 @@ export function botMove(s: State, seat: number): Action {
       const gain = tradeGain(s, seat, o, after) + o.cash;
       // Paying cash: keep the reserve and enough to sell to survive the worst toll, both as the board stands after the trade.
       const enough = o.cash >= 0 || affordable(purse({ ...s, lands: after }, seat), -o.cash, 0);
-      return gain >= 0 && enough ? { type: 'accept' } : { type: 'decline' };
+      if (gain >= 0 && enough) return { type: 'accept' };
+      // A takeover offered too low: name the price that would make it worth it (on the 10 grid), if the proposer has it.
+      if (o.takeover) {
+        const ask = Math.max(Math.ceil((o.cash - gain) / 10) * 10, Math.ceil((o.cash + 1) / 10) * 10, Math.ceil(takeoverMin(s, o.get[0]) / 10) * 10);
+        if (!counterError(s, o, ask)) return { type: 'counter', cash: ask };
+      }
+      return { type: 'decline' };
     }
     case 'card':
       return botPick(s, seat);
@@ -1230,6 +1327,7 @@ export function botMove(s: State, seat: number): Action {
 /** A game saved before the newer cards (a room restored from disk): add their fields and the cards missing from the deck. */
 function upgrade(s: State, random?: () => number): State {
   if (s.lands.length !== SPACES) moveToBoard(s);
+  if (s.landed === undefined) s.landed = -1; // saved before takeover proposals
   if (!s.hands) {
     s.hands = s.names.map(() => []);
     s.festival = [];
