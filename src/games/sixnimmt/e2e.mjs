@@ -8,6 +8,14 @@
  */
 
 /**
+ * Host timing for this check (scripts/e2e.mjs restarts the host with it; server env only, never set by a
+ * normal host): a computer move waits 20 ms (150 in the other checks, 900 in a real game), and the reveal
+ * and each card's placing (1.4 s and 0.9 s per card in a real game, about 6 s a turn) run at a fiftieth of
+ * their length. The checks read every room state from the WebSocket stream, so no short phase is missed.
+ */
+export const hostEnv = { BOREDGAME_STEP_SCALE: '0.02', BOREDGAME_BOT_DELAY_MS: '20' };
+
+/**
  * One move for this player, if the game is waiting on them: play a card, take a row, or continue to the next round.
  * It acts only when the latest room state says this seat is pending and the page already shows that state, so it
  * never clicks a stale screen (a card that is about to be disabled), and every click gives up quickly instead of
@@ -103,7 +111,7 @@ async function explain(players) {
 }
 
 export default async function sixnimmt(t) {
-  const [ana, bo, cy] = await Promise.all(['Ana', 'Bo', 'Cy'].map((n) => t.player(n)));
+  const [ana, bo, cy] = await Promise.all(['Ana', 'Bo', 'Cy'].map((n) => t.player(n, { reducedMotion: true })));
   const code = await t.openRoom(ana, 'sixnimmt');
   t.check(/^[A-Z0-9]{5}$/.test(code), `room ${code} opened from the main page`);
   await t.joinByLink(bo, code);
@@ -172,7 +180,10 @@ export default async function sixnimmt(t) {
   await cy.page.close();
   await ana.page.waitForSelector(`[data-testid="away-${cySeat}"]`);
   t.check(true, 'the table shows Cy as away');
-  t.check(!latest(ana).game.picked[cySeat], 'Cy still owes a card for turn 2');
+  // Read from the first state that showed Cy away (not the latest one: on a slow machine the 3 s away wait
+  // may already have run out and the computer played for Cy).
+  const awayRoom = rooms(ana).find((r) => r.seats[cySeat] && !r.seats[cySeat].connected);
+  t.check(awayRoom && turn2(awayRoom.game) && !awayRoom.game.picked[cySeat], 'Cy still owes a card for turn 2');
   const moved = await drive([ana, bo], () => games(ana).some((g) => g.round === 1 && g.turn === 1 && g.phase !== 'pick'), 60000);
   if (!moved) await explain([ana, bo]);
   t.check(moved, 'the computer played for Cy when the wait ran out; turn 2 was revealed');

@@ -96,6 +96,10 @@ jobs:
         group: ${{ fromJSON(needs.plan.outputs.groups) }}
     steps:
       - uses: actions/checkout@v4
+      # Chrome's first start on a fresh runner reads it from a cold disk (7 to 15 s); start it once in the
+      # background now, so it is warm by the time the checks launch it.
+      - name: Warm up Chrome
+        run: (google-chrome --headless=new --disable-gpu --no-first-run --user-data-dir="$(mktemp -d)" --dump-dom about:blank >/dev/null 2>&1 &)
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
