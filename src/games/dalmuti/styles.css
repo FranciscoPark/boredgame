@@ -1,11 +1,48 @@
+/* Hallmark · waive 39b · button.card in the hand renders 62 to 157px tall, sized from the screen · each stack in your hand is the playing card you pick and play, so it grows with the table like a real card rather than keeping a button's height */
 /* Hallmark · shape: app screen · genre: playful · theme: the shared tokens (src/ui/styles.css: paper, arcade, rulebook) · game screen: The Great Dalmuti
  * signature: the rank ladder on the felt, top rank first, with each player's move in the current trick beside their name · states: court (confirm / revolution), taxes, leading, following, trick taken, hand over, game over
  * contrast: pass · v2.0.0 */
 /* Every rule is scoped under .dal (the game's prefix) and paints only with the shared tokens, so all three themes work. */
+/*
+ * The table fills the game screen (a size container, 100cqh tall): the felt takes whatever height the
+ * head, the prompt and the hand leave, and the rank list scrolls inside it when 8 players outgrow it.
+ * Cards size from the screen: a full hand (12 ranks + Jesters = 13 stacks) fits one row on a desktop
+ * and takes at most about a quarter of the height, so a big screen gets bigger cards, not more margin.
+ */
 .dal {
+  --dal-w: clamp(44px, min((100cqw - 96px) / 13, (24cqh - 26px) / 1.4), 112px);
+  --dal-lg: clamp(48px, min(100cqw / 15, 15cqh / 1.4), 112px);
+  height: 100cqh;
   display: grid;
-  gap: var(--space-md);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: var(--space-sm);
   min-width: 0;
+}
+.dal > .felt {
+  min-height: 0;
+  padding: var(--space-sm) var(--space-md);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-sm);
+}
+/* Wide enough: the ranks beside the set on the table, so 8 players stay one short column. */
+@container screen (min-width: 40rem) {
+  .dal > .felt {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .dal {
+    --dal-lg: clamp(56px, min(100cqw / 12, 22cqh / 1.4), 144px);
+  }
+  .dal-center {
+    min-height: calc(var(--dal-lg) * 1.4 + 3em);
+  }
+  /* A taller screen reads the order from further away: the text grows with it (16px at 720p, ~21px at 1080p). */
+  .dal-ranks {
+    font-size: clamp(1rem, 0.6rem + 1.2cqh, 1.375rem);
+  }
+}
+.dal-head p {
+  margin: 0;
 }
 .dal-head {
   display: flex;
@@ -30,14 +67,18 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-2xs);
+  /* safe: a list taller than the felt starts at its top and scrolls, instead of losing the top. */
+  align-content: safe center;
+  gap: 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 .dal-rank {
   display: grid;
-  grid-template-columns: minmax(7.5rem, 9rem) minmax(0, 1fr) auto minmax(5rem, auto) auto;
+  grid-template-columns: minmax(7.5em, 9em) minmax(0, 1fr) auto minmax(5em, auto) auto;
   align-items: center;
-  gap: var(--space-xs) var(--space-sm);
-  padding: var(--space-2xs) var(--space-sm);
+  gap: 0 var(--space-sm);
+  padding: max(var(--space-2xs), 0.3em) var(--space-sm);
   border-left: var(--rule-bar) solid var(--seat);
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
   font-variant-numeric: tabular-nums;
@@ -48,7 +89,7 @@
   outline-offset: -2px;
 }
 .dal-title {
-  font-size: var(--text-xs);
+  font-size: 0.75em;
 }
 .dal-name {
   font-weight: 700;
@@ -58,13 +99,13 @@
 }
 .dal-count,
 .dal-points {
-  font-size: var(--text-sm);
+  font-size: 0.875em;
   white-space: nowrap;
   text-align: right;
 }
 .dal-move {
   font-family: var(--font-figure);
-  font-size: var(--text-sm);
+  font-size: 0.875em;
   white-space: nowrap;
 }
 
@@ -73,8 +114,13 @@
   display: grid;
   justify-items: center;
   gap: var(--space-xs);
-  min-height: 140px;
   align-content: center;
+}
+.dal .dal-center .card {
+  --w: var(--dal-lg);
+}
+.dal-caption {
+  margin: 0;
 }
 .dal-set {
   display: flex;
@@ -91,6 +137,18 @@
 .dal-panel {
   display: grid;
   gap: var(--space-xs);
+}
+.dal-panel p {
+  margin: 0;
+}
+
+.dal > .hand {
+  justify-content: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0 0;
+}
+.dal .hand .card {
+  --w: var(--dal-w);
 }
 .dal-prompt {
   font-weight: 700;
@@ -121,8 +179,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 56px;
-  height: calc(56px * 1.4);
+  width: var(--dal-w);
+  height: calc(var(--dal-w) * 1.4);
   translate: 4px 4px;
   border: var(--rule-hair) solid var(--color-face-edge);
   border-radius: var(--radius-face);
@@ -138,34 +196,48 @@
   color: var(--color-ink);
 }
 
+/* A phone: one line per player (title, name, cards, last move, points), so more of the order shows at once. */
 @media (max-width: 560px) {
-  .dal-rank {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      'title title points'
-      'name count move';
-    row-gap: 0;
+  .dal > .felt {
+    padding: var(--space-xs);
   }
-  .dal-title {
-    grid-area: title;
+  .dal-rank {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) auto minmax(0, auto) auto;
+    gap: 0 var(--space-xs);
+    padding: var(--space-2xs) var(--space-xs);
   }
   .dal-name {
-    grid-area: name;
+    font-size: var(--text-sm);
   }
-  .dal-count {
-    grid-area: count;
-  }
+  .dal-title,
   .dal-move {
-    grid-area: move;
-    min-width: 4.5rem;
-    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .dal-points {
-    grid-area: points;
-    text-align: right;
+}
+/*
+ * A phone: the hand sits right above the prompt and its buttons, at the bottom where the thumb is,
+ * and the felt (ranks, then the set on the table) shrinks first; the ranks scroll inside it.
+ */
+@container screen (max-width: 40rem) {
+  .dal > .hand {
+    order: 1;
   }
-  .dal-center {
-    min-height: 120px;
+  .dal > .dal-panel {
+    order: 2;
+  }
+  /* The count under a stack rides on the card's foot instead of taking a row of its own. */
+  .dal-picked {
+    position: absolute;
+    bottom: var(--space-2xs);
+    min-height: 0;
+    padding: 0 var(--space-3xs);
+    border-radius: var(--radius-control);
+    background-color: var(--color-face);
+  }
+  .dal-picked:empty {
+    display: none;
   }
 }
 
