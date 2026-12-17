@@ -65,7 +65,9 @@ export default async function nothanks(t) {
       const others = [ana, bo, cy].filter((o) => o !== p);
       const from = others[0].frames.length;
       await p.page.click('[data-testid="nt-pass"]');
-      await others[0].page.waitForFunction((n) => Number(document.querySelector('[data-testid="nt-pot"]')?.textContent) >= n, pot + 1);
+      // Wait for the passer's own view too: the Space check below may pick the same player, and a stale view
+      // would still show their turn while their click's pass is on its way (it then lands mid-check).
+      for (const q of [others[0], p]) await q.page.waitForFunction((n) => Number(document.querySelector('[data-testid="nt-pot"]')?.textContent) >= n, pot + 1);
       const said = passBy(others[0], from, seatOf(p));
       const v = t.lastRoom(others[0]).game;
       t.check(said?.pot === pot + 1 && said.chips === null && v.chips === null, `${p.name} said no thanks: the others see the chip go on the card, not how many ${p.name} has left`);
@@ -81,42 +83,61 @@ export default async function nothanks(t) {
   t.check(passed, 'a friend said no thanks through the button');
 
   // Space says no thanks on your turn, but not while you type in the chat, and a focused button does not also press itself.
+  // No sleeps: "nothing happened" is proved with a chat round trip. The server handles one connection's messages
+  // in order, so once a chat line sent after the key press comes back, any pass that key press sent has come back too.
+  const focused = (p, sel) => p.page.waitForFunction((s) => (s ? document.activeElement?.matches(s) : document.activeElement === document.body), sel);
+  const blur = async (p) => {
+    await p.page.evaluate(() => document.activeElement?.blur());
+    await focused(p, null);
+  };
+  let said = 0;
+  /** Send a chat line from `p` and wait until it comes back from the server. */
+  const roundTrip = async (p) => {
+    const text = `sync ${++said}`;
+    await p.page.fill('[data-testid="chat-input"]', text);
+    await p.page.press('[data-testid="chat-input"]', 'Enter');
+    await p.page.waitForFunction(() => document.querySelector('[data-testid="chat-input"]')?.value === '');
+    await p.page.waitForFunction((x) => [...document.querySelectorAll('[data-testid="chat-line"]')].some((l) => l.textContent.includes(x)), text);
+  };
+  const sameTurn = (a, b) => a.pot === b.pot && a.turn === b.turn && a.card === b.card && a.deckLeft === b.deckLeft;
   let spaced = false;
   for (let i = 0; i < 80 && !spaced; i++) {
     for (const p of [ana, bo, cy]) {
       if (spaced || !(await p.page.$('[data-testid="nt-pass"]:not([disabled])'))) continue;
       const g = t.lastRoom(p).game;
-      if (g.myChips < 2) continue;
+      if (g.myChips < 2 || g.turn !== seatOf(p)) continue;
       t.check(await p.page.isVisible('[data-testid="nt-pass-key"]'), 'the pass button shows a Space keycap on a screen with a keyboard');
       if (!(await p.page.isVisible('[data-testid="chat-input"]'))) await p.page.click('[data-testid="open-chat"]');
       await p.page.fill('[data-testid="chat-input"]', 'no');
       await p.page.focus('[data-testid="chat-input"]');
+      await focused(p, '[data-testid="chat-input"]');
       await p.page.keyboard.press('Space');
       await p.page.keyboard.type('way');
-      await p.page.waitForTimeout(400);
       const typed = await p.page.inputValue('[data-testid="chat-input"]');
+      await roundTrip(p);
       const still = t.lastRoom(p).game;
-      t.check(typed === 'no way' && still.pot === g.pot && still.turn === g.turn && (await p.page.$('[data-testid="nt-pass"]')), `Space while typing in the chat only types a space ("${typed}"), the turn stays put`);
-      await p.page.fill('[data-testid="chat-input"]', '');
+      t.check(typed === 'no way' && sameTurn(still, g) && (await p.page.$('[data-testid="nt-pass"]')), `Space while typing in the chat only types a space ("${typed}"), the turn stays put`);
       // Space on a focused button presses that button, not the shortcut: here the rulebook opens, and with it open Space does nothing.
       await p.page.focus('[data-testid="open-rules"]');
+      await focused(p, '[data-testid="open-rules"]');
       await p.page.keyboard.press('Space');
       await p.page.waitForSelector('[data-testid="drawer-rules"]');
-      await p.page.evaluate(() => document.activeElement?.blur());
+      await blur(p);
       await p.page.keyboard.press('Space');
-      await p.page.waitForTimeout(400);
-      const kept = t.lastRoom(p).game;
-      t.check(kept.pot === g.pot && kept.turn === g.turn, 'Space on the focused rules button opened the rulebook instead of passing, and did nothing while it was open');
       await p.page.click('[data-testid="drawer-close"]');
       await p.page.waitForSelector('[data-testid="drawer-rules"]', { state: 'detached' });
-      await p.page.evaluate(() => document.activeElement?.blur());
+      await roundTrip(p);
+      const kept = t.lastRoom(p).game;
+      t.check(sameTurn(kept, g), 'Space on the focused rules button opened the rulebook instead of passing, and did nothing while it was open');
+      await blur(p);
       const from = p.frames.length;
       const scroll = await p.page.evaluate(() => window.scrollY);
+      // Held down: the first press passes, the auto-repeat that follows (a second keydown with repeat set) does not.
       await p.page.keyboard.down('Space');
-      await p.page.waitForTimeout(300);
-      await p.page.keyboard.up('Space');
       await p.page.waitForFunction((n) => Number(document.querySelector('[data-testid="nt-pot"]')?.textContent) >= n, g.pot + 1);
-      await p.page.waitForTimeout(400);
+      await p.page.keyboard.down('Space');
+      await p.page.keyboard.up('Space');
+      await roundTrip(p);
       const v = passBy(p, from, seatOf(p));
       const passes = p.frames.slice(from).map((f) => JSON.parse(f)).filter((m) => m.t === 'room' && m.room.game?.last?.seat === seatOf(p));
       t.check(
