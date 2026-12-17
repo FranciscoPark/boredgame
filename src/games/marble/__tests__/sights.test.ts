@@ -66,28 +66,38 @@ describe('the engine records arrivals', () => {
     expect(engine.view(s, 0).arrival).toBeNull();
   });
 
+  /** Two dice (not doubles) that add up to n, 3..11. */
+  const roll = (n: number) => (n <= 7 ? dice(1, n - 1) : dice(n - 6, 6));
+  /** Cities a first roll from Start can reach without doubles. */
+  const near = CITIES.filter((c) => c >= 3 && c <= 11);
+  /** A space a first roll of doubles reaches that is not a city. */
+  const notCity = [2, 4, 6, 8, 10, 12].find((k) => BOARD[k].kind !== 'city')!;
+
   it('records a pawn stopping on a city under the log line of the roll that moved it, for every viewer', () => {
-    const s = act(start(), 0, { type: 'roll' }, dice(1, 3)); // 4 spaces: NBO
-    expect(s.pos[0]).toBe(cityAt('NBO'));
-    const roll = s.log.find((e) => e.k === 'roll')!;
-    expect(s.arrival).toEqual({ n: roll.n, seat: 0, space: cityAt('NBO') });
+    const c = near[0];
+    const s = act(start(), 0, { type: 'roll' }, roll(c));
+    expect(s.pos[0]).toBe(c);
+    const r = s.log.find((e) => e.k === 'roll')!;
+    expect(s.arrival).toEqual({ n: r.n, seat: 0, space: c });
     expect(engine.view(s, 1).arrival).toEqual(s.arrival);
     expect(engine.view(s, -1).arrival).toEqual(s.arrival);
   });
 
   it('gives each arrival its own key, and keeps the last one when a pawn stops elsewhere', () => {
-    let s = act(start(), 0, { type: 'roll' }, dice(1, 3));
+    const endTurn = (s: State, seat: number) => {
+      if (s.phase === 'buy' || s.phase === 'build') s = act(s, seat, { type: 'skip' });
+      return s.phase === 'done' ? act(s, seat, { type: 'end' }) : s;
+    };
+    let s = act(start(), 0, { type: 'roll' }, roll(near[0]));
     const first = s.arrival!;
-    s = act(s, 0, { type: 'skip' });
-    s = act(s, 0, { type: 'end' });
-    s = act(s, 1, { type: 'roll' }, dice(1, 2)); // 3 spaces: LIM
-    expect(s.arrival!.space).toBe(cityAt('LIM'));
+    s = endTurn(s, 0);
+    s = act(s, 1, { type: 'roll' }, roll(near[1]));
+    expect(s.arrival!.space).toBe(near[1]);
     expect(arrivalKey(s.arrival!)).not.toBe(arrivalKey(first));
     const before = s.arrival;
-    s = act(s, 1, { type: 'skip' });
-    s = act(s, 1, { type: 'end' });
-    s = act(s, 2, { type: 'roll' }, dice(1, 1)); // doubles, 2 spaces: a golden key, not a city
-    expect(BOARD[s.pos[2]].kind).toBe('key');
+    s = endTurn(s, 1);
+    s = act(s, 2, { type: 'roll' }, dice(notCity / 2, notCity / 2));
+    expect(BOARD[s.pos[2]].kind).not.toBe('city');
     expect(s.arrival).toEqual(before);
   });
 
