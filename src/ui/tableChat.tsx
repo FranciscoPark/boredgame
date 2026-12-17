@@ -29,3 +29,17 @@ export function useRail(): boolean {
   }, []);
   return on;
 }
+
+/**
+ * For a game whose chat place is always on screen (a side panel): the room chat, or nothing on a phone, where the
+ * table's own chat button is used. It tells the frame the chat is showing, so nothing counts as unread.
+ */
+export function OwnChat({ className }: { className?: string }) {
+  const { chat, setShown } = useTableChat();
+  const has = chat !== null;
+  useEffect(() => {
+    setShown(has);
+    return () => setShown(false);
+  }, [setShown, has]);
+  return has ? <div className={className}>{chat}</div> : null;
+}
