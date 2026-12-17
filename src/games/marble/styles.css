@@ -904,6 +904,56 @@
   }
 }
 
+/* A phone: the decision box never becomes a scroll box of its own (a takeover card, a trade form or a confirmation inside it would be
+ * a second scroller inside the screen's). It takes its height, the screen scrolls, and the row of buttons stays at the foot of the
+ * screen while any of the box is in view, so Send, Offer and Roll are never below the fold. */
+@container screen (max-width: 40rem) {
+  /* the side column's boxes become rows of the table's own grid, so a sheet pinned to the screen's foot can travel the whole length */
+  .mb-side {
+    display: contents;
+  }
+  .mb-side > * {
+    grid-column: 1;
+  }
+  .mb-side > :not(.mb-panel) {
+    grid-row: auto;
+  }
+  .mb-side > .mb-panel {
+    grid-row: 3;
+    max-height: none;
+    overflow: visible;
+  }
+  .mb-side > .mb-panel .mb-actions {
+    bottom: 0;
+  }
+  /* The city card is a bottom sheet: pinned to the foot of the screen while it is open (its close button and its buttons always
+   * in reach, wherever the board is scrolled to), as tall as its content up to most of the screen, scrolling inside past that. */
+  .mb-side > .mb-card {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raised);
+    max-height: min(24rem, 62cqh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    box-shadow: 0 -6px 18px color-mix(in oklab, var(--color-ink) 20%, transparent);
+  }
+  .mb-side > .mb-card .mb-x {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+/* A short phone (375 × 667: the players above the table leave the screen about 22rem): the box with the decision comes
+ * first and the board under it, so the buttons are in view without scrolling. Everything else follows the board. */
+@container screen (max-width: 40rem) and (max-height: 30rem) {
+  .mb-side > .mb-panel {
+    grid-row: 2;
+  }
+  .mb-board {
+    grid-row: 3;
+  }
+}
+
 /* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
 .mb :where(button, [tabindex], input):focus-visible {
   outline: 2px solid var(--color-focus);
