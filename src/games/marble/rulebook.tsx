@@ -114,6 +114,9 @@ export const rulebook: Rulebook = {
               </ul>
             </li>
             <li>더블이 나오면 처리가 끝난 뒤 한 번 더 굴려요. 한 차례에 세 번째 더블이 나오면 움직이지 않고 곧장 무인도로 가요.</li>
+            <li>
+              키보드가 있으면 굴릴 차례에 <kbd>Space</kbd>(스페이스 바)를 눌러도 굴릴 수 있어요. 버튼에 작은 Space 표시가 붙어 있어요. 더블 뒤의 한 번 더도 다시 눌러야 하고, 사기·짓기·돈 내기·받기 같은 다른 선택에는 반응하지 않아요. 채팅이나 메시지를 입력하는 중이거나 창이 열려 있을 때도 가만히 있어요.
+            </li>
             <li>거래하거나 돈을 정리한 뒤 차례를 마쳐요.</li>
           </ol>
         ),
@@ -334,6 +337,9 @@ export const rulebook: Rulebook = {
               </ul>
             </li>
             <li>Doubles: once the space is dealt with, roll again. A third doubles in one turn sends you straight to the desert island without moving.</li>
+            <li>
+              With a keyboard you can also press <kbd>Space</kbd> to roll on your turn; the button shows a small Space keycap. Each roll, including the one after doubles, needs its own press, and Space never answers any other choice (buy, pass, build, pay, accept). It does nothing while you are typing in the chat or a message or while a window is open.
+            </li>
             <li>Trade or tidy up your money, then end your turn.</li>
           </ol>
         ),
