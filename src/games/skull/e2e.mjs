@@ -75,7 +75,7 @@ export default async function skull(t) {
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five at the table (three friends and two computer players)');
   const stripOrder = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
   t.check(stripOrder.join(',') === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(','), `the seat strip lists the players in play order (${stripOrder.join(',')})`);
-  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the drawn play order announced');
+  t.check(!(await ana.page.$('[data-testid="order-notice"]')), 'no notice about the drawn order: the seat strip shows it');
   const v0 = t.lastRoom(bo).game;
   t.check(v0.phase === 'open' && v0.mine.handRoses === 3 && v0.mine.handSkull && v0.discs.every((d) => d === 4), 'everyone starts with three flowers and a skull');
   await t.shot(ana, 'skull-table');

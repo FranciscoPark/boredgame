@@ -77,7 +77,7 @@ export default async function marble(t) {
   const seatOf = (p) => t.lastRoom(p).you;
   const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
   t.check(strip.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), `the seat strip lists the players in play order (${strip.join(' ')})`);
-  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the newly drawn play order');
+  t.check(!(await ana.page.$('[data-testid="order-notice"]')), 'no notice about the drawn order: the seat strip shows it');
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computer players)');
   t.check((await ana.page.$$('[data-testid^="mb-cell-"]')).length === SPACES, `the board has ${SPACES} spaces`);
   t.check((await ana.page.$$('[data-testid^="mb-cell-"] .mb-fl')).length === CITIES.length, `every one of the ${CITIES.length} cities shows its flag`);

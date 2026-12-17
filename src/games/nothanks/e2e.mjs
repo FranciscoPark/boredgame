@@ -30,7 +30,7 @@ export default async function nothanks(t) {
   // The room drew a play order and reseated everyone in it: the strip lists seats 0, 1, 2, ... in that order.
   const stripIds = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
   t.check(stripIds.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), `the seat strip lists the players in play order (${stripIds.join(', ')})`);
-  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the newly drawn play order');
+  t.check(!(await ana.page.$('[data-testid="order-notice"]')), 'no notice about the drawn order: the seat strip shows it');
 
   const first = t.lastRoom(ana).game;
   t.check(first.myChips === 11 && first.chips === null && first.deckLeft === 23 && first.card >= 3 && first.card <= 35, 'five players: 11 chips each, 23 cards face down, one card on offer');

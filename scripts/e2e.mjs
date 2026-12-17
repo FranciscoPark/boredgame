@@ -8,6 +8,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { makeContext, startHost } from './e2e/lib.mjs';
+import fit, { fitGames } from './e2e/fit.mjs';
 import messenger from './e2e/messenger.mjs';
 import spectators from './e2e/spectator.mjs';
 import turnCue from './e2e/turncue.mjs';
@@ -151,6 +152,10 @@ await messenger(t).catch((e) => t.check(false, `messenger: e2e threw ${e.stack ?
 
 /* ---------------------------------------------------------------- the your-turn cue (shell, on No Thanks) */
 await turnCue(t).catch((e) => t.check(false, `your-turn cue: e2e threw ${e.stack ?? e}`));
+
+/* ---------------------------------------------------------------- the play screen fits the window (each game, every must-fit size) */
+console.log('\n== fit ==');
+for (const id of fitGames().filter((g) => games.includes(g))) await fit(t, [id]).catch((e) => t.check(false, `fit ${id}: threw ${e.stack ?? e}`));
 
 /* ---------------------------------------------------------------- each game's own check */
 for (const id of games) {

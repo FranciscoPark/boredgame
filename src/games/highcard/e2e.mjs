@@ -34,8 +34,9 @@ export default async function highcard(t) {
   const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
   t.check(strip.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), 'the seat strip lists the table in play order');
   t.check([ana, bo, cy, di].every((p) => named(p)[seatOf(p)] === p.name), `everyone sits under their own name in the drawn order (${named(ana).join(' → ')})`);
-  const notice = await ana.page.waitForSelector('[data-testid="order-notice"]');
-  t.check((await notice.textContent()).includes(named(ana).join(' → ')), `the new play order is announced: ${(await notice.textContent()).trim()}`);
+  const stripNames = () => ana.page.$$eval('[data-testid="seat-strip"] .seat-name', (els) => els.map((e) => e.firstChild?.textContent ?? ''));
+  t.check((await stripNames()).join() === named(ana).join(), `the seat strip names the table in the drawn order (${named(ana).join(' → ')})`);
+  t.check(!(await ana.page.$('[data-testid="order-notice"]')), 'no separate notice about the drawn order');
 
   // Hidden hands: each browser only ever receives its own hand.
   const hands = [ana, bo, cy, di].map((p) => t.lastRoom(p).game.hand);
@@ -131,10 +132,10 @@ export default async function highcard(t) {
   await bo.page.waitForSelector('[data-testid="hc"][data-trick="0"]');
   t.check(t.lastRoom(bo).gameNo === 2 && t.lastRoom(bo).phase === 'playing', 'the host started a rematch for everyone');
   // The rematch drew its own order; each person is still themselves (seat, host, wins).
-  await ana.page.waitForFunction(() => document.querySelector('[data-testid="order-notice"]'));
   t.check([ana, bo, phone, di].every((p) => named(p)[seatOf(p)] === (p === phone ? 'Cy' : p.name)), `after the rematch everyone sits under their own name (${named(ana).join(' → ')})`);
   t.check(t.lastRoom(ana).hostSeat === seatOf(ana) && JSON.stringify(t.lastRoom(ana).tally) === tally, 'the host is still Ana and the win tally is unchanged');
-  t.check((await ana.page.textContent('[data-testid="order-notice"]')).includes(named(ana).join(' → ')), 'the rematch announces its play order');
+  await ana.page.waitForFunction((names) => [...document.querySelectorAll('[data-testid="seat-strip"] .seat-name')].map((e) => e.firstChild?.textContent ?? '').join() === names, named(ana).join(), { timeout: 5000 }).catch(() => {});
+  t.check((await stripNames()).join() === named(ana).join() && !(await ana.page.$('[data-testid="order-notice"]')), 'after the rematch the seat strip shows its new order, with no notice');
 
   const errors = [ana, bo, cy, di, phone].flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
   t.check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

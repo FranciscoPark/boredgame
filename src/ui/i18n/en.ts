@@ -119,8 +119,6 @@ export const en = {
 
   'seat.thinking': 'choosing',
   'order.title': 'Play order',
-  'order.drawn': 'New play order drawn:',
-  'order.first': '{name} goes first.',
   'seat.computerPlays': 'computer plays',
   'seat.handToBot': 'Let the computer play',
   'seat.botPlaying': 'The computer is playing your seat.',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatLine, ClientMsg, DmLine, PongMsg, RoomView, SeatView, ServerMsg } from '../core/protocol.ts';
 import { CHAT_MAX, TIMER_OPTIONS } from '../core/protocol.ts';
 import { roomLink, seatToken, socketUrl, watchToken } from '../net/storage.ts';
@@ -362,7 +362,6 @@ function RoomScreen({ conn, room, onLeave }: { conn: Connection; room: RoomView;
   const { t } = useI18n();
   const client = useGameClient(room.gameId);
   const cue = useTurnCue(room, client && client !== 'missing' ? client.turnOwner : undefined, t);
-  const fresh = useFreshStart(room);
   if (client === 'missing') {
     return (
       <div className="page">
@@ -391,34 +390,11 @@ function RoomScreen({ conn, room, onLeave }: { conn: Connection; room: RoomView;
   // The messenger sits beside the screen, not in it: an open conversation (and what is typed in it) stays when the lobby becomes the table.
   return (
     <>
-      {room.phase === 'lobby' ? <Lobby conn={conn} room={room} client={client} onLeave={onLeave} /> : <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} fresh={fresh} />}
+      {room.phase === 'lobby' ? <Lobby conn={conn} room={room} client={client} onLeave={onLeave} /> : <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} />}
       {room.phase !== 'lobby' && <TurnCueLayer cue={cue} t={t} />}
       <Messenger room={room} conn={conn} />
     </>
   );
-}
-
-/** How long the "new play order" notice stays up after a game starts, ms. */
-export const ORDER_NOTICE_MS = 10000;
-
-/**
- * True for a while after this window saw a game start (from the lobby, or a rematch): the room
- * has just drawn a new play order. Coming into a game already under way is not news.
- */
-function useFreshStart(room: RoomView): boolean {
-  const seen = useRef<number | null>(null);
-  const [fresh, setFresh] = useState<number | null>(null);
-  // Before paint, so the notice is there in the same frame as the new game.
-  useLayoutEffect(() => {
-    if (seen.current !== null && room.gameNo > seen.current) setFresh(room.gameNo);
-    seen.current = room.gameNo;
-  }, [room.gameNo]);
-  useEffect(() => {
-    if (fresh === null) return;
-    const id = window.setTimeout(() => setFresh(null), ORDER_NOTICE_MS);
-    return () => window.clearTimeout(id);
-  }, [fresh]);
-  return fresh !== null && fresh === room.gameNo && room.phase === 'playing';
 }
 
 /** The game is over and its results may show: at once when the page opens on it, after the game's resultDelay when it ends live. */
@@ -441,42 +417,6 @@ function useResultsShown(room: RoomView, client: GameClient): boolean {
 function playOrder(room: RoomView, client: GameClient): number[] {
   const own = room.game !== null ? client.playOrder?.(room.game) : null;
   return own && own.length === room.seats.length ? own : room.seats.map((s) => s.seat);
-}
-
-/**
- * "New play order drawn: Bo → Cy → Ana. Bo goes first." The first player is the one the game
- * waits for alone when the notice comes up (or the head of the game's own order); the list starts
- * from them and goes round the table. Games that open with everyone choosing at once show the order only.
- */
-function OrderNotice({ room, client, t }: { room: RoomView; client: GameClient; t: T }) {
-  const first = useRef<number | null | undefined>(undefined);
-  const order = playOrder(room, client);
-  // Decided once, as soon as the game waits for someone (an opening reveal waits for nobody).
-  if (first.current === undefined) {
-    const pending = room.seats.filter((s) => s.pending);
-    const named = room.game !== null ? client.firstPlayer?.(room.game) : null;
-    if (typeof named === 'number' && room.seats[named]) first.current = named;
-    else if (client.playOrder && room.game !== null && client.playOrder(room.game)?.length === room.seats.length) first.current = order[0];
-    else if (pending.length === 1) first.current = pending[0].seat;
-    else if (pending.length > 1) first.current = null;
-  }
-  const at = first.current != null ? Math.max(0, order.indexOf(first.current)) : 0;
-  const round = [...order.slice(at), ...order.slice(0, at)];
-  const starter = first.current != null ? room.seats[first.current] : null;
-  return (
-    <p className="order-notice" role="status" data-testid="order-notice" data-order={round.join(',')}>
-      <span>{t('order.drawn')}</span>{' '}
-      <span className="order-names">
-        {round.map((seat, i) => (
-          <span key={seat}>
-            {i > 0 && <span aria-hidden> → </span>}
-            <b data-seat={seat % 8}>{room.seats[seat]?.name ?? '?'}</b>
-          </span>
-        ))}
-      </span>
-      {starter && <span data-testid="order-first"> {t('order.first', { name: starter.name })}</span>}
-    </p>
-  );
 }
 
 /* ================================================================== bits */
@@ -803,7 +743,7 @@ function SpectatorChatBox({ room, send, disabled }: { room: RoomView; send: (m: 
 
 /* ================================================================== table */
 
-export function Table({ conn, room, client, onLeave, cue, fresh = false }: { conn: Connection; room: RoomView; client: GameClient; onLeave: () => void; cue?: TurnCue; fresh?: boolean }) {
+export function Table({ conn, room, client, onLeave, cue }: { conn: Connection; room: RoomView; client: GameClient; onLeave: () => void; cue?: TurnCue }) {
   const { t, lang } = useI18n(client.text);
   const send = conn.send;
   const meta = gameMeta(room.gameId);
@@ -869,7 +809,6 @@ export function Table({ conn, room, client, onLeave, cue, fresh = false }: { con
 
       <main className="table-main">
         {resultsShown && room.result && <Results room={room} client={client} send={send} t={t} />}
-        {fresh && <OrderNotice room={room} client={client} t={t} />}
         <p className={`status-line ${myMove ? 'mine' : ''} ${cue?.id ? 'cue' : ''}`} role="status" data-testid="status">
           {room.phase === 'over'
             ? t('status.over')

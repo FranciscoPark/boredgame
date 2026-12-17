@@ -83,7 +83,7 @@ export default async function avalon(t) {
   t.check(new Set(Object.values(seat)).size === 3 && Object.values(seat).every((s) => s >= 0 && s < 5), `each friend has a seat in the drawn order (Ana ${seat.ana}, Bo ${seat.bo}, Cy ${seat.cy})`);
   const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
   t.check(strip.length === 5 && strip.every((id, i) => id === `table-seat-${i}`), `the seat strip lists the players in play order (${strip.join(', ')})`);
-  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the drawn play order');
+  t.check(!(await ana.page.$('[data-testid="order-notice"]')), 'no notice about the drawn order: the seat strip shows it');
   await t.shot(ana, 'avalon-night');
 
   // Cy drops during the role check. The others press Ready; the computer answers for Cy when the wait runs out.
