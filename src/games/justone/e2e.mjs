@@ -183,9 +183,12 @@ export default async function justone(t) {
       if (m.room.gameNo !== 1 || g.phase === 'reveal' || g.phase === 'done') continue;
       const word = words[g.history.length];
       if (!word) continue;
-      // Past cards are public (history); only the card in play can leak.
-      const text = JSON.stringify({ ...g, history: [] });
-      if (g.guesser === m.room.you && text.includes(`"${word}"`)) leaks.push(`${p.name} (guesser) saw "${word}" in ${g.phase}`);
+      // Past cards are public (history); only the card in play can leak. Match string values, not the JSON
+      // text: a card word can also be a field name ("history" is a card, and every view has a history key).
+      const { history: _past, ...rest } = g;
+      const values = new Set();
+      JSON.stringify(rest, (_k, v) => (typeof v === 'string' && values.add(v), v));
+      if (g.guesser === m.room.you && values.has(word)) leaks.push(`${p.name} (guesser) saw "${word}" in ${g.phase}`);
       if (g.phase === 'clue' && g.clues !== null) leaks.push(`${p.name} received clues while writing`);
       if (g.phase === 'clue') {
         const all = final.history[g.history.length]?.clues ?? [];
