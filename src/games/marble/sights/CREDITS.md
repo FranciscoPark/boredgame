@@ -46,13 +46,43 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | uio-4.webp | El Panecillo (엘 파네시요 언덕) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:El Panecillo, Quito, Ecuador, 2015-07-22, DD 183.JPG](https://commons.wikimedia.org/wiki/File:El_Panecillo,_Quito,_Ecuador,_2015-07-22,_DD_183.JPG) |
 | uio-5.webp | La Ronda Street (라 론다 거리) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Calle de la Ronda, Quito, Ecuador, 2015-07-22, DD 215.JPG](https://commons.wikimedia.org/wiki/File:Calle_de_la_Ronda,_Quito,_Ecuador,_2015-07-22,_DD_215.JPG) |
 
+## Tunis (TUN)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| tun-1.webp | Sidi Bou Said (시디 부 사이드) | Habib M'henni | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [File:Sidi Bou Said, Tunisia, 19 March 2018 DSC 8004.jpg](https://commons.wikimedia.org/wiki/File:Sidi_Bou_Said,_Tunisia,_19_March_2018_DSC_8004.jpg) |
+| tun-2.webp | Zitouna Mosque (지투나 모스크) | Z thomas | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Zitouna moschee 20260718 1.jpg](https://commons.wikimedia.org/wiki/File:Zitouna_moschee_20260718_1.jpg) |
+| tun-3.webp | Baths of Antoninus (안토니누스 목욕장) | Tunisia.with.my.eyes | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Thermes d'Antonin carthage.jpg](https://commons.wikimedia.org/wiki/File:Thermes_d%27Antonin_carthage.jpg) |
+| tun-4.webp | Medina of Tunis (튀니스 메디나) | IssamBarhoumi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Super moon over Medina of Tunis.jpg](https://commons.wikimedia.org/wiki/File:Super_moon_over_Medina_of_Tunis.jpg) |
+| tun-5.webp | Carthage Amphitheatre (카르타고 원형극장) | Skander zarrad | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Amphitheatre Carthage - vue ensemble.jpg](https://commons.wikimedia.org/wiki/File:Amphitheatre_Carthage_-_vue_ensemble.jpg) |
+
+## Bangkok (BKK)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| bkk-1.webp | Wat Arun (왓 아룬) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Templo Wat Arun, Bangkok, Tailandia, 2013-08-22, DD 34.jpg](https://commons.wikimedia.org/wiki/File:Templo_Wat_Arun,_Bangkok,_Tailandia,_2013-08-22,_DD_34.jpg) |
+| bkk-2.webp | Grand Palace (방콕 왕궁) | Supanut Arunoprayote | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [File:Phra Thinang Chakri Maha Prasat (II) BKK.jpg](https://commons.wikimedia.org/wiki/File:Phra_Thinang_Chakri_Maha_Prasat_(II)_BKK.jpg) |
+| bkk-3.webp | Wat Phra Kaew (왓 프라깨우) | Basile Morin | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:วัดพระศรีรัตนศาสดาราม วัดพระแก้ว กรุงเทพมหานคร - Wat Phra Kaew, Temple of Emerald Buddha, Bangkok, Thailand.jpg](https://commons.wikimedia.org/wiki/File:%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B8%A8%E0%B8%A3%E0%B8%B5%E0%B8%A3%E0%B8%B1%E0%B8%95%E0%B8%99%E0%B8%A8%E0%B8%B2%E0%B8%AA%E0%B8%94%E0%B8%B2%E0%B8%A3%E0%B8%B2%E0%B8%A1_%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B9%81%E0%B8%81%E0%B9%89%E0%B8%A7_%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E%E0%B8%A1%E0%B8%AB%E0%B8%B2%E0%B8%99%E0%B8%84%E0%B8%A3_-_Wat_Phra_Kaew,_Temple_of_Emerald_Buddha,_Bangkok,_Thailand.jpg) |
+| bkk-4.webp | Wat Benchamabophit (왓 벤차마보핏) | BerryJ | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:06-วัดเบญจมบพิตรดุสิตวนารามราชวรวิหาร.jpg](https://commons.wikimedia.org/wiki/File:06-%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B9%80%E0%B8%9A%E0%B8%8D%E0%B8%88%E0%B8%A1%E0%B8%9A%E0%B8%9E%E0%B8%B4%E0%B8%95%E0%B8%A3%E0%B8%94%E0%B8%B8%E0%B8%AA%E0%B8%B4%E0%B8%95%E0%B8%A7%E0%B8%99%E0%B8%B2%E0%B8%A3%E0%B8%B2%E0%B8%A1%E0%B8%A3%E0%B8%B2%E0%B8%8A%E0%B8%A7%E0%B8%A3%E0%B8%A7%E0%B8%B4%E0%B8%AB%E0%B8%B2%E0%B8%A3.jpg) |
+| bkk-5.webp | Wat Pho (왓 포) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Wat Pho, Bangkok, Tailandia, 2013-08-22, DD 06.jpg](https://commons.wikimedia.org/wiki/File:Wat_Pho,_Bangkok,_Tailandia,_2013-08-22,_DD_06.jpg) |
+
+## Cairo (CAI)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| cai-1.webp | Giza Pyramids (기자의 피라미드) | Ricardo Liberato | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [File:All Gizah Pyramids.jpg](https://commons.wikimedia.org/wiki/File:All_Gizah_Pyramids.jpg) |
+| cai-2.webp | Great Sphinx (기자의 대스핑크스) | Hesham Ebaid | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Sphinx with the third pyramid.jpg](https://commons.wikimedia.org/wiki/File:Sphinx_with_the_third_pyramid.jpg) |
+| cai-3.webp | Ibn Tulun Mosque (이븐 툴룬 모스크) | Berthold Werner | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [File:Kairo Ibn Tulun Moschee BW 5.jpg](https://commons.wikimedia.org/wiki/File:Kairo_Ibn_Tulun_Moschee_BW_5.jpg) |
+| cai-4.webp | Muhammad Ali Mosque (무함마드 알리 모스크) | kallerna | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Muhammad Ali Mosque 1.jpg](https://commons.wikimedia.org/wiki/File:Muhammad_Ali_Mosque_1.jpg) |
+| cai-5.webp | Al-Azhar Mosque (알아즈하르 모스크) | Ismaiel | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Azhar mosque.jpg](https://commons.wikimedia.org/wiki/File:Azhar_mosque.jpg) |
+
 ## Mumbai (BOM)
 
 | File | Sight | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
 | bom-1.webp | Gateway of India (인도 문) | iMahesh | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Panoramic view of Taj Palace Hotel and Taj Tower with the iconic Gateway of India in the background.jpg](https://commons.wikimedia.org/wiki/File:Panoramic_view_of_Taj_Palace_Hotel_and_Taj_Tower_with_the_iconic_Gateway_of_India_in_the_background.jpg) |
 | bom-2.webp | Chhatrapati Shivaji Terminus (차트라파티 시바지 터미너스) | Joe Ravi | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Chhatrapati Shivaji Terminus (Victoria Terminus).jpg](https://commons.wikimedia.org/wiki/File:Chhatrapati_Shivaji_Terminus_(Victoria_Terminus).jpg) |
-| bom-3.webp | Marine Drive (마린 드라이브) | Rajarshi MITRA from Mumbai, India | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [File:A beautiful evening at Marine Drive (8466627879).jpg](https://commons.wikimedia.org/wiki/File:A_beautiful_evening_at_Marine_Drive_(8466627879).jpg) |
+| bom-3.webp | Marine Drive (마린 드라이브) | Rajarshi Mitra | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [File:A beautiful evening at Marine Drive (8466627879).jpg](https://commons.wikimedia.org/wiki/File:A_beautiful_evening_at_Marine_Drive_(8466627879).jpg) |
 | bom-4.webp | Bandra–Worli Sea Link (반드라-워를리 시링크) | Mintu500px | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Bandra Worli Seal Link.jpg](https://commons.wikimedia.org/wiki/File:Bandra_Worli_Seal_Link.jpg) |
 | bom-5.webp | Haji Ali Dargah (하지 알리 다르가) | Pancholi | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Haji Ali Dargah in Mumbai.jpg](https://commons.wikimedia.org/wiki/File:Haji_Ali_Dargah_in_Mumbai.jpg) |
 
@@ -64,17 +94,57 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | opo-2.webp | São Bento Station (상벤투역) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Estación de tren São Bento, Oporto, Portugal, 2019-06-02, DD 05.jpg](https://commons.wikimedia.org/wiki/File:Estaci%C3%B3n_de_tren_S%C3%A3o_Bento,_Oporto,_Portugal,_2019-06-02,_DD_05.jpg) |
 | opo-3.webp | Clérigos Tower (클레리구스 탑) | Alvesgaspar | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Porto April 2019-1.jpg](https://commons.wikimedia.org/wiki/File:Porto_April_2019-1.jpg) |
 | opo-4.webp | Carmo Church (카르무 성당) | T meltzer | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Igreja do Carmo (Porto) 2.jpg](https://commons.wikimedia.org/wiki/File:Igreja_do_Carmo_(Porto)_2.jpg) |
-| opo-5.webp | Serra do Pilar Monastery (세hra 두 필라르 수도원) | Krzysztof Golik | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Mosteiro da Serra do Pilar (1).jpg](https://commons.wikimedia.org/wiki/File:Mosteiro_da_Serra_do_Pilar_(1).jpg) |
+| opo-5.webp | Serra do Pilar Monastery (세라 두 필라르 수도원) | Krzysztof Golik | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Mosteiro da Serra do Pilar (1).jpg](https://commons.wikimedia.org/wiki/File:Mosteiro_da_Serra_do_Pilar_(1).jpg) |
 
 ## Kraków (KRK)
 
 | File | Sight | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
 | krk-1.webp | Wawel Castle (바벨성) | Ingo Mehling | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Krakow - Wawel from Vistula - 4.jpg](https://commons.wikimedia.org/wiki/File:Krakow_-_Wawel_from_Vistula_-_4.jpg) |
-| krk-2.webp | Cloth Hall (수키엔니체 (직물회관)) | Jakub Hałun | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:20200516 Sukiennice w Krakowie 0909 9963.jpg](https://commons.wikimedia.org/wiki/File:20200516_Sukiennice_w_Krakowie_0909_9963.jpg) |
+| krk-2.webp | Cloth Hall (수키엔니체) | Jakub Hałun | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:20200516 Sukiennice w Krakowie 0909 9963.jpg](https://commons.wikimedia.org/wiki/File:20200516_Sukiennice_w_Krakowie_0909_9963.jpg) |
 | krk-3.webp | St. Mary's Basilica (성모 마리아 성당) | C messier | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Βασιλική Παναγίας, Κρακοβία 7986.jpg](https://commons.wikimedia.org/wiki/File:%CE%92%CE%B1%CF%83%CE%B9%CE%BB%CE%B9%CE%BA%CE%AE_%CE%A0%CE%B1%CE%BD%CE%B1%CE%B3%CE%AF%CE%B1%CF%82,_%CE%9A%CF%81%CE%B1%CE%BA%CE%BF%CE%B2%CE%AF%CE%B1_7986.jpg) |
 | krk-4.webp | Barbican (바르바칸) | Gswito | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Barbakan przed wschodem słońca.jpg](https://commons.wikimedia.org/wiki/File:Barbakan_przed_wschodem_s%C5%82o%C5%84ca.jpg) |
 | krk-5.webp | Wieliczka Salt Mine (비엘리치카 소금 광산) | Андрей Романенко | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Saint Kinga Chapel in Wieliczka Salt Mine.jpg](https://commons.wikimedia.org/wiki/File:Saint_Kinga_Chapel_in_Wieliczka_Salt_Mine.jpg) |
+
+## Riga (RIX)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| rix-1.webp | House of the Blackheads (검은 머리 전당) | Diliff | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:House of Blackheads and St. Peter's Church Tower, Riga, Latvia - Diliff.jpg](https://commons.wikimedia.org/wiki/File:House_of_Blackheads_and_St._Peter%27s_Church_Tower,_Riga,_Latvia_-_Diliff.jpg) |
+| rix-2.webp | Riga Castle (리가 성) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Castillo de Riga, Letonia, 2012-08-07, DD 05.JPG](https://commons.wikimedia.org/wiki/File:Castillo_de_Riga,_Letonia,_2012-08-07,_DD_05.JPG) |
+| rix-3.webp | View from St. Peter's Church (성 베드로 성당 전망대) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Vistas desde la iglesia de San Pedro, Riga, Letonia, 2012-08-07, DD 01.JPG](https://commons.wikimedia.org/wiki/File:Vistas_desde_la_iglesia_de_San_Pedro,_Riga,_Letonia,_2012-08-07,_DD_01.JPG) |
+| rix-4.webp | Art Nouveau on Alberta Street (알베르타 거리 아르누보 건축) | Mona | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Alberta tänav 13 Riia.jpg](https://commons.wikimedia.org/wiki/File:Alberta_t%C3%A4nav_13_Riia.jpg) |
+| rix-5.webp | Freedom Monument (자유 기념비) | Scotch Mist | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Freedom Monument Latvia 04.jpg](https://commons.wikimedia.org/wiki/File:Freedom_Monument_Latvia_04.jpg) |
+
+## Oslo (OSL)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| osl-1.webp | Oslo Opera House (오슬로 오페라 하우스) | Pierre Blaché | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Oslo Opera House - 2025.jpg](https://commons.wikimedia.org/wiki/File:Oslo_Opera_House_-_2025.jpg) |
+| osl-2.webp | Akershus Fortress (아케르스후스 요새) | Holger Uwe Schmitt | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:"Am Ufer des Oslofjords liegt die Festung Akershus" 01.jpg](https://commons.wikimedia.org/wiki/File:%22Am_Ufer_des_Oslofjords_liegt_die_Festung_Akershus%22_01.jpg) |
+| osl-3.webp | Holmenkollen Ski Jump (홀멘콜렌 스키 점프대) | Ralf Roletschek | [CC BY-SA 1.0 fi](https://creativecommons.org/licenses/by-sa/1.0/fi/deed.en) | [File:19-08-25-Oslo Holmenkollenbakken-RalfR.jpg](https://commons.wikimedia.org/wiki/File:19-08-25-Oslo_Holmenkollenbakken-RalfR.jpg) |
+| osl-4.webp | Oslo City Hall (오슬로 시청) | W. Bulach | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:00 7681 Oslo City Hall.jpg](https://commons.wikimedia.org/wiki/File:00_7681_Oslo_City_Hall.jpg) |
+| osl-5.webp | Royal Palace (노르웨이 왕궁) | Holger Uwe Schmitt | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:"Die Hauptresidenz der Könige von Norwegen". 02.jpg](https://commons.wikimedia.org/wiki/File:%22Die_Hauptresidenz_der_K%C3%B6nige_von_Norwegen%22._02.jpg) |
+
+## Dublin (DUB)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| dub-1.webp | Trinity College Library (트리니티 칼리지 도서관) | Diliff | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Long Room Interior, Trinity College Dublin, Ireland - Diliff.jpg](https://commons.wikimedia.org/wiki/File:Long_Room_Interior,_Trinity_College_Dublin,_Ireland_-_Diliff.jpg) |
+| dub-2.webp | St Patrick's Cathedral (성 패트릭 대성당) | Berthold Werner | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Ireland Dublin St. Patrick's Cathedral BW 2025-09-15 16-37-33.jpg](https://commons.wikimedia.org/wiki/File:Ireland_Dublin_St._Patrick%27s_Cathedral_BW_2025-09-15_16-37-33.jpg) |
+| dub-3.webp | St Stephen's Green (세인트 스티븐스 그린) | Dronepicr, edited by King of Hearts | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [File:Dublin Stephen's Green-44 edit.jpg](https://commons.wikimedia.org/wiki/File:Dublin_Stephen%27s_Green-44_edit.jpg) |
+| dub-4.webp | Cliffs of Moher (모허 절벽) | Berthold Werner | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Ireland Cliffs of Moher BW 2025-09-11 14-27-51.jpg](https://commons.wikimedia.org/wiki/File:Ireland_Cliffs_of_Moher_BW_2025-09-11_14-27-51.jpg) |
+| dub-5.webp | Kylemore Abbey (카일모어 수도원) | Berthold Werner | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Kylemore Abbey BW 2025-09-10 15-27-09.jpg](https://commons.wikimedia.org/wiki/File:Kylemore_Abbey_BW_2025-09-10_15-27-09.jpg) |
+
+## Vienna (VIE)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| vie-1.webp | Schönbrunn Palace (쇤브룬 궁전) | Thomas Wolf (www.foto-tw.de) | [CC BY-SA 3.0 de](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en) | [File:Schloss Schönbrunn Wien 2014 (Zuschnitt 1).jpg](https://commons.wikimedia.org/wiki/File:Schloss_Sch%C3%B6nbrunn_Wien_2014_(Zuschnitt_1).jpg) |
+| vie-2.webp | Vienna State Opera (빈 국립 오페라극장) | Granada | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:20180109 Vienna State Opera at blue hour 850 9387.jpg](https://commons.wikimedia.org/wiki/File:20180109_Vienna_State_Opera_at_blue_hour_850_9387.jpg) |
+| vie-3.webp | St. Stephen's Cathedral (성 슈테판 대성당) | Sharon Hahn Darlin | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [File:Stephansdom (St. Stephen's Cathedral), Wien (Vienna), Austria 🇦🇹.jpg](https://commons.wikimedia.org/wiki/File:Stephansdom_(St._Stephen%27s_Cathedral),_Wien_(Vienna),_Austria_%F0%9F%87%A6%F0%9F%87%B9.jpg) |
+| vie-4.webp | Belvedere Palace (벨베데레 궁전) | Ignaz Wiradi | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:6 of 15 - Belvedere Palace, Vienna - AUSTRIA.jpg](https://commons.wikimedia.org/wiki/File:6_of_15_-_Belvedere_Palace,_Vienna_-_AUSTRIA.jpg) |
+| vie-5.webp | Hofburg (호프부르크 궁전) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Monumento al emperador Francisco I y Amalienburg, Hofburg, Viena, Austria, 2020-01-31, DD 134-136 HDR.jpg](https://commons.wikimedia.org/wiki/File:Monumento_al_emperador_Francisco_I_y_Amalienburg,_Hofburg,_Viena,_Austria,_2020-01-31,_DD_134-136_HDR.jpg) |
 
 ## Montréal (YUL)
 
@@ -106,14 +176,74 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | mel-4.webp | Brighton Bathing Boxes (브라이턴 비치 배싱 박스) | Bernard Spragg | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Bathing Boxes Brighton .Aust. (8110487425).jpg](https://commons.wikimedia.org/wiki/File:Bathing_Boxes_Brighton_.Aust._(8110487425).jpg) |
 | mel-5.webp | Shrine of Remembrance (슈라인 오브 리멤브런스) | Bernard Gagnon | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Shrine of Remembrance, Melbourne.jpg](https://commons.wikimedia.org/wiki/File:Shrine_of_Remembrance,_Melbourne.jpg) |
 
+## Dubai (DXB)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| dxb-1.webp | Burj Khalifa (부르즈 할리파) | Tim Reckmann | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [File:Dubai Skyline mit Burj Khalifa (18241030269).jpg](https://commons.wikimedia.org/wiki/File:Dubai_Skyline_mit_Burj_Khalifa_(18241030269).jpg) |
+| dxb-2.webp | Burj Al Arab (부르즈 알아랍) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Madinat Jumeirah-Dubai3303.JPG](https://commons.wikimedia.org/wiki/File:Madinat_Jumeirah-Dubai3303.JPG) |
+| dxb-3.webp | Dubai Marina (두바이 마리나) | Norlando Pobre | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [File:Dubai Marina Skyline.jpg](https://commons.wikimedia.org/wiki/File:Dubai_Marina_Skyline.jpg) |
+| dxb-4.webp | Dubai Creek (두바이 크리크) | Phil6007 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Cityscape of Dubai Creek.jpg](https://commons.wikimedia.org/wiki/File:Cityscape_of_Dubai_Creek.jpg) |
+| dxb-5.webp | Dubai Desert (두바이 사막) | iMahesh | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Sunset captured on Dubai Dunes.jpg](https://commons.wikimedia.org/wiki/File:Sunset_captured_on_Dubai_Dunes.jpg) |
+
+## Toronto (YYZ)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| yyz-1.webp | CN Tower (CN 타워) | Scott Webb | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:CN Tower, Toronto, Canada (Unsplash DJ kOgH5u0o).jpg](https://commons.wikimedia.org/wiki/File:CN_Tower,_Toronto,_Canada_(Unsplash_DJ_kOgH5u0o).jpg) |
+| yyz-2.webp | Toronto Skyline (토론토 스카이라인) | Jchmrt | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Sunset Toronto Skyline Panorama Crop from Snake Island.jpg](https://commons.wikimedia.org/wiki/File:Sunset_Toronto_Skyline_Panorama_Crop_from_Snake_Island.jpg) |
+| yyz-3.webp | Nathan Phillips Square (네이선 필립스 광장) | Paolo Costa Baldi | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Nathan Phillips square - Toronto.jpg](https://commons.wikimedia.org/wiki/File:Nathan_Phillips_square_-_Toronto.jpg) |
+| yyz-4.webp | Ontario Place (온타리오 플레이스) | Maksim Sokolov | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Ontario Place.jpg](https://commons.wikimedia.org/wiki/File:Ontario_Place.jpg) |
+| yyz-5.webp | Casa Loma (카사 로마) | Ken Lund | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [File:Casa Loma, Toronto, Ontario (29969262336).jpg](https://commons.wikimedia.org/wiki/File:Casa_Loma,_Toronto,_Ontario_(29969262336).jpg) |
+
+## Barcelona (BCN)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| bcn-1.webp | Sagrada Família (사그라다 파밀리아) | Alvesgaspar | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Sagrada Familia March 2015-10a.jpg](https://commons.wikimedia.org/wiki/File:Sagrada_Familia_March_2015-10a.jpg) |
+| bcn-2.webp | Park Güell (구엘 공원) | Isiwal | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Barcelona Parc Güell el drac.jpg](https://commons.wikimedia.org/wiki/File:Barcelona_Parc_G%C3%BCell_el_drac.jpg) |
+| bcn-3.webp | Casa Batlló (카사 바트요) | José Luiz | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Exterior of Casa Batló - Barcelona 2014.jpg](https://commons.wikimedia.org/wiki/File:Exterior_of_Casa_Batl%C3%B3_-_Barcelona_2014.jpg) |
+| bcn-4.webp | Casa Milà (카사 밀라) | C messier | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Casa Milà 2877.jpg](https://commons.wikimedia.org/wiki/File:Casa_Mil%C3%A0_2877.jpg) |
+| bcn-5.webp | Palau de la Música (카탈루냐 음악당) | Tudoi61 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Palau de la Música Catalana-Palace of Catalan Music (Image 2).jpg](https://commons.wikimedia.org/wiki/File:Palau_de_la_M%C3%BAsica_Catalana-Palace_of_Catalan_Music_(Image_2).jpg) |
+
+## Mexico City (MEX)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| mex-1.webp | Teotihuacan (테오티우아칸) | Daniel Case | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Pyramid of the Sun, Teotihuacan, from path to parking lot.jpg](https://commons.wikimedia.org/wiki/File:Pyramid_of_the_Sun,_Teotihuacan,_from_path_to_parking_lot.jpg) |
+| mex-2.webp | Palacio de Bellas Artes (베야스아르테스 궁전) | Jeses | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5) | [File:Mexico City Palacio de bellas artes.jpg](https://commons.wikimedia.org/wiki/File:Mexico_City_Palacio_de_bellas_artes.jpg) |
+| mex-3.webp | Metropolitan Cathedral (멕시코시티 메트로폴리탄 대성당) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Catedral Metropolitana, México D.F., México, 2013-10-16, DD 86.JPG](https://commons.wikimedia.org/wiki/File:Catedral_Metropolitana,_M%C3%A9xico_D.F.,_M%C3%A9xico,_2013-10-16,_DD_86.JPG) |
+| mex-4.webp | Angel of Independence (독립 기념탑) | Carlos Valenzuela | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Angel de la independencia170409.jpg](https://commons.wikimedia.org/wiki/File:Angel_de_la_independencia170409.jpg) |
+| mex-5.webp | Palacio Postal (우체국 궁전) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Palacio Postal, México D.F., México, 2013-10-16, DD 59.JPG](https://commons.wikimedia.org/wiki/File:Palacio_Postal,_M%C3%A9xico_D.F.,_M%C3%A9xico,_2013-10-16,_DD_59.JPG) |
+
+## Munich (MUC)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| muc-1.webp | Marienplatz (마리엔 광장) | Martin Falbisoner | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Frauenkirche and Neues Rathaus Munich March 2013.JPG](https://commons.wikimedia.org/wiki/File:Frauenkirche_and_Neues_Rathaus_Munich_March_2013.JPG) |
+| muc-2.webp | Nymphenburg Palace (님펜부르크 궁전) | Richard Bartz (derivative by Crassic) | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5) | [File:Image-Schloss Nymphenburg Munich CC edit3.jpg](https://commons.wikimedia.org/wiki/File:Image-Schloss_Nymphenburg_Munich_CC_edit3.jpg) |
+| muc-3.webp | Munich Residenz (뮌헨 레지덴츠) | Jebulon | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Antiquarium Residenz Munich.jpg](https://commons.wikimedia.org/wiki/File:Antiquarium_Residenz_Munich.jpg) |
+| muc-4.webp | Olympiapark (올림피아파크) | Martin Falbisoner | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Olympiastadion at dusk.JPG](https://commons.wikimedia.org/wiki/File:Olympiastadion_at_dusk.JPG) |
+| muc-5.webp | Neuschwanstein Castle (노이슈반슈타인성) | Llez | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Neuschwanstein Castle 07.jpg](https://commons.wikimedia.org/wiki/File:Neuschwanstein_Castle_07.jpg) |
+
+## Zürich (ZRH)
+
+| File | Sight | Author | Licence | Source |
+| --- | --- | --- | --- | --- |
+| zrh-1.webp | Grossmünster (그로스뮌스터) | JoachimKohler-HB | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:"Turicum" ZSG-Schiff auf der Limmat vor dem Grossmünster (2013).jpg](https://commons.wikimedia.org/wiki/File:%22Turicum%22_ZSG-Schiff_auf_der_Limmat_vor_dem_Grossm%C3%BCnster_(2013).jpg) |
+| zrh-2.webp | Zürich Old Town (취리히 구시가지) | Thomas Wolf (foto-tw.de) | [CC BY-SA 3.0 de](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en) | [File:Altstadt Zürich 2015 (Zuschnitt).jpg](https://commons.wikimedia.org/wiki/File:Altstadt_Z%C3%BCrich_2015_(Zuschnitt).jpg) |
+| zrh-3.webp | Chapel Bridge, Lucerne (카펠교) | Roy Egloff | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:CH.LU.Luzern Kapellbrücke 01 16x9-R 16384x9216.jpg](https://commons.wikimedia.org/wiki/File:CH.LU.Luzern_Kapellbr%C3%BCcke_01_16x9-R_16384x9216.jpg) |
+| zrh-4.webp | Matterhorn (마터호른) | Liridon | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Matterhorn, March 2019 (01).jpg](https://commons.wikimedia.org/wiki/File:Matterhorn,_March_2019_(01).jpg) |
+| zrh-5.webp | Rhine Falls (라인 폭포) | Christian David | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Chutes du Rhin - Octobre 2021.jpg](https://commons.wikimedia.org/wiki/File:Chutes_du_Rhin_-_Octobre_2021.jpg) |
+
 ## Istanbul (IST)
 
 | File | Sight | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
 | ist-1.webp | Hagia Sophia (아야 소피아) | Arild Vågen | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Hagia Sophia Mars 2013.jpg](https://commons.wikimedia.org/wiki/File:Hagia_Sophia_Mars_2013.jpg) |
-| ist-2.webp | Blue Mosque (술탄 아흐메트 모스크) | Benh LIEU SONG (Flickr) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Blue Mosque Courtyard Dusk Wikimedia Commons.jpg](https://commons.wikimedia.org/wiki/File:Blue_Mosque_Courtyard_Dusk_Wikimedia_Commons.jpg) |
+| ist-2.webp | Blue Mosque (술탄 아흐메트 모스크) | Benh LIEU SONG | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Blue Mosque Courtyard Dusk Wikimedia Commons.jpg](https://commons.wikimedia.org/wiki/File:Blue_Mosque_Courtyard_Dusk_Wikimedia_Commons.jpg) |
 | ist-3.webp | Galata Tower (갈라타 탑) | Ahmetyi1maz | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Galata kulesi beyoğlu.jpg](https://commons.wikimedia.org/wiki/File:Galata_kulesi_beyo%C4%9Flu.jpg) |
-| ist-4.webp | Maiden's Tower (크즈 탑) | Hamdigumus | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Günbatımı ve Kız Kulesi.jpg](https://commons.wikimedia.org/wiki/File:G%C3%BCnbat%C4%B1m%C4%B1_ve_K%C4%B1z_Kulesi.jpg) |
+| ist-4.webp | Maiden's Tower (크즈 쿨레시) | Hamdigumus | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [File:Günbatımı ve Kız Kulesi.jpg](https://commons.wikimedia.org/wiki/File:G%C3%BCnbat%C4%B1m%C4%B1_ve_K%C4%B1z_Kulesi.jpg) |
 | ist-5.webp | Basilica Cistern (예레바탄 사라이) | Diego Delso | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Cisterna Basílica, Estambul, Turquía, 2024-09-28, DD 55-57 HDR.jpg](https://commons.wikimedia.org/wiki/File:Cisterna_Bas%C3%ADlica,_Estambul,_Turqu%C3%ADa,_2024-09-28,_DD_55-57_HDR.jpg) |
 
 ## Shanghai (SHA)
@@ -130,7 +260,7 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 
 | File | Sight | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
-| sfo-1.webp | Golden Gate Bridge (금문교) | Christian Mehlführer, User:Chmehl | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [File:GoldenGateBridge BakerBeach MC.jpg](https://commons.wikimedia.org/wiki/File:GoldenGateBridge_BakerBeach_MC.jpg) |
+| sfo-1.webp | Golden Gate Bridge (금문교) | Christian Mehlführer (Commons user Chmehl) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [File:GoldenGateBridge BakerBeach MC.jpg](https://commons.wikimedia.org/wiki/File:GoldenGateBridge_BakerBeach_MC.jpg) |
 | sfo-2.webp | Painted Ladies (페인티드 레이디스) | King of Hearts | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Painted Ladies San Francisco January 2013 panorama 2.jpg](https://commons.wikimedia.org/wiki/File:Painted_Ladies_San_Francisco_January_2013_panorama_2.jpg) |
 | sfo-3.webp | Palace of Fine Arts (팰리스 오브 파인 아츠) | Rhododendrites | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Palace of Fine Arts (16794p).jpg](https://commons.wikimedia.org/wiki/File:Palace_of_Fine_Arts_(16794p).jpg) |
 | sfo-4.webp | Alcatraz Island (앨커트래즈섬) | Dietmar Rabich | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:San Francisco (CA, USA), Alcatraz -- 2012 -- 4193.jpg](https://commons.wikimedia.org/wiki/File:San_Francisco_(CA,_USA),_Alcatraz_--_2012_--_4193.jpg) |
@@ -140,7 +270,7 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 
 | File | Sight | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
-| hkg-1.webp | Victoria Peak (빅토리아 피크) | Benh LIEU SONG (Flickr) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Hong Kong Harbour Night 2019-06-11.jpg](https://commons.wikimedia.org/wiki/File:Hong_Kong_Harbour_Night_2019-06-11.jpg) |
+| hkg-1.webp | Victoria Peak (빅토리아 피크) | Benh LIEU SONG | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Hong Kong Harbour Night 2019-06-11.jpg](https://commons.wikimedia.org/wiki/File:Hong_Kong_Harbour_Night_2019-06-11.jpg) |
 | hkg-2.webp | Tian Tan Buddha (톈탄 대불) | Béria Lima de Rodríguez | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Tian Tan Buddha by Beria.jpg](https://commons.wikimedia.org/wiki/File:Tian_Tan_Buddha_by_Beria.jpg) |
 | hkg-3.webp | Victoria Harbour (빅토리아 항) | Arne Müseler | [CC BY-SA 3.0 de](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en) | [File:Duck ling ship hong kong.jpg](https://commons.wikimedia.org/wiki/File:Duck_ling_ship_hong_kong.jpg) |
 | hkg-4.webp | Tsim Sha Tsui (침사추이) | Diego Delso | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [File:Vista del Puerto de Victoria desde Sky100, Hong Kong, 2013-08-09, DD 10.JPG](https://commons.wikimedia.org/wiki/File:Vista_del_Puerto_de_Victoria_desde_Sky100,_Hong_Kong,_2013-08-09,_DD_10.JPG) |
@@ -151,7 +281,7 @@ adaptations of the originals and carry the same licence (for CC BY-SA files, CC 
 | File | Sight | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
 | sel-1.webp | Gyeongbokgung Palace (경복궁) | Frank Schulenburg | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Gyeonghoeru (Royal Banquet Hall) at Gyeongbokgung Palace, Seoul.jpg](https://commons.wikimedia.org/wiki/File:Gyeonghoeru_(Royal_Banquet_Hall)_at_Gyeongbokgung_Palace,_Seoul.jpg) |
-| sel-2.webp | N Seoul Tower (N서울타워) | Eugene Lim from Hong Kong | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [File:N Seoul Tower (13952097192).jpg](https://commons.wikimedia.org/wiki/File:N_Seoul_Tower_(13952097192).jpg) |
+| sel-2.webp | N Seoul Tower (N서울타워) | Eugene Lim | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [File:N Seoul Tower (13952097192).jpg](https://commons.wikimedia.org/wiki/File:N_Seoul_Tower_(13952097192).jpg) |
 | sel-3.webp | Lotte World Tower (롯데월드타워) | kallerna | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Lotte World day view 5.jpg](https://commons.wikimedia.org/wiki/File:Lotte_World_day_view_5.jpg) |
 | sel-4.webp | Bukchon Hanok Village (북촌 한옥마을) | Basile Morin | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Bukchon-ro 11-gil street with hanok houses at blue hour in Bukchon Hanok Village Seoul.jpg](https://commons.wikimedia.org/wiki/File:Bukchon-ro_11-gil_street_with_hanok_houses_at_blue_hour_in_Bukchon_Hanok_Village_Seoul.jpg) |
 | sel-5.webp | Changdeokgung Palace (창덕궁) | kallerna | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [File:Changdeokgung Seoul 3.jpg](https://commons.wikimedia.org/wiki/File:Changdeokgung_Seoul_3.jpg) |
