@@ -211,7 +211,7 @@ Open the pull request as a **draft**. Before you mark it ready:
 - [ ] the engine enforces every rule; the rules were confirmed against a reliable source; variants are written down
 - [ ] a player only ever receives what they may see (unit test and e2e frame check); a spectator only the public view, and the screen draws it without a "my" area
 - [ ] `npm run build` and `npm test` pass; the simulation passes 500 games in the test and 5000 from the command line
-- [ ] `npm run e2e -- <id>` passes: a full multi-browser game with a disconnect
+- [ ] `npm run e2e -- shell <id>` passes: the shell checks and a full multi-browser game with a disconnect
 - [ ] the rulebook has every required section in Korean and English, in your own words, with an example and the controls
 - [ ] every word on screen is translated; no literal colour or font; the Hallmark check passes in all three themes
 - [ ] no shared file was edited (or the coordinator agreed to it first)
