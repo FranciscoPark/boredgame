@@ -15,7 +15,8 @@ import messenger from './e2e/messenger.mjs';
 import spectators from './e2e/spectator.mjs';
 import turnCue from './e2e/turncue.mjs';
 
-const args = process.argv.slice(2);
+// `--parallel 3` works like `--parallel=3`.
+const args = process.argv.slice(2).flatMap((a, i, all) => (/^\d+$/.test(a) && all[i - 1] === '--parallel' ? [] : a === '--parallel' && /^\d+$/.test(all[i + 1] ?? '') ? [`--parallel=${all[i + 1]}`] : [a]));
 const named = args.filter((a) => !a.startsWith('--'));
 const unknown = named.filter((g) => !groups().includes(g));
 if (unknown.length) {

@@ -29,9 +29,12 @@ export async function runParallel(selected, jobsArg) {
   const queue = [...selected].sort((a, b) => rank(a) - rank(b));
   const given = new Set();
   let next = Number(process.env.E2E_PORT) || 5188;
-  async function port() {
-    for (; ; next++) if (!RESERVED.has(next) && !given.has(next) && (await free(next))) return given.add(next), next++;
-  }
+  let lock = Promise.resolve();
+  // One caller at a time, so two groups never get the same port or one that was not checked.
+  const port = () =>
+    (lock = lock.then(async () => {
+      for (; ; next++) if (!RESERVED.has(next) && !given.has(next) && (await free(next))) return given.add(next), next++;
+    }));
 
   console.log(`Browser checks: ${queue.length} groups, ${jobs} at a time (${queue.join(', ')})`);
   const started = Date.now();
