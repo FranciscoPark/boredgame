@@ -1,26 +1,38 @@
 /**
- * Browser checks: the shared shell (main page, rulebook, themes, languages) and then each game's own
- * full-game check (src/games/<id>/e2e.mjs), against one real host.
- *   npm run build && npm run e2e              every game that has an e2e.mjs
- *   npm run build && npm run e2e -- <id>      the shell checks and that game only
+ * Browser checks: the shared shell (main page, rulebook, themes, languages, spectators, messenger, turn cue)
+ * and each game's own full-game check (src/games/<id>/e2e.mjs), against a real host.
+ *   npm run build && npm run e2e                      every group, one after another, on one host
+ *   npm run build && npm run e2e -- <group>...        only those groups: a game id, or `shell`
+ *   npm run build && npm run e2e -- --parallel[=N]    every group (or the named ones) in its own process,
+ *                                                     host and Chrome, N at a time (scripts/e2e/parallel.mjs)
+ * The host listens on E2E_PORT (default 5188); parallel runs count up from it.
  * Expects Google Chrome installed. Screenshots go to ./screenshots/e2e-*.png
  */
-import { existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { gameGroups, gamesDir, groups } from './e2e/groups.mjs';
 import { makeContext, startHost } from './e2e/lib.mjs';
 import fit, { fitGames } from './e2e/fit.mjs';
 import messenger from './e2e/messenger.mjs';
 import spectators from './e2e/spectator.mjs';
 import turnCue from './e2e/turncue.mjs';
 
-const only = process.argv[2];
-const PORT = Number(process.env.E2E_PORT) || 5188;
-const gamesDir = new URL('../src/games/', import.meta.url).pathname;
-const games = readdirSync(gamesDir).filter((id) => !id.startsWith('.') && existsSync(`${gamesDir}${id}/e2e.mjs`) && (!only || id === only));
-if (only && !games.length) {
-  console.error(`No src/games/${only}/e2e.mjs`);
+// `--parallel 3` works like `--parallel=3`.
+const args = process.argv.slice(2).flatMap((a, i, all) => (/^\d+$/.test(a) && all[i - 1] === '--parallel' ? [] : a === '--parallel' && /^\d+$/.test(all[i + 1] ?? '') ? [`--parallel=${all[i + 1]}`] : [a]));
+const named = args.filter((a) => !a.startsWith('--'));
+const unknown = named.filter((g) => !groups().includes(g));
+if (unknown.length) {
+  console.error(`No such group: ${unknown.join(', ')} (groups: ${groups().join(', ')}; a game needs src/games/<id>/e2e.mjs)`);
   process.exit(2);
 }
+const selected = named.length ? named : groups();
+const parallel = args.find((a) => a === '--parallel' || a.startsWith('--parallel='));
+if (parallel) {
+  const { runParallel } = await import('./e2e/parallel.mjs');
+  process.exit(await runParallel(selected, parallel.split('=')[1]));
+}
+const shell = selected.includes('shell');
+const games = gameGroups().filter((id) => selected.includes(id));
+const PORT = Number(process.env.E2E_PORT) || 5188;
 
 const host = await startHost({ port: PORT });
 const t = await makeContext({ base: host.base, headless: process.env.HEADED !== '1' });
@@ -31,7 +43,7 @@ process.on('unhandledRejection', async (e) => {
 });
 
 /* ---------------------------------------------------------------- the shell */
-{
+if (shell) {
   // A first-time visitor whose browser asks for English still gets Korean: Korean is the default.
   const p = await t.player('Visitor', { fresh: true });
   const { page } = p;
@@ -145,13 +157,13 @@ process.on('unhandledRejection', async (e) => {
 }
 
 /* ---------------------------------------------------------------- spectators (shell, on the dev sample) */
-await spectators(t).catch((e) => t.check(false, `spectators: e2e threw ${e.stack ?? e}`));
+if (shell) await spectators(t).catch((e) => t.check(false, `spectators: e2e threw ${e.stack ?? e}`));
 
 /* ---------------------------------------------------------------- the 1-to-1 messenger (shell, on the dev sample) */
-await messenger(t).catch((e) => t.check(false, `messenger: e2e threw ${e.stack ?? e}`));
+if (shell) await messenger(t).catch((e) => t.check(false, `messenger: e2e threw ${e.stack ?? e}`));
 
 /* ---------------------------------------------------------------- the your-turn cue (shell, on No Thanks) */
-await turnCue(t).catch((e) => t.check(false, `your-turn cue: e2e threw ${e.stack ?? e}`));
+if (shell) await turnCue(t).catch((e) => t.check(false, `your-turn cue: e2e threw ${e.stack ?? e}`));
 
 /* ---------------------------------------------------------------- the play screen fits the window (each game, every must-fit size) */
 console.log('\n== fit ==');

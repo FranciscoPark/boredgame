@@ -102,7 +102,7 @@ A game's folder is its registration: the server finds `src/games/*/engine.ts` an
 | `npm run build` | Type-check the engines, the app and the server, and bundle the app into `dist/` |
 | `npm test` | Unit and integration tests (Vitest): the shared contract, the simulation tool, the room server, the game folders, each game's rules and simulation |
 | `npm run simulate -- <id> [games]` | Plays that game to the end many times with random legal moves, looking for stuck states, rule violations and state mutation |
-| `npm run e2e [-- <id>]` | After `npm run build`: checks the main page, themes, languages, rulebooks and spectators in Google Chrome, then plays each game to the end with several browsers |
+| `npm run e2e [-- <id>/shell] [-- --parallel]` | After `npm run build`: checks the main page, themes, languages, rulebooks and spectators in Google Chrome (`shell`), then plays each game to the end with several browsers. `--parallel` runs the groups at once, each with its own host and Chrome (ports count up from `E2E_PORT`) |
 | `node scripts/screens.mjs` | Screenshots of the main page, lobby, table, results and rulebook in all three themes (`SHOT_LANG=en`) |
 | `npm run dev` | A hot-reloading client; run `PORT=5274 npm run serve` in another terminal for rooms |
 

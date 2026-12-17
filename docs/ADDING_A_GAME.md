@@ -169,12 +169,12 @@ If you think you need a new token, ask (section 2). Do not add one.
 ```sh
 npm test                          # every unit test, including yours
 npm run simulate -- <id> 2000     # random-play simulation from the command line
-npm run build && npm run e2e -- <id>    # the shell checks and your full browser game (needs Google Chrome)
+npm run build && npm run e2e -- shell <id>    # the shell checks and your full browser game (needs Google Chrome)
 ```
 
 **Engine unit tests** (`__tests__/engine.test.ts`): the deck or board (counts and values), setup for the smallest and largest table, every rule including the edge cases (ties, the last card, a forced choice, the end condition), illegal moves refused with the right code, `result()` ranking and ties, `options.sanitize`, and privacy (other seats' views and the spectator view, `view(state, -1)`, do not contain the secret).
 
-**Simulation** (`__tests__/sim.test.ts`): `simulate(engine, { games: 500 })` must return no errors and finish every game. It plays full games at every player count with random legal moves and your `bot()`, and checks after every step: no exception, never stuck, legal moves accepted, junk and out-of-turn moves refused, no state mutation, every view builds, the spectator view shows nothing a seat cannot see, the state survives JSON, your `check()` holds, the result ranks every seat. Give the engine `legalActions` and `check` so the simulation can find more. Run `npm run simulate -- <id> 5000` once before you open the pull request.
+**Simulation** (`__tests__/sim.test.ts`): `simulate(engine, { games: 500 })` must return no errors and finish every game. It plays full games at every player count with random legal moves and your `bot()`, and checks after every step: no exception, never stuck, legal moves accepted, junk and out-of-turn moves refused, no state mutation, every view builds, the spectator view shows nothing a seat cannot see, the state survives JSON, your `check()` holds, the result ranks every seat. A simulation that takes more than about ten seconds is split into `sim-1.test.ts`, `sim-2.test.ts`, … over one shared `sim.ts` (`simSlice` gives each part its game numbers and seed), so the parts run on separate workers. Give the engine `legalActions` and `check` so the simulation can find more. Run `npm run simulate -- <id> 5000` once before you open the pull request.
 
 **Browser e2e** (`e2e.mjs`): a full game with at least three browser players (separate browser contexts) plus computer players if the game allows, using the helpers in `scripts/e2e/lib.mjs` (`t.player`, `t.openRoom`, `t.joinByLink`, `t.joinByCode`, `t.lastRoom`, `t.check`, `t.shot`). It must: open the room from the main page; play to the results through the real UI (clicking cards and buttons, not sending messages); check on the WebSocket frames that no browser received another player's secret; drop one player mid-game and see the game continue (away badge, the computer moves for them after `BOREDGAME_AWAY_SEC`, which the e2e host sets to 3) and the player come back to the same seat; check the results; and end with no page errors. Copy `src/games/highcard/e2e.mjs`.
 
@@ -211,7 +211,7 @@ Open the pull request as a **draft**. Before you mark it ready:
 - [ ] the engine enforces every rule; the rules were confirmed against a reliable source; variants are written down
 - [ ] a player only ever receives what they may see (unit test and e2e frame check); a spectator only the public view, and the screen draws it without a "my" area
 - [ ] `npm run build` and `npm test` pass; the simulation passes 500 games in the test and 5000 from the command line
-- [ ] `npm run e2e -- <id>` passes: a full multi-browser game with a disconnect
+- [ ] `npm run e2e -- shell <id>` passes: the shell checks and a full multi-browser game with a disconnect
 - [ ] the rulebook has every required section in Korean and English, in your own words, with an example and the controls
 - [ ] every word on screen is translated; no literal colour or font; the Hallmark check passes in all three themes
 - [ ] no shared file was edited (or the coordinator agreed to it first)

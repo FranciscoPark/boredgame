@@ -102,7 +102,7 @@ docs/           ADDING_A_GAME.md(게임 추가 계약), 스크린숏
 | `npm run build` | 엔진, 앱, 서버의 타입을 확인하고 앱을 `dist/`로 묶음 |
 | `npm test` | 단위 테스트와 통합 테스트(Vitest): 공통 계약, 시뮬레이션 도구, 방 서버, 게임 폴더, 각 게임의 규칙과 시뮬레이션 |
 | `npm run simulate -- <id> [판 수]` | 그 게임을 무작위 합법 수로 여러 판 끝까지 두며 멈춤, 규칙 위반, 상태 변조를 찾음 |
-| `npm run e2e [-- <id>]` | `npm run build` 뒤에: Google Chrome으로 첫 화면, 테마, 언어, 규칙서, 구경하기를 확인하고 각 게임을 브라우저 여럿이 끝까지 둠 |
+| `npm run e2e [-- <id>/shell] [-- --parallel]` | `npm run build` 뒤에: Google Chrome으로 첫 화면, 테마, 언어, 규칙서, 구경하기를 확인하고(`shell`) 각 게임을 브라우저 여럿이 끝까지 둠. `--parallel`은 묶음마다 서버와 Chrome을 따로 띄워 동시에 돌림(`E2E_PORT`부터 포트를 셈) |
 | `node scripts/screens.mjs` | 세 테마의 첫 화면, 대기실, 테이블, 결과, 규칙서 스크린숏(`SHOT_LANG=en`) |
 | `npm run dev` | 화면만 바로 고침되는 개발 서버. 다른 터미널에서 `PORT=5274 npm run serve`를 켜 두면 방도 됨 |
 
