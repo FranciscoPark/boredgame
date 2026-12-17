@@ -29,8 +29,10 @@
  *  - Owing more than you have: raise money, then pay. If even selling
  *    everything cannot cover it you are bankrupt: everything is sold to the
  *    bank, the creditor gets what that raises, your cities return to the bank.
- *  - The game ends when one player is left, or after the host's round limit
- *    (richest total worth wins).
+ *  - The game ends as soon as one player goes bankrupt (that player is last, the
+ *    rest by total worth), or after the host's round limit (richest total worth
+ *    wins). The host may switch the first rule off: play then goes on until one
+ *    player is left.
  */
 import { type GameEngine, type GameResult, type Standing, err, ok } from '../../core/engine.ts';
 import { randomInt, shuffle } from '../../core/random.ts';
@@ -70,6 +72,8 @@ import {
 export interface Options {
   /** Rounds before the richest player wins; 0 = play until one player is left. */
   rounds: number;
+  /** The first bankruptcy ends the game. Absent counts as on (the default for a new room); off plays on until one player is left. */
+  bankruptEnds?: boolean;
 }
 export const ROUND_OPTIONS = [10, 20, 30, 0];
 
@@ -161,8 +165,10 @@ export interface State {
   seq: number;
   /** The last golden key drawn (public). */
   card: { id: number; seat: number; n: number } | null;
-  /** Why the game ended. */
-  end: 'last' | 'rounds' | null;
+  /** Why the game ended: one player left, the round limit, or (with bankruptEnds) the first bankruptcy. */
+  end: 'last' | 'rounds' | 'bankrupt' | null;
+  /** The first bankruptcy ends the game. Absent in a game saved before the option: it plays on, as it did. */
+  bankruptEnds?: boolean;
   /** Kept golden key cards per seat (the island pass is in passHolder). Public. */
   hands: number[][];
   /** Cities whose toll is doubled by a festival card until their owner's next turn. */
@@ -228,6 +234,7 @@ export interface View {
   log: Ev[];
   card: State['card'];
   end: State['end'];
+  bankruptEnds: boolean;
   hands: number[][];
   festival: Festival[];
   pick: CardPick | null;
@@ -326,7 +333,7 @@ const owedBy = (s: State, seat: number) => s.debts.filter((d) => d.from === seat
 
 /* ------------------------------------------------------------ turn flow */
 
-function over(s: State, why: 'last' | 'rounds') {
+function over(s: State, why: NonNullable<State['end']>) {
   s.phase = 'over';
   s.end = why;
   s.debts = [];
@@ -543,8 +550,8 @@ function goBankrupt(s: State, seat: number): State {
   s.island[seat] = -1;
   s.tour[seat] = false;
   log(s, { k: 'bankrupt', s: seat });
-  if (alive(s).length <= 1) {
-    over(s, 'last');
+  if (s.bankruptEnds || alive(s).length <= 1) {
+    over(s, s.bankruptEnds ? 'bankrupt' : 'last');
     return s;
   }
   return settle(s);
@@ -588,10 +595,12 @@ const engine: GameEngine<State, Action, View, Options> = {
   minPlayers: 2,
   maxPlayers: 6,
   options: {
-    defaults: { rounds: 20 },
+    defaults: { rounds: 20, bankruptEnds: true },
     sanitize: (raw, prev) => {
-      const r = (raw as Partial<Options> | null)?.rounds;
-      return { rounds: typeof r === 'number' && ROUND_OPTIONS.includes(r) ? r : prev.rounds };
+      const o = raw as Partial<Options> | null;
+      const r = o?.rounds;
+      const b = o?.bankruptEnds;
+      return { rounds: typeof r === 'number' && ROUND_OPTIONS.includes(r) ? r : prev.rounds, bankruptEnds: typeof b === 'boolean' ? b : prev.bankruptEnds !== false };
     },
   },
 
@@ -629,6 +638,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       seq: 0,
       card: null,
       end: null,
+      bankruptEnds: options.bankruptEnds !== false,
       hands: players.map(() => []),
       festival: [],
       pick: null,
@@ -838,6 +848,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       log: s.log.map((e) => ({ ...e })),
       card: s.card ? { ...s.card } : null,
       end: s.end,
+      bankruptEnds: !!s.bankruptEnds,
       hands: s.hands.map((h) => [...h]),
       festival: s.festival.map((f) => ({ ...f })),
       pick: s.pick ? { ...s.pick, options: [...s.pick.options] } : null,
@@ -926,7 +937,9 @@ const engine: GameEngine<State, Action, View, Options> = {
     const standings: Standing[] = seats
       .map((i) => ({ seat: i, score: worth[i], rank: 1 + seats.filter((j) => better(j, i)).length, ...(s.out[i] ? { note: 'bankrupt' } : {}) }))
       .sort((a, b) => a.rank - b.rank || a.seat - b.seat);
-    return { standings, scoreLabel: 'marble.score' };
+    // The first bankruptcy ended it: say whose, under the heading.
+    const broke = s.outOrder[s.outOrder.length - 1];
+    return { standings, scoreLabel: 'marble.score', ...(s.end === 'bankrupt' ? { reason: { key: 'marble.why.bankrupt', params: { name: s.names[broke] } } } : {}) };
   },
 
   check(s) {
@@ -964,7 +977,9 @@ const engine: GameEngine<State, Action, View, Options> = {
     if (s.phase !== 'over') {
       if (s.out[s.current]) return 'a bankrupt player has the turn';
       if (s.out.filter((o) => !o).length < 2) return 'one player left but the game goes on';
+      if (s.bankruptEnds && s.outOrder.length) return 'a player went bankrupt but the game goes on';
     }
+    if (s.end === 'bankrupt' && (!s.bankruptEnds || s.outOrder.length !== 1)) return 'ended on a bankruptcy without the rule, or after more than one';
     if (s.trades > TRADES_PER_TURN) return 'too many offers this turn';
     return checkCards(s);
   },

@@ -79,6 +79,8 @@ export interface GameResult {
   scoreLabel?: string;
   /** A team or cooperative ending, for the results heading. Absent: rank 1 is the winner (or the tied winners). */
   outcome?: GameOutcome;
+  /** One line under the heading saying why the game ended (e.g. who went bankrupt): a translation key (game dictionary) and its params. */
+  reason?: { key: string; params?: Record<string, string | number> };
 }
 
 /** Host settings for one game in the lobby. `sanitize` turns untrusted input into valid options. */

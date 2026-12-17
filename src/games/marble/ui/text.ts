@@ -30,7 +30,12 @@ export const text: GameText = {
     'marble.opt.rounds': 'Game length',
     'marble.opt.r': '{n} rounds',
     'marble.opt.none': 'To the last',
-    'marble.opt.hint': 'With a limit, the richest player wins when it runs out. To the last plays until one player is left (about 90 minutes).',
+    'marble.opt.hint': 'With a limit, the richest player wins when it runs out (unless a bankruptcy ends the game first). To the last has no round limit.',
+    'marble.opt.broke': 'When someone goes bankrupt',
+    'marble.opt.brokeEnds': 'The game ends',
+    'marble.opt.brokeOn': 'Play on',
+    'marble.opt.brokeHint': 'The game ends: whoever goes bankrupt first is last, the others rank by total worth. Play on: the game goes on until one player is left or the rounds run out (to the last player takes about 90 minutes).',
+    'marble.why.bankrupt': '{name} went bankrupt, so the game ended there.',
 
     // spaces
     'marble.space.start': 'Start',
@@ -421,7 +426,12 @@ export const text: GameText = {
     'marble.opt.rounds': '게임 길이',
     'marble.opt.r': '{n}바퀴',
     'marble.opt.none': '끝까지',
-    'marble.opt.hint': '바퀴 수를 정하면 끝났을 때 가장 부자인 사람이 이겨요. 끝까지는 한 명만 남을 때까지 해요 (90분쯤).',
+    'marble.opt.hint': '바퀴 수를 정하면 끝났을 때 가장 부자인 사람이 이겨요 (그 전에 파산으로 끝나지 않으면). 끝까지는 바퀴 수 제한이 없어요.',
+    'marble.opt.broke': '누가 파산하면',
+    'marble.opt.brokeEnds': '바로 끝',
+    'marble.opt.brokeOn': '계속하기',
+    'marble.opt.brokeHint': '바로 끝: 먼저 파산한 사람이 꼴찌, 나머지는 총자산 순이에요. 계속하기: 한 명만 남거나 바퀴 수가 다 찰 때까지 해요 (한 명 남을 때까지는 90분쯤).',
+    'marble.why.bankrupt': '{name} 님이 파산해서 게임이 끝났어요.',
 
     'marble.space.start': '출발',
     'marble.space.key': '황금열쇠',

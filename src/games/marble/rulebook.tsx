@@ -60,7 +60,7 @@ function KeyList({ lang }: { lang: 'ko' | 'en' }) {
 /** World trader rulebook: our own words, matching engine.ts rule for rule. */
 export const rulebook: Rulebook = {
   ko: {
-    summary: '주사위를 굴려 세계 도시를 사고, 건물을 올려 통행료를 받아요. 마지막까지 파산하지 않은 사람, 또는 정한 바퀴가 끝났을 때 총자산이 가장 많은 사람이 이겨요.',
+    summary: '주사위를 굴려 세계 도시를 사고, 건물을 올려 통행료를 받아요. 누군가 파산하거나 정한 바퀴가 끝나면 게임이 끝나고, 총자산이 가장 많은 사람이 이겨요.',
     sections: [
       {
         id: 'setup',
@@ -73,6 +73,7 @@ export const rulebook: Rulebook = {
             </li>
             <li>황금열쇠 {CARDS.length}장을 섞어 쌓아 둬요. 순서는 아무도 몰라요.</li>
             <li>방장은 게임 길이를 정해요: 10, 20, 30바퀴, 또는 끝까지. 다섯 명이면 20바퀴가 한 시간쯤이에요.</li>
+            <li>방장은 누가 파산했을 때를 정해요: 바로 끝(기본) 또는 계속하기 (한 명만 남을 때까지).</li>
           </ul>
         ),
       },
@@ -197,7 +198,8 @@ export const rulebook: Rulebook = {
         title: '끝과 승리',
         body: (
           <ul>
-            <li>한 명만 남으면 그 사람이 이겨요.</li>
+            <li>누군가 파산하면 게임이 바로 끝나요. 파산한 사람이 꼴찌이고, 나머지는 총자산 순이에요. 결과 화면에 누가 파산해서 끝났는지 나와요.</li>
+            <li>방장이 &lsquo;계속하기&rsquo;를 골랐다면 파산한 사람만 빠지고 게임이 계속돼요. 한 명만 남으면 그 사람이 이겨요.</li>
             <li>바퀴 수를 정했다면 마지막 바퀴가 끝날 때 멈추고, 총자산이 가장 많은 사람이 이겨요. 총자산 = 현금 + 도시 땅값 (저당이면 절반) + 지은 건물 값.</li>
             <li>순위: 남은 사람들은 총자산 순, 파산한 사람들은 늦게 파산할수록 위예요. 총자산이 같으면 같은 순위예요.</li>
             <li>끝까지 하는 게임도 {SAFETY_ROUNDS}바퀴가 되면 같은 방법으로 끝나요.</li>
@@ -245,7 +247,7 @@ export const rulebook: Rulebook = {
     ],
   },
   en: {
-    summary: 'Roll around the world, buy cities, build on them and collect tolls. The last player still solvent wins, or, with a round limit, the richest player when it runs out.',
+    summary: 'Roll around the world, buy cities, build on them and collect tolls. The game ends when someone goes bankrupt or the round limit runs out, and the richest player wins.',
     sections: [
       {
         id: 'setup',
@@ -258,7 +260,8 @@ export const rulebook: Rulebook = {
               travel tax spaces. Prices rise the further you go from Start; Seoul is the dearest city.
             </li>
             <li>The {CARDS.length} golden key cards are shuffled into a face-down pile. Nobody knows the order.</li>
-            <li>The host picks the length: 10, 20 or 30 rounds, or to the last player. With five players 20 rounds take about an hour.</li>
+            <li>The host picks the length: 10, 20 or 30 rounds, or no limit. With five players 20 rounds take about an hour.</li>
+            <li>The host also picks what a bankruptcy does: the game ends (the default) or play on (until one player is left).</li>
           </ul>
         ),
       },
@@ -383,7 +386,8 @@ export const rulebook: Rulebook = {
         title: 'The end and the winner',
         body: (
           <ul>
-            <li>When only one player is left, they win.</li>
+            <li>The first bankruptcy ends the game at once. The bankrupt player is last; the others are placed by total worth. The results screen says who went bankrupt.</li>
+            <li>If the host chose to play on, a bankrupt player just drops out and play continues. When only one player is left, they win.</li>
             <li>With a round limit, the game stops at the end of the last round and the highest total worth wins. Total worth = cash + city prices (half for a mortgaged one) + what was paid for buildings.</li>
             <li>Places: players still in by total worth, then bankrupt players, the later to fall placed higher. Equal worth shares the place.</li>
             <li>A game to the last also stops this way after {SAFETY_ROUNDS} rounds.</li>
