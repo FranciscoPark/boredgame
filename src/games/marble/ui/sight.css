@@ -17,7 +17,7 @@
   width: min(64cqi, 420px);
   max-height: 100%;
   margin: 0;
-  padding: clamp(5px, 1.4cqi, 9px) clamp(5px, 1.4cqi, 9px) clamp(4px, 1cqi, 8px);
+  padding: clamp(4px, 1.4cqi, 8px) clamp(4px, 1.4cqi, 8px) clamp(4px, 1cqi, 8px);
   border-radius: calc(var(--radius-card, 12px) * 0.8);
   background: var(--color-card);
   color: var(--color-ink);
@@ -59,9 +59,9 @@
   left: 0;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   max-width: 80%;
-  padding: 3px 10px 3px 8px;
+  padding: 4px 12px 4px 8px;
   border-radius: 0 999px 999px 0;
   background: var(--seat, var(--color-accent));
   color: var(--color-seat-ink);
@@ -91,7 +91,7 @@
 .mb-sight-where {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   font-size: clamp(0.8rem, 3.1cqi, 1.2rem);
   line-height: 1.15;
@@ -116,7 +116,7 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  column-gap: 6px;
+  column-gap: 8px;
   min-width: 0;
   font-size: clamp(0.72rem, 2.5cqi, 1rem);
   line-height: 1.2;
@@ -173,6 +173,22 @@
 .mb-sight.held::after,
 .mb-sight.held .mb-sight-photo img {
   animation-play-state: paused;
+}
+/* Pressed and unavailable states of the card's controls (the close button, the credit link). */
+.mb-sight-close:active,
+.mb-sight-credit:active {
+  translate: 0 1px;
+}
+.mb-sight-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.mb-sight-close:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.mb-sight:active {
+  scale: 0.98;
 }
 /* A thin bar along the bottom edge runs down for as long as the card stays: it will go by itself. */
 .mb-sight::after {
