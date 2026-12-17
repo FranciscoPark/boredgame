@@ -111,6 +111,12 @@ export interface GameEngine<S = any, A = any, V = any, O extends object = any> {
   legalActions?(state: S, seat: number): A[];
   /** Invariant check for the simulation (cards conserved, scores add up…): a problem description or null. */
   check?(state: S): string | null;
+  /**
+   * Whether a new room lets seated players send each other private 1-to-1 messages (the host can
+   * still switch it in the lobby or the table menu). Absent means yes. A game where secret whispers
+   * would change play (hidden roles, bluffing) can say false here.
+   */
+  privateMessages?: boolean;
 }
 
 /** A player's text (clues, names, chat): control characters out, trimmed, capped. Empty string when nothing is left. */

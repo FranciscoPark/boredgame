@@ -12,6 +12,13 @@ const PATHS = {
   ),
   /** A speech bubble: chat. */
   chat: <path d="M4 5.5h16v10H10l-4 3.5v-3.5H4z" />,
+  /** An envelope: private 1-to-1 messages (the speech bubble is the room chat). */
+  dm: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="m4 7 8 6 8-6" />
+    </>
+  ),
   /** People: player count. */
   people: (
     <>

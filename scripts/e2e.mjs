@@ -8,6 +8,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { makeContext, startHost } from './e2e/lib.mjs';
+import messenger from './e2e/messenger.mjs';
 import spectators from './e2e/spectator.mjs';
 import turnCue from './e2e/turncue.mjs';
 
@@ -144,6 +145,9 @@ process.on('unhandledRejection', async (e) => {
 
 /* ---------------------------------------------------------------- spectators (shell, on the dev sample) */
 await spectators(t).catch((e) => t.check(false, `spectators: e2e threw ${e.stack ?? e}`));
+
+/* ---------------------------------------------------------------- the 1-to-1 messenger (shell, on the dev sample) */
+await messenger(t).catch((e) => t.check(false, `messenger: e2e threw ${e.stack ?? e}`));
 
 /* ---------------------------------------------------------------- the your-turn cue (shell, on No Thanks) */
 await turnCue(t).catch((e) => t.check(false, `your-turn cue: e2e threw ${e.stack ?? e}`));

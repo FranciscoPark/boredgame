@@ -40,7 +40,7 @@ npm run host
 1. Run `npm run host`; it prints the addresses friends can use (`This computer`, `Same Wi-Fi`).
 2. Pick a game on the main page, press **Open a room** and enter your name. You get a five-letter room code and an invite link.
 3. Friends open the link and enter their name, or type the code under **Got a room code?** on the main page.
-4. In the lobby the host sets the seats, whether computer players fill empty seats, the time per move and the game's own options, then presses **Start**. There is a chat in the lobby and at the table.
+4. In the lobby the host sets the seats, whether computer players fill empty seats, the time per move and the game's own options, then presses **Start**. There is a chat in the lobby and at the table. From the message bar at the bottom of the screen, players at the table can also send each other **private 1-to-1 messages**, seen only by the two of them; the host switches them off or on with **Players can send each other private messages** in the settings or the game menu (Avalon and Skull start with them off).
 5. At the end everyone sees the results and the wins in this room; the host picks **Play again** or **Back to the lobby**.
 
 **Same Wi-Fi:** friends use the `Same Wi-Fi` address (allow node through the macOS firewall when asked). **Over the internet:** use a tunnel, for example `cloudflared tunnel --url http://localhost:5273` in another terminal, then open the `https://….trycloudflare.com` address it prints. The page opens its WebSocket on the address it was loaded from, so it works behind an https tunnel too.

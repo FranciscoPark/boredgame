@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ChatLine, ClientMsg, PongMsg, RoomView, SeatView, ServerMsg } from '../core/protocol.ts';
+import type { ChatLine, ClientMsg, DmLine, PongMsg, RoomView, SeatView, ServerMsg } from '../core/protocol.ts';
 import { CHAT_MAX, TIMER_OPTIONS } from '../core/protocol.ts';
 import { roomLink, seatToken, socketUrl, watchToken } from '../net/storage.ts';
 import type { OnlineIntent } from './Enter.tsx';
@@ -9,6 +9,8 @@ import { TopBar } from './Home.tsx';
 import { Icon } from './Icon.tsx';
 import { num } from './number.ts';
 import { type GameText, type T, hasKey, useI18n } from './i18n.ts';
+import { mergeDms } from './dm.ts';
+import { Messenger } from './Messenger.tsx';
 import { go, useTitle } from './nav.ts';
 import { LanguageSwitch, Prefs, ThemeSwitch } from './Prefs.tsx';
 import { RulebookBody, useGameClient } from './Rulebook.tsx';
@@ -31,7 +33,10 @@ export interface Connection {
   status: 'connecting' | 'open' | 'lost' | 'failed';
   fatal: Toast | null;
   error: Toast | null;
-  send: (msg: ClientMsg) => void;
+  /** This viewer's own private messages (only ever theirs: the server sends them to the two people in each conversation). */
+  dms: DmLine[];
+  /** False when the socket is not open (the message was not sent). */
+  send: (msg: ClientMsg) => boolean | void;
   stop: () => void;
   retry: () => void;
 }
@@ -53,6 +58,7 @@ function useRoomConnection(intent: OnlineIntent, onJoined?: (code: string) => vo
   const [status, setStatus] = useState<Connection['status']>('connecting');
   const [fatal, setFatal] = useState<Toast | null>(null);
   const [error, setError] = useState<Toast | null>(null);
+  const [dms, setDms] = useState<DmLine[]>([]);
   const ws = useRef<WebSocket | null>(null);
   const code = useRef<string | null>(intent.kind === 'join' ? intent.code.toUpperCase() : null);
   const stopped = useRef(false);
@@ -146,6 +152,11 @@ function useRoomConnection(intent: OnlineIntent, onJoined?: (code: string) => vo
           lostSince = null;
           setStatus('open');
           setRoom({ room: msg.room, at: Date.now() });
+        } else if (msg.t === 'dms') {
+          // A fresh join: the room's whole history for this seat (a seat taken back on another device brings its conversations).
+          setDms(mergeDms([], msg.lines));
+        } else if (msg.t === 'dm') {
+          setDms((have) => mergeDms(have, [msg.line]));
         } else if (msg.t === 'error') {
           const toast = { code: msg.code ?? 'bad', params: msg.params, message: msg.message, at: Date.now() };
           const beforeJoin = !joinedOnce.current && REFUSED.has(msg.code ?? '');
@@ -202,14 +213,16 @@ function useRoomConnection(intent: OnlineIntent, onJoined?: (code: string) => vo
   }, []);
 
   const send = useCallback((msg: ClientMsg) => {
-    if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(msg));
+    if (ws.current?.readyState !== WebSocket.OPEN) return false;
+    ws.current.send(JSON.stringify(msg));
+    return true;
   }, []);
   const stop = useCallback(() => {
     stopped.current = true;
     ws.current?.close();
   }, []);
   const retry = useCallback(() => retryRef.current(), []);
-  return { room: room?.room ?? null, receivedAt: room?.at ?? 0, status, fatal, error, send, stop, retry };
+  return { room: room?.room ?? null, receivedAt: room?.at ?? 0, status, fatal, error, dms, send, stop, retry };
 }
 
 /** A server error in the reader's language: a game rule ('illegal' + params.rule) from the game's dictionary, else `err.<code>`. */
@@ -375,11 +388,12 @@ function RoomScreen({ conn, room, onLeave }: { conn: Connection; room: RoomView;
       </div>
     );
   }
-  if (room.phase === 'lobby') return <Lobby conn={conn} room={room} client={client} onLeave={onLeave} />;
+  // The messenger sits beside the screen, not in it: an open conversation (and what is typed in it) stays when the lobby becomes the table.
   return (
     <>
-      <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} fresh={fresh} />
-      <TurnCueLayer cue={cue} t={t} />
+      {room.phase === 'lobby' ? <Lobby conn={conn} room={room} client={client} onLeave={onLeave} /> : <Table conn={conn} room={room} client={client} onLeave={onLeave} cue={cue} fresh={fresh} />}
+      {room.phase !== 'lobby' && <TurnCueLayer cue={cue} t={t} />}
+      <Messenger room={room} conn={conn} />
     </>
   );
 }
@@ -723,6 +737,7 @@ export function Lobby({ conn, room, client, onLeave }: { conn: Connection; room:
             </fieldset>
             {Options && <Options options={room.config.options} disabled={!isHost} players={n} t={t} set={(patch) => send({ t: 'config', config: { options: patch } })} />}
             <SpectatorChatBox room={room} send={send} disabled={!isHost} />
+            <DmSwitch room={room} send={send} disabled={!isHost} />
           </div>
           {!room.spectator && (
             <div className="panel pin-box">
@@ -745,6 +760,17 @@ export function Lobby({ conn, room, client, onLeave }: { conn: Connection; room:
         </aside>
       </main>
     </div>
+  );
+}
+
+/** Host: let seated players send each other private messages, or not (lobby settings, and the table menu during a game). */
+function DmSwitch({ room, send, disabled }: { room: RoomView; send: (m: ClientMsg) => void; disabled: boolean }) {
+  const { t } = useI18n();
+  return (
+    <label className="check-row">
+      <input type="checkbox" disabled={disabled} checked={room.config.dm} data-testid="dm-switch" onChange={(e) => send({ t: 'config', config: { dm: e.target.checked } })} />
+      {t('lobby.dm')}
+    </label>
   );
 }
 
@@ -873,6 +899,7 @@ export function Table({ conn, room, client, onLeave, cue, fresh = false }: { con
                   </div>
                 )}
                 {isHost && <SpectatorChatBox room={room} send={send} disabled={false} />}
+                {isHost && <DmSwitch room={room} send={send} disabled={false} />}
                 <button onClick={() => copyText(roomLink(room.code))}>
                   <Icon name="link" /> {t('menu.copyLink')}
                 </button>

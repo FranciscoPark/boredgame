@@ -242,6 +242,8 @@ const engine: GameEngine<State, Action, View, Options> = {
   id: 'skull',
   minPlayers: 3,
   maxPlayers: 6,
+  // Private 1-to-1 whispers would change a game of bluffing: a new room starts with them off (the host can switch them on).
+  privateMessages: false,
   options: {
     defaults: { wins: 2 },
     sanitize: (raw, prev) => {

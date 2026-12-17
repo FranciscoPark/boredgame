@@ -845,7 +845,8 @@
   display: none;
   position: fixed;
   top: auto;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  /* --dock-room: the messenger's bar along the bottom edge, when it is there (it already counts the safe area). */
+  bottom: calc(12px + var(--dock-room, env(safe-area-inset-bottom, 0px)));
   max-width: calc(100vw - 32px);
   pointer-events: none;
   z-index: var(--z-toast);
