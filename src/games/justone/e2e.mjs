@@ -183,8 +183,10 @@ export default async function justone(t) {
       if (m.room.gameNo !== 1 || g.phase === 'reveal' || g.phase === 'done') continue;
       const word = words[g.history.length];
       if (!word) continue;
-      // Past cards are public (history); only the card in play can leak.
-      const text = JSON.stringify({ ...g, history: [] });
+      // Past cards are public (history, and the words won so far); only the card in play can leak.
+      // A won word can also be a clue on a later card (the computer writes "letter" for "write" after
+      // "letter" was won): leaving `won` in would read that public word as a leaked clue.
+      const text = JSON.stringify({ ...g, history: [], won: [] });
       if (g.guesser === m.room.you && text.includes(`"${word}"`)) leaks.push(`${p.name} (guesser) saw "${word}" in ${g.phase}`);
       if (g.phase === 'clue' && g.clues !== null) leaks.push(`${p.name} received clues while writing`);
       if (g.phase === 'clue') {
