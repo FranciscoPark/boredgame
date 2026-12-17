@@ -139,11 +139,11 @@ export default async function avalon(t) {
     }
     if (!shotVote && (await exists(ana.page, '[data-testid="pd-log"] .pd-count'))) {
       shotVote = true;
-      // The first proposal (rejected, so it is hot) is a line in the proposals pill.
+      // The first proposal (hot when rejected or when you are on the team, so either verdict) is a line in the proposals pill.
       await ana.page.click('[data-testid="pd-log"]');
       await ana.page.waitForSelector('[data-testid="pd-lines"] li');
       const line = await ana.page.textContent('[data-testid="pd-lines"] li');
-      t.check(/Quest 1/.test(line) && /Proposal 1/.test(line) && /rejected 2:3|rejected \d:\d/.test(line), `the proposals pill lists the first proposal of quest 1 (${line.trim()})`);
+      t.check(/Quest 1/.test(line) && /Proposal 1/.test(line) && /(rejected|approved) \d:\d/.test(line), `the proposals pill lists the first proposal of quest 1 (${line.trim()})`);
       await ana.page.keyboard.press('Escape');
       await t.shot(ana, 'avalon-table');
     }
