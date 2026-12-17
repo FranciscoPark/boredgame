@@ -94,6 +94,7 @@ export default async function nothanks(t) {
   /** Send a chat line from `p` and wait until it comes back from the server. */
   const roundTrip = async (p) => {
     const text = `sync ${++said}`;
+    await t.openChat(p.page);
     await p.page.fill('[data-testid="chat-input"]', text);
     await p.page.press('[data-testid="chat-input"]', 'Enter');
     await p.page.waitForFunction(() => document.querySelector('[data-testid="chat-input"]')?.value === '');
@@ -107,7 +108,7 @@ export default async function nothanks(t) {
       const g = t.lastRoom(p).game;
       if (g.myChips < 2 || g.turn !== seatOf(p)) continue;
       t.check(await p.page.isVisible('[data-testid="nt-pass-key"]'), 'the pass button shows a Space keycap on a screen with a keyboard');
-      if (!(await p.page.isVisible('[data-testid="chat-input"]'))) await p.page.click('[data-testid="open-chat"]');
+      await t.openChat(p.page);
       await p.page.fill('[data-testid="chat-input"]', 'no');
       await p.page.focus('[data-testid="chat-input"]');
       await focused(p, '[data-testid="chat-input"]');

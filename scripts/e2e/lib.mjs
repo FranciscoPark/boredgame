@@ -157,6 +157,12 @@ export async function makeContext({ base, lang = 'en', headless = true }) {
    * and no finite animation or transition is still running (endless ones, like a pulsing marker, are
    * ignored); after `ms` at the latest, so never longer than the fixed pause it replaces.
    */
+  /** On a table the room chat is a button (the rail's on a wide window, the top bar's on a phone): open it unless it is already showing. */
+  async function openChat(page) {
+    if (!(await page.isVisible('[data-testid="chat-input"]'))) await page.locator('[data-testid="rail-chat"], [data-testid="open-chat"]').locator('visible=true').click();
+    await page.waitForSelector('[data-testid="chat-input"]', { state: 'visible' });
+  }
+
   async function still(page, ms = 250) {
     await page
       .evaluate((limit) => {
@@ -198,5 +204,5 @@ export async function makeContext({ base, lang = 'en', headless = true }) {
     await browser.close();
   }
 
-  return { base, browser, player, openRoom, joinByLink, joinByCode, setBox, lastRoom, firstGame, settle, still, check, shot, results, close };
+  return { base, browser, player, openRoom, joinByLink, joinByCode, setBox, lastRoom, firstGame, settle, still, openChat, check, shot, results, close };
 }

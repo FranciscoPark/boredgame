@@ -95,6 +95,19 @@ export default async function marble(t) {
   t.check(first.cash.every((c) => c === START_CASH) && first.rounds === 10, `everyone starts with ${START_CASH}; 10 rounds`);
   await t.shot(ana, 'marble-table');
 
+  // The room chat is a tab next to the log: a line that arrives while the log shows is marked on the tab; opening it clears the mark.
+  t.check(!(await ana.page.$('[data-testid="rail-chat"]')), 'World Trader has its own chat place: no chat button in the rail');
+  await bo.page.click('[data-testid="mb-chat-tab"]');
+  await bo.page.fill('[data-testid="chat-input"]', 'hello from the tab');
+  await bo.page.press('[data-testid="chat-input"]', 'Enter');
+  await ana.page.waitForSelector('[data-testid="mb-chat-tab"] .badge');
+  t.check((await ana.page.textContent('[data-testid="mb-chat-tab"] .badge')) === '1', 'a chat line shows as an unread mark on the chat tab while the log is showing');
+  await ana.page.click('[data-testid="mb-chat-tab"]');
+  await ana.page.waitForSelector('[data-testid="chat-line"]:has-text("hello from the tab")');
+  await ana.page.waitForSelector('[data-testid="mb-chat-tab"] .badge', { state: 'detached' });
+  t.check(true, 'opening the chat tab clears the mark and shows the line');
+  await ana.page.click('[data-testid="mb-log-tab"]');
+
   // The first friend to move (whoever the drawn order puts first among the three), through the buttons:
   // roll, then deal with the space. Computer players ahead of them move on their own.
   const players = [ana, bo, cy];
