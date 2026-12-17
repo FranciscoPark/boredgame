@@ -84,17 +84,21 @@ const KEY = KEY_SPACES[0];
 const amount = (id: number) => (CARDS[id] as { amount: number }).amount;
 
 describe('the board and the deck', () => {
-  it('has 40 spaces, corners in place, 28 cities in 10 groups each on one side, 6 key spaces, 2 taxes and 32 golden keys', () => {
+  it('has 40 spaces, corners in place, 32 cities in 12 groups each on one side, 2 key spaces, 2 taxes and 32 golden keys', () => {
     expect(SPACES).toBe(4 * SIDE);
     expect(BOARD).toHaveLength(40);
     expect([START, ISLAND, FUND, TOUR]).toEqual([0, SIDE, 2 * SIDE, 3 * SIDE]);
     expect([0, 1, 2, 3].map((k) => BOARD[k * SIDE].kind)).toEqual(['start', 'island', 'fund', 'tour']);
-    expect(CITIES).toHaveLength(28);
-    expect(GROUPS.map((g) => g.length)).toEqual([2, 3, 3, 3, 3, 3, 3, 3, 3, 2]);
+    expect(CITIES).toHaveLength(32);
+    expect(GROUPS.map((g) => g.length)).toEqual([2, 3, 3, 3, 3, 2, 3, 3, 2, 3, 3, 2]);
     // Every group sits on one side of the board (side k runs from corner k × SIDE up to the next corner).
     for (const g of GROUPS) expect(new Set(g.map((c) => Math.floor(c / SIDE))).size).toBe(1);
-    expect(KEY_SPACES).toHaveLength(6);
+    expect(KEY_SPACES).toHaveLength(2);
     expect(TAX_SPACES).toHaveLength(2);
+    // Every side has eight cities and one space to dodge: the keys on opposite sides, the taxes on the other two.
+    expect([0, 1, 2, 3].map((k) => CITIES.filter((c) => Math.floor(c / SIDE) === k).length)).toEqual([8, 8, 8, 8]);
+    expect([...KEY_SPACES, ...TAX_SPACES].map((x) => Math.floor(x / SIDE)).sort()).toEqual([0, 1, 2, 3]);
+    expect(Math.floor(KEY_SPACES[1] / SIDE) - Math.floor(KEY_SPACES[0] / SIDE)).toBe(2);
     expect(CARDS).toHaveLength(32);
     expect(new Set(CITIES.map((c) => BOARD[c].code)).size).toBe(CITIES.length);
     // Moving cards never chain: no golden key faces another (17 flies across), none is three past the island (12 goes back 3).
@@ -539,7 +543,7 @@ describe('trading built cities', () => {
     let s = own(own(own(start(2), 0, a, 2), 0, b), 1, c, 3);
     expect(toll(s.lands, c)).toBe(baseToll(c, 3));
     expect(toll(s.lands, a)).toBe(baseToll(a, 2));
-    s = play(s, 0, { type: 'offer', to: 1, give: [], get: [c], cash: 1000 });
+    s = play(s, 0, { type: 'offer', to: 1, give: [], get: [c], cash: 500 });
     s = play(s, 1, { type: 'accept' });
     expect(s.lands[c]).toEqual({ owner: 0, level: 3, mortgaged: false });
     expect(toll(s.lands, c)).toBe(baseToll(c, 3) * 2);
@@ -566,7 +570,9 @@ describe('trading built cities', () => {
 
   it('the computer prices buildings and tolls: it neither gives a hotel away nor refuses a fair price', () => {
     const [han, vie, yul] = [cityAt('HAN'), cityAt('VIE'), cityAt('YUL')];
-    const s = own(own(own(start(3), 0, han), 1, vie, 4), 1, yul); // seat 1 (computer) has a hotel in VIE
+    const purse = 2500; // cash enough that neither side's means cap the price
+    const rich = () => game(3, { cash: [purse, purse, purse] });
+    const s = own(own(own(rich(), 0, han), 1, vie, 4), 1, yul); // seat 1 (computer) has a hotel in VIE
     const book = BOARD[vie].price! + 4 * BOARD[vie].house!;
     const ask = limit(s, { to: 1, give: [], get: [vie] }, 0, 1);
     expect(ask).toBeGreaterThan(book); // more than land and buildings: the hotel's toll is lost to it
@@ -576,11 +582,11 @@ describe('trading built cities', () => {
     const fair = play(s, 0, { type: 'offer', to: 1, give: [], get: [vie], cash: ask });
     expect(botMove(fair, 1)).toEqual({ type: 'accept' });
     // Selling it a built city: it pays for land, buildings and the toll it will collect, within its means.
-    const mine = own(start(3), 0, vie, 3);
+    const mine = own(rich(), 0, vie, 3);
     const bid = limit(mine, { to: 1, give: [vie], get: [] }, 0, -1);
     expect(bid).toBeGreaterThanOrEqual(BOARD[vie].price! + 3 * BOARD[vie].house!);
-    expect(bid).toBeLessThanOrEqual(START_CASH - 100); // it keeps its cash reserve
-    expect(limit(own(start(3), 0, vie), { to: 1, give: [vie], get: [] }, 0, -1)).toBeLessThan(bid); // the buildings count
+    expect(bid).toBeLessThanOrEqual(purse - 100); // it keeps its cash reserve
+    expect(limit(own(rich(), 0, vie), { to: 1, give: [vie], get: [] }, 0, -1)).toBeLessThan(bid); // the buildings count
   });
 
   it('cannot be farmed: selling a built city to the computer and buying it back costs money', () => {
@@ -646,7 +652,7 @@ describe('the end', () => {
   it('ends at the first bankruptcy by default: the bankrupt player is last, the others by total worth', () => {
     const near = cityAt('HAN');
     // Four players; seat 0 lands on seat 2's hotel and cannot cover it. Seats 1 and 3 hold different cash.
-    let s = own(own(game(4, { cash: [10, 500, START_CASH, 2500], pos: [back(DEAREST, 2), 0, 0, 0] }), 2, DEAREST, 4), 0, near, 1);
+    let s = own(own(game(4, { cash: [10, 500, START_CASH, 1500], pos: [back(DEAREST, 2), 0, 0, 0] }), 2, DEAREST, 4), 0, near, 1);
     expect(s.bankruptEnds).toBe(true);
     s = play(s, 0, { type: 'roll' }, dice(1, 1));
     const raised = 10 + sellValue(near) + mortgageValue(near);
@@ -663,7 +669,7 @@ describe('the end', () => {
     expect(engine.pending(s)).toEqual([]);
     expect(engine.legalActions!(s, 1)).toEqual([]);
     const worth = [1, 2, 3].map((i) => worthOf(s.cash, s.lands, i));
-    expect(worth[1]).toBeGreaterThan(worth[2]); // seat 2: cash + the hotel city; seat 3: 2500 in cash
+    expect(worth[1]).toBeGreaterThan(worth[2]); // seat 2: cash + the hotel city; seat 3: 1500 in cash
     expect(worth[2]).toBeGreaterThan(worth[0]);
     const r = engine.result(s)!;
     expect(r.standings).toEqual([

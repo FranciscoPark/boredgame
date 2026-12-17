@@ -298,8 +298,9 @@
   }
 }
 
-/* Colour groups: ten hues spread round the wheel in steps of 108 degrees, so neighbouring groups are far apart in hue,
- * and alternately dark and light, so they differ in lightness too (for colour-blind players, and in greyscale). Each
+/* Colour groups: twelve hues, one every 30 degrees, taken in steps of 150 degrees, so neighbouring groups are far apart
+ * in hue, and alternately dark and light, so they differ in lightness too (for colour-blind players, and in greyscale);
+ * the six dark ones and the six light ones are each 60 degrees apart. Each
  * theme sets the lightness and the strength; __tests__/colours.test.ts checks every group on the board has one. */
 .mb {
   --mb-gd: 52%;
@@ -320,31 +321,37 @@
   --g: oklch(var(--mb-gd) var(--mb-gc) 30);
 }
 .mb .g1 {
-  --g: oklch(var(--mb-gl) var(--mb-gc) 138);
+  --g: oklch(var(--mb-gl) var(--mb-gc) 180);
 }
 .mb .g2 {
-  --g: oklch(var(--mb-gd) var(--mb-gc) 246);
+  --g: oklch(var(--mb-gd) var(--mb-gc) 330);
 }
 .mb .g3 {
-  --g: oklch(var(--mb-gl) var(--mb-gc) 354);
+  --g: oklch(var(--mb-gl) var(--mb-gc) 120);
 }
 .mb .g4 {
-  --g: oklch(var(--mb-gd) var(--mb-gc) 102);
+  --g: oklch(var(--mb-gd) var(--mb-gc) 270);
 }
 .mb .g5 {
-  --g: oklch(var(--mb-gl) var(--mb-gc) 210);
+  --g: oklch(var(--mb-gl) var(--mb-gc) 60);
 }
 .mb .g6 {
-  --g: oklch(var(--mb-gd) var(--mb-gc) 318);
+  --g: oklch(var(--mb-gd) var(--mb-gc) 210);
 }
 .mb .g7 {
-  --g: oklch(var(--mb-gl) var(--mb-gc) 66);
+  --g: oklch(var(--mb-gl) var(--mb-gc) 0);
 }
 .mb .g8 {
-  --g: oklch(var(--mb-gd) var(--mb-gc) 174);
+  --g: oklch(var(--mb-gd) var(--mb-gc) 150);
 }
 .mb .g9 {
-  --g: oklch(var(--mb-gl) var(--mb-gc) 282);
+  --g: oklch(var(--mb-gl) var(--mb-gc) 300);
+}
+.mb .g10 {
+  --g: oklch(var(--mb-gd) var(--mb-gc) 90);
+}
+.mb .g11 {
+  --g: oklch(var(--mb-gl) var(--mb-gc) 240);
 }
 .mb .seat-0 {
   --seat: var(--color-seat-0);

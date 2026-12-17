@@ -11,7 +11,7 @@ export interface Space {
   kind: SpaceKind;
   /** Cities: the airport code (shown on the board) and the dictionary key of the name is `marble.city.<code>`. */
   code?: string;
-  /** Cities: colour group 0..9. */
+  /** Cities: colour group 0..11. */
   group?: number;
   /** Cities: the land price. */
   price?: number;
@@ -26,19 +26,18 @@ const KEY: Space = { kind: 'key' };
 const TAX_SP: Space = { kind: 'tax' };
 
 /**
- * Spaces 0..39 clockwise from Start, ten to a side, corners at 0, 10, 20, 30 (SIDE). Every colour group
- * stays on one side and the price rises around the board: the sides that hold three groups (the cheap
- * first side, the dear last one) have one golden key; the middle two hold two groups with two keys and
- * a tax space between them, so every side has something to buy and something to dodge. No golden key faces
- * another across the board (card 17 flies you across) and none is three spaces past the island (card 12 sends
- * you back three).
+ * Spaces 0..39 clockwise from Start, ten to a side, corners at 0, 10, 20, 30 (SIDE). Every side holds eight cities in
+ * three colour groups (a pair and two trios) and one space to dodge: a golden key on the first and third sides, the
+ * tax on the second and fourth, so the two keys sit on opposite sides and the two taxes too. Every colour group stays
+ * on one side and the price rises around the board. The two keys do not face each other across the board (card 17
+ * flies you across) and neither is three spaces past the island (card 12 sends you back three).
  */
 export const BOARD: Space[] = [
   { kind: 'start' },
   city('HAN', 0, 60, 50, 'VN'),
-  KEY,
   city('LIM', 0, 60, 50, 'PE'),
   city('NBO', 1, 100, 50, 'KE'),
+  KEY,
   city('UIO', 1, 100, 50, 'EC'),
   city('TUN', 1, 120, 50, 'TN'),
   city('BKK', 2, 140, 100, 'TH'),
@@ -46,34 +45,34 @@ export const BOARD: Space[] = [
   city('BOM', 2, 160, 100, 'IN'),
   { kind: 'island' },
   city('OPO', 3, 180, 100, 'PT'),
-  KEY,
   city('KRK', 3, 180, 100, 'PL'),
   city('RIX', 3, 200, 100, 'LV'),
   TAX_SP,
   city('OSL', 4, 220, 150, 'NO'),
-  KEY,
   city('DUB', 4, 220, 150, 'IE'),
   city('VIE', 4, 240, 150, 'AT'),
+  city('USN', 5, 260, 150, 'KR'),
+  city('PHL', 5, 260, 150, 'US'),
   { kind: 'fund' },
-  city('YUL', 5, 260, 150, 'CA'),
-  city('KIX', 5, 260, 150, 'JP'),
+  city('YUL', 6, 280, 150, 'CA'),
+  city('KIX', 6, 280, 150, 'JP'),
   KEY,
-  city('MEL', 5, 280, 150, 'AU'),
-  TAX_SP,
-  city('DXB', 6, 300, 200, 'AE'),
-  KEY,
-  city('YYZ', 6, 300, 200, 'CA'),
-  city('BCN', 6, 320, 200, 'ES'),
+  city('MEL', 6, 300, 150, 'AU'),
+  city('DXB', 7, 320, 200, 'AE'),
+  city('YYZ', 7, 320, 200, 'CA'),
+  city('BCN', 7, 340, 200, 'ES'),
+  city('SWN', 8, 360, 200, 'KR'),
+  city('CJU', 8, 360, 200, 'KR'),
   { kind: 'tour' },
-  city('MEX', 7, 340, 200, 'MX'),
-  city('MUC', 7, 340, 200, 'DE'),
-  city('ZRH', 7, 360, 200, 'CH'),
-  KEY,
-  city('IST', 8, 380, 200, 'TR'),
-  city('SHA', 8, 380, 200, 'CN'),
-  city('SFO', 8, 400, 200, 'US'),
-  city('HKG', 9, 420, 200, 'CN'),
-  city('SEL', 9, 450, 200, 'KR'),
+  city('MEX', 9, 380, 200, 'MX'),
+  city('MUC', 9, 380, 200, 'DE'),
+  city('ZRH', 9, 400, 200, 'CH'),
+  TAX_SP,
+  city('IST', 10, 420, 200, 'TR'),
+  city('SHA', 10, 420, 200, 'CN'),
+  city('SFO', 10, 440, 200, 'US'),
+  city('HKG', 11, 460, 200, 'CN'),
+  city('SEL', 11, 500, 200, 'KR'),
 ];
 
 export const SPACES = BOARD.length;
@@ -92,7 +91,7 @@ export const isCorner = (space: number) => space % SIDE === 0;
 export const TAX_SPACES = BOARD.flatMap((s, i) => (s.kind === 'tax' ? [i] : []));
 export const KEY_SPACES = BOARD.flatMap((s, i) => (s.kind === 'key' ? [i] : []));
 
-export const START_CASH = 2500;
+export const START_CASH = 900;
 export const SALARY = 200;
 export const TAX = 100;
 export const ISLAND_FINE = 100;

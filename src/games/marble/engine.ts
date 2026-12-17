@@ -1326,8 +1326,8 @@ export function botMove(s: State, seat: number): Action {
 
 /** A game saved before the newer cards (a room restored from disk): add their fields and the cards missing from the deck. */
 function upgrade(s: State, random?: () => number): State {
-  if (s.lands.length !== SPACES) moveToBoard(s);
   if (s.landed === undefined) s.landed = -1; // saved before takeover proposals
+  if (onOldBoard(s)) moveToBoard(s);
   if (!s.hands) {
     s.hands = s.names.map(() => []);
     s.festival = [];
@@ -1345,11 +1345,18 @@ function upgrade(s: State, random?: () => number): State {
 
 /**
  * Boards a saved game may have been played on, space by space: a city by its code, other spaces by kind.
- * The 32-space board (eight to a side) was the board until the 40-space one.
+ * The 32-space board (eight to a side) came first; then a 40-space board with six golden key spaces and 28 cities,
+ * until two of the keys stayed and the four other key spaces became cities. A saved game tells which board it was
+ * played on by where its cities are (cityPattern).
  */
-const OLD_BOARDS: Record<number, string[]> = {
-  32: 'start HAN key LIM NBO UIO key TUN island OPO KRK RIX key OSL DUB VIE fund YUL KIX key MEL DXB YYZ BCN tour MUC ZRH tax SHA key SFO HKG'.split(' '),
-};
+const OLD_BOARDS: string[][] = [
+  'start HAN key LIM NBO UIO key TUN island OPO KRK RIX key OSL DUB VIE fund YUL KIX key MEL DXB YYZ BCN tour MUC ZRH tax SHA key SFO HKG',
+  'start HAN key LIM NBO UIO TUN BKK CAI BOM island OPO key KRK RIX tax OSL key DUB VIE fund YUL KIX key MEL tax DXB key YYZ BCN tour MEX MUC ZRH key IST SHA SFO HKG SEL',
+].map((b) => b.split(' '));
+/** Which spaces hold a city, as a string ('c' or '-' per space): what tells the boards apart in a saved game. */
+const cityPattern = (isCityAt: boolean[]) => isCityAt.map((c) => (c ? 'c' : '-')).join('');
+const BOARD_PATTERN = cityPattern(BOARD.map((sp) => sp.kind === 'city'));
+const onOldBoard = (s: State) => cityPattern(s.lands.map((l) => l !== null)) !== BOARD_PATTERN;
 
 /**
  * A game saved on an older board carries on on this one (rather than finishing on the old layout, which would need
@@ -1361,8 +1368,9 @@ const OLD_BOARDS: Record<number, string[]> = {
  * whole group on the old board may now be two of three, so its tolls stop doubling until the third is bought).
  */
 function moveToBoard(s: State) {
-  const old = OLD_BOARDS[s.lands.length];
-  if (!old) throw new Error(`no way to move a ${s.lands.length}-space game to this board`);
+  const pattern = cityPattern(s.lands.map((l) => l !== null));
+  const old = OLD_BOARDS.find((b) => cityPattern(b.map((name) => /^[A-Z]{3}$/.test(name))) === pattern);
+  if (!old) throw new Error(`no way to move this ${s.lands.length}-space game to this board`);
   const near = (kind: string, i: number) => {
     const want = (i * SPACES) / old.length;
     let best = -1;
@@ -1377,6 +1385,7 @@ function moveToBoard(s: State) {
   });
   s.lands = lands;
   s.pos = s.pos.map(at);
+  if (s.landed >= 0) s.landed = at(s.landed); // the city open to a takeover proposal (a takeover offer or counter in s.trade keeps its fields)
   s.debts = s.debts.map((d) => ({ ...d, space: at(d.space) }));
   if (s.trade) s.trade = { ...s.trade, give: s.trade.give.map(at), get: s.trade.get.map(at) };
   if (s.festival) s.festival = s.festival.map((f) => ({ ...f, space: at(f.space) }));
