@@ -124,3 +124,5 @@ Changes come in as pull requests. Run `npm run build`, `npm test` and `npm run e
 ## License
 
 [MIT](LICENSE)
+
+<!-- CI measurement only (do not merge). -->
