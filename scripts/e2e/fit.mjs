@@ -136,4 +136,4 @@ export default async function fit(t, ids = fitGames()) {
   }
 }
 
-export { describe };
+export { describe, measure };

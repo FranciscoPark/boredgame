@@ -38,6 +38,8 @@ export interface InjectedScene {
   /** Mockups: room chat lines, and ms left on the pending seat's turn timer. */
   chat?: string[];
   msLeft?: number;
+  /** The moves of seat 0 are made (checks that click through a staged state); nothing else moves by itself. Default: a still picture. */
+  live?: boolean;
 }
 const injected = (): InjectedScene | null => (typeof window === 'undefined' ? null : ((window as { __BOREDGAME_SCENE__?: InjectedScene }).__BOREDGAME_SCENE__ ?? null));
 
@@ -139,7 +141,7 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
 
   const send = useCallback(
     (msg: ClientMsg) => {
-      if (scene) return; // a scene is a still picture
+      if (scene && !scene.live) return; // a scene is a still picture
       if (msg.t === 'dm') return setDms((d) => [...d, { id: d.length + 1, from: 'p0', to: msg.to, text: msg.text, at: Date.now() }]);
       if (msg.t === 'chat') return setChat((c) => [...c, { id: c.length + 1, seat: 0, name: NAMES[0], text: msg.text, at: Date.now() }]);
       if (msg.t === 'start' || msg.t === 'rematch') return setState(engine.setup(NAMES.slice(0, n).map((name, i) => ({ name, isBot: i > 0 })), options, ctx()));

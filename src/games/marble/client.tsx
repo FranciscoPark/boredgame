@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
 import { BANK, type Ev, answerer, type Offer, type Options, ROUND_OPTIONS, type View, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
-import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, SHIELD_CARD, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll, mortgageValue, redeemCost, sellValue } from './engine/board.ts';
+import { BOARD, CARDS, ISLAND_FINE, ISLAND_TRIES, MAX_LEVEL, SALARY, SHIELD_CARD, TAX, TOLL_MULT, TOUR, TRADES_PER_TURN, baseToll } from './engine/board.ts';
 import { useTableChat } from '../../ui/tableChat.tsx';
 import { rulebook } from './rulebook.tsx';
 import { Board, Dice, money, spaceName } from './ui/Board.tsx';
@@ -12,6 +12,7 @@ import { ARRIVAL_WAIT_MS, BROKE_MS, Cash, Fund, Stage, useFx } from './ui/Fx.tsx
 import { TakeoverAnswer, TakeoverCard } from './ui/Takeover.tsx';
 import { takeoverSpot } from './ui/takeoverSpot.ts';
 import { isAskForNothing, isGiveaway } from './ui/tradeGift.ts';
+import { CityActions, RaisePanel } from './ui/Raise.tsx';
 import { SightCard, useSight } from './ui/Sight.tsx';
 import { text } from './ui/text.ts';
 import './styles.css';
@@ -61,6 +62,8 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const who = actor(v);
   const mine = me >= 0 && room.phase === 'playing' && who === me;
   const manage = mine && (v.phase === 'roll' || v.phase === 'buy' || v.phase === 'done' || v.phase === 'debt');
+  // Paying a debt: the panel is the money screen (a row per city), so it gets the room and the city chips step aside.
+  const raising = mine && v.phase === 'debt';
   const flying = mine && v.phase === 'roll' && v.tour[me];
   // Close the offer form when the turn moves on.
   useEffect(() => {
@@ -76,7 +79,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const sight = useSight(v, root, !!fx.deal);
 
   return (
-    <div className="mb" ref={root} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
+    <div className={`mb ${raising ? 'mb-raising' : ''}`} ref={root} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
       <div className="mb-fx" ref={fx.layer} aria-hidden="true" />
       <div className="mb-top">
         <p className="mb-round" data-testid="mb-round">
@@ -144,7 +147,7 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
 
           {sel !== null && <SpaceCard v={v} i={sel} me={me} manage={manage} flying={flying} act={act} t={t} fmt={fmt} onClose={() => setSel(null)} />}
 
-          {me >= 0 && (
+          {me >= 0 && !raising && (
             <section className="mb-mine" aria-label={t('marble.myCities')}>
               <h3>{t('marble.myCities')}</h3>
               {v.lands.some((l) => l?.owner === me) ? (
@@ -356,28 +359,37 @@ function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading, answer }: {
       const broke = can < owed;
       // A toll the VIP pass can waive: the pass comes first, ahead of paying or going bankrupt.
       const shield = !useError(v, me, SHIELD_CARD, undefined);
+      const title = t(shield ? 'marble.p.debtWaive' : 'marble.m.owe', { a: fmt(d.amount), to: creditor(d.to, v, t) });
       return (
-        <>
-          <p className="mb-prompt">{shield ? t('marble.p.debtWaive', { a: fmt(d.amount), to: creditor(d.to, v, t) }) : broke ? t('marble.p.broke', { a: fmt(can) }) : t('marble.p.debt', { a: fmt(d.amount), to: creditor(d.to, v, t) })}</p>
-          {!broke && <p className="hint">{t('marble.p.debtCan', { a: fmt(can) })}</p>}
-          <div className="mb-actions">
-            {shield && (
-              <button className="primary" onClick={() => act({ type: 'use', card: SHIELD_CARD })} data-testid="mb-use-shield">
-                {t('marble.b.useShield')}
-              </button>
-            )}
-            {!broke && (
-              <button className={shield ? '' : 'primary'} disabled={cash < d.amount} onClick={() => act({ type: 'pay' })} data-testid="mb-pay">
-                {t('marble.b.pay', { a: fmt(d.amount) })}
-              </button>
-            )}
-            {broke && (
-              <button className="danger" onClick={() => act({ type: 'bankrupt' })} data-testid="mb-bankrupt">
-                {t('marble.b.bankrupt')}
-              </button>
-            )}
-          </div>
-        </>
+        <RaisePanel
+          v={v}
+          me={me}
+          act={act}
+          t={t}
+          fmt={fmt}
+          title={title}
+          broke={broke}
+          can={can}
+          buttons={
+            <>
+              {shield && (
+                <button className="primary" onClick={() => act({ type: 'use', card: SHIELD_CARD })} data-testid="mb-use-shield">
+                  {t('marble.b.useShield')}
+                </button>
+              )}
+              {!broke && (
+                <button className={shield ? '' : 'primary'} disabled={cash < d.amount} onClick={() => act({ type: 'pay' })} data-testid="mb-pay">
+                  {t('marble.b.pay', { a: fmt(d.amount) })}
+                </button>
+              )}
+              {broke && (
+                <button className="danger" onClick={() => act({ type: 'bankrupt' })} data-testid="mb-bankrupt">
+                  {t('marble.b.bankrupt')}
+                </button>
+              )}
+            </>
+          }
+        />
       );
     }
   }
@@ -420,6 +432,7 @@ function SpaceCard({ v, i, me, manage, flying, act, t, fmt, onClose }: { v: View
       </header>
       <p>{owner >= 0 ? t('marble.owner', { name: v.names[owner] }) : t('marble.unowned')}</p>
       {land.mortgaged && <p className="mb-flag">{t('marble.mortgaged')}</p>}
+      {mineHere && <CityActions key={i} v={v} me={me} i={i} act={act} t={t} fmt={fmt} />}
       <p className="hint">{t('marble.price', { a: fmt(sp.price!) })}</p>
       <p className="hint">{t('marble.house', { a: fmt(sp.house!) })}</p>
       <table className="mb-tolls">
@@ -438,25 +451,6 @@ function SpaceCard({ v, i, me, manage, flying, act, t, fmt, onClose }: { v: View
           <p className="mb-tollnow">{t('marble.tollNow', { a: fmt(tollNow(v, i)) })}</p>
           {wholeGroup(v.lands, i) && <p className="hint">{t('marble.group')}</p>}
         </>
-      )}
-      {mineHere && (
-        <div className="mb-actions">
-          {land.level > 0 && (
-            <button onClick={() => act({ type: 'sell', space: i })} data-testid="mb-sell">
-              {t('marble.sell', { a: fmt(sellValue(i)) })}
-            </button>
-          )}
-          {land.level === 0 && !land.mortgaged && (
-            <button onClick={() => act({ type: 'mortgage', space: i })} data-testid="mb-mortgage">
-              {t('marble.mortgage', { a: fmt(mortgageValue(i)) })}
-            </button>
-          )}
-          {land.mortgaged && v.phase !== 'debt' && (
-            <button disabled={v.cash[me] < redeemCost(i)} onClick={() => act({ type: 'redeem', space: i })} data-testid="mb-redeem">
-              {t('marble.redeem', { a: fmt(redeemCost(i)) })}
-            </button>
-          )}
-        </div>
       )}
       {flying && i !== TOUR && (
         <div className="mb-actions">

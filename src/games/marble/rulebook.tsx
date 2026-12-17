@@ -150,7 +150,7 @@ export const rulebook: Rulebook = {
             <KeyList lang="ko" />
             <ul>
               <li>보관 카드는 모두에게 보여요 (플레이어 목록의 꼬리표). 쓰고 나면 맨 아래로 돌아가요. 파산하면 들고 있던 카드도 맨 아래로 돌아가요.</li>
-              <li>카드로 낼 돈이 모자라면 통행료와 똑같이 건물을 팔고 저당을 잡혀 마련하고, 그래도 모자라면 파산이에요.</li>
+              <li>카드로 낼 돈이 모자라면 통행료와 똑같이 건물이나 도시를 팔거나 저당을 잡혀 마련하고, 그래도 모자라면 파산이에요.</li>
               <li>고를 게 없으면 (도시가 없거나, 바꿀 사람이 없거나) 아무 일도 없어요. 보기가 하나뿐이면 바로 그렇게 돼요.</li>
               <li>"가장 부자/가장 가난한 사람"은 총자산으로 따지고, 같으면 내 다음 차례인 사람이에요.</li>
               <li>화면: 뽑은 카드는 게임판 아래 상자에 펼쳐지고, 골라야 하는 카드는 바로 그 아래에 버튼이 나와요. 넓은 화면에서는 카드가 게임판 가운데에 펼쳐지고, 버튼은 오른쪽 상자(창이 좁으면 게임판 아래)에 나와요. 보관 카드는 그 아래 "보관한 카드"에서 써요. 마일리지는 게임판에서 칸을 누른 뒤 날아가요.</li>
@@ -165,14 +165,15 @@ export const rulebook: Rulebook = {
           <ul>
             <li>통행료 = 땅값 ÷ 10 × 단계별 배수. 땅만 {land}, 집 1채 {house1}, 2채 {house2}, 3채 {house3}, 호텔 {hotel}. 같은 색 도시를 모두 가진 주인은 통행료가 두 배예요.</li>
             <li>건물 팔기: 한 단계씩 은행에 지은 값의 절반에 팔아요.</li>
-            <li>저당: 건물 없는 도시를 땅값의 절반에 저당 잡혀요. 풀 때는 빌린 돈에 10%를 더 내요.</li>
+            <li>저당: 건물 없는 도시를 땅값의 절반에 저당 잡혀요. 저당 잡힌 도시는 통행료가 없어요. 풀 때는 빌린 돈에 10%를 더 내요.</li>
+            <li>도시 팔기: 저당을 잡힐 수 있을 때(내 차례, 또는 낼 돈이 있을 때) 도시를 은행에 땅값의 4분의 3에 팔 수 있어요. 건물이 있으면 건물은 지은 값의 절반으로 함께 팔려요. 저당 잡힌 도시는 은행이 빌려준 돈을 빼고 땅값의 4분의 1만 줘요. 판 도시는 다시 은행 땅이 되어, 그 칸에 멈추는 사람이 누구든(판 사람도) 제값에 살 수 있어요.</li>
             <li>
-              낼 돈이 모자라면 건물을 팔고 저당을 잡혀 마련한 뒤 내요. 모두 팔아도 모자라면 파산이에요. 모든 건물과 도시를 은행에 정리하고, 그 돈은 빚진 사람에게 순서대로 가요. 도시는 다시 은행 땅이 돼요.
-              <RuleShot shots={shots} name="debt-ko" alt={`민아가 통행료 ${ko(ex.toll, '을')} 내야 하는데 현금이 모자란 화면. 모두 정리하면 ${n(ex.afterLima)}까지 마련할 수 있다는 안내와 하노이 카드의 저당 버튼이 보여요.`}>
-                예시: 현금 {ko(ex.cash, '으로')}는 {ko(ex.toll, '을')} 낼 수 없어요. 내 도시 카드를 열어 저당을 잡히거나 건물을 판 뒤 내요.
+              낼 돈이 모자라면 건물을 팔거나, 저당을 잡히거나, 도시를 은행에 팔아 마련한 뒤 내요. 도시를 모두 은행에 팔아도 모자라면 파산이에요. 모든 건물과 도시를 은행에 정리하고, 그 돈은 빚진 사람에게 순서대로 가요. 도시는 다시 은행 땅이 돼요.
+              <RuleShot shots={shots} name="debt-ko" alt={`민아가 통행료 ${ko(ex.toll, '을')} 내야 하는데 현금이 모자란 화면. 모두 정리하면 ${n(ex.raiseAll)}까지 마련할 수 있다는 안내와 하노이 카드의 저당 버튼이 보여요.`}>
+                예시: 현금 {ko(ex.cash, '으로')}는 {ko(ex.toll, '을')} 낼 수 없어요. 내 도시 카드를 열어 저당을 잡히거나, 건물이나 도시를 판 뒤 내요.
               </RuleShot>
               <RuleShot shots={shots} name="bankrupt-ko" alt={`소라가 호텔이 있는 취리히에서 통행료 ${ko(baseToll(cityAt('ZRH'), 4), '을')} 내야 하는데, 모두 팔아도 모자라 파산 버튼이 나온 화면.`}>
-                모두 팔고 저당 잡혀도 모자라면 파산이에요.
+                도시를 모두 은행에 팔아도 모자라면 파산이에요.
               </RuleShot>
             </li>
           </ul>
@@ -369,7 +370,7 @@ export const rulebook: Rulebook = {
             <KeyList lang="en" />
             <ul>
               <li>Kept cards are public (tags in the seat list). Once used they go back under the pile; a player who goes bankrupt puts theirs back under the pile too.</li>
-              <li>A card payment you cannot cover works like a toll: sell and mortgage to raise it, and if even that falls short you are bankrupt.</li>
+              <li>A card payment you cannot cover works like a toll: sell or mortgage to raise it, and if even that falls short you are bankrupt.</li>
               <li>With nothing to choose from (no city, nobody to swap with) the card does nothing. With only one option it just happens.</li>
               <li>The richest and the poorest are by total worth; on a tie, whoever plays next after you.</li>
               <li>On screen: a drawn card opens in the box under the board, and a card that asks you something shows its buttons right below it. On a wide screen the card opens in the middle of the board instead, and its buttons are in the box on the right (under the board when the window is narrower). Kept cards are played from Your kept cards below it; for air miles, tap a space on the board, then fly.</li>
@@ -384,14 +385,15 @@ export const rulebook: Rulebook = {
           <ul>
             <li>Toll = land price ÷ 10 × the step’s multiplier: land {land}, one house {house1}, two {house2}, three {house3}, hotel {hotel}. An owner of every city in a colour group charges double.</li>
             <li>Selling: building steps go back to the bank one at a time for half what they cost.</li>
-            <li>Mortgage: a city without buildings can be mortgaged for half its price. Lifting it costs the loan plus 10 %.</li>
+            <li>Mortgage: a city without buildings can be mortgaged for half its price. A mortgaged city charges no toll. Lifting it costs the loan plus 10 %.</li>
+            <li>Selling a city: whenever you could mortgage (on your turn, or while you owe money) you may sell a city to the bank for three quarters of its price, its buildings going with it at half what they cost. For a mortgaged city the bank keeps its loan, so you get a quarter of the price. The city is then for sale again: whoever lands on it first may buy it at full price, you too.</li>
             <li>
-              If you owe more cash than you have, sell and mortgage until you can pay, then pay. If even selling everything falls short, you are bankrupt: everything is sold to the bank, the money goes to whoever you owe, in order, and your cities go back to the bank.
-              <RuleShot shots={shots} name="debt-en" alt={`Mina owes a toll of ${n(ex.toll)} and is short of cash. The box says she can raise ${n(ex.afterLima)} in all, and the card of her city Hanoi is open with its Mortgage button.`}>
-                The example: {n(ex.cash)} in cash cannot cover {n(ex.toll)}. Open your city’s card to mortgage it or sell buildings, then pay.
+              If you owe more cash than you have, sell buildings, mortgage or sell cities until you can pay, then pay. If even selling every city to the bank falls short, you are bankrupt: everything is sold to the bank, the money goes to whoever you owe, in order, and your cities go back to the bank.
+              <RuleShot shots={shots} name="debt-en" alt={`Mina owes a toll of ${n(ex.toll)} and is short of cash. The box says she can raise ${n(ex.raiseAll)} in all, and the card of her city Hanoi is open with its Mortgage button.`}>
+                The example: {n(ex.cash)} in cash cannot cover {n(ex.toll)}. Open your city’s card to mortgage it, or sell buildings or the city, then pay.
               </RuleShot>
               <RuleShot shots={shots} name="bankrupt-en" alt={`Sora owes ${n(baseToll(cityAt('ZRH'), 4))} for Zurich with a hotel; even selling everything cannot cover it, and the Declare bankruptcy button shows.`}>
-                When even selling and mortgaging everything is not enough, you are bankrupt.
+                When even selling every city to the bank is not enough, you are bankrupt.
               </RuleShot>
             </li>
           </ul>

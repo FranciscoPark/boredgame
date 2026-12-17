@@ -1597,3 +1597,264 @@
 .mb-tabbed .mb-chat .chat-lines {
   max-height: 14rem;
 }
+
+/* ---------------------------------------------------------------- raising money (ui/Raise.tsx) */
+/* The city card's three actions: a button with its amount, and one line on what happens (or why it is off). */
+.mb-acts {
+  list-style: none;
+  margin: var(--space-2xs) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+}
+.mb-acts li {
+  display: grid;
+  gap: var(--space-3xs);
+}
+.mb-acts p {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.mb-acts li.off p {
+  color: var(--color-muted);
+}
+.mb .mb-acts button,
+.mb .mb-opt button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  min-height: 40px;
+  text-align: start;
+}
+.mb .mb-acts button b,
+.mb .mb-opt button b {
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+}
+.mb button.sell:not(:disabled) {
+  border-color: var(--color-bad);
+}
+/* One clear question before a city is sold for good. */
+.mb-sure {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: 2px solid var(--color-bad);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+}
+.mb-sure p {
+  margin: 0;
+  font-weight: 700;
+}
+.mb-sure-title {
+  font-size: var(--text-md);
+  font-weight: 800 !important;
+}
+.mb-sure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.mb-meter {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-3);
+  overflow: hidden;
+}
+.mb-meter i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--color-good);
+  transform-origin: left;
+  transition: transform var(--dur-short);
+}
+.mb-raise-sum b.bad {
+  color: var(--color-bad);
+}
+.mb-raise-sum b.good {
+  color: var(--color-good);
+}
+
+/* The debt panel: a head with what is owed and what is left, a grid of city rows (two columns when there is room),
+ * and the buttons in a foot that stays in view. The panel scrolls inside itself when a player owns many cities. */
+.mb-panel:has(> .mb-raise) {
+  padding: 0;
+  gap: 0;
+}
+.mb-raise {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  min-width: 0;
+}
+.mb-raise-head {
+  display: grid;
+  gap: var(--space-2xs);
+}
+.mb-raise-sum {
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+.mb-rrows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-xs);
+}
+.mb-rrow {
+  container-type: inline-size;
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--panel-border);
+  border-radius: var(--radius-control);
+  background: var(--color-paper-2);
+  min-width: 0;
+}
+.mb-rrow-body {
+  display: grid;
+  gap: var(--space-2xs);
+  align-content: start;
+}
+.mb-rrow.mortgaged {
+  background: repeating-linear-gradient(135deg, var(--color-paper-2) 0 8px, var(--color-paper-3) 8px 16px);
+}
+.mb-rrow.asking {
+  grid-column: 1 / -1;
+  border-color: var(--color-bad);
+  background: var(--color-card);
+}
+.mb-rrow-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+.mb-rrow-head small {
+  color: var(--color-muted);
+  font-weight: 700;
+}
+.mb-who-city {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+.mb-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-xs);
+}
+.mb-opt {
+  display: grid;
+  gap: var(--space-3xs);
+  align-content: start;
+  min-width: 0;
+}
+.mb-opt small {
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+.mb-opt.off small {
+  color: var(--color-muted);
+}
+.mb-raise-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 calc(var(--space-md) * -1) calc(var(--space-md) * -1);
+  padding: var(--space-xs) var(--space-md) var(--space-sm);
+  background: var(--color-card);
+  border-top: var(--panel-border);
+}
+.mb-raise-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: calc(var(--space-md) * -1) calc(var(--space-md) * -1) 0;
+  padding: var(--space-md) var(--space-md) var(--space-xs);
+  background: var(--color-card);
+}
+.mb-raise-pad {
+  padding: 0;
+}
+
+/* A wide window while paying a debt: the panel takes the whole right side, the players and the log share a strip under it. */
+/* A row that has the room puts the city, its two moves side by side: four cities fit a short window. */
+@container (min-width: 27rem) {
+  .mb-rrow-body {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-sm);
+  }
+  .mb-rrow-body > .mb-rrow-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .mb-rrow-body > .mb-sure {
+    grid-column: 1 / -1;
+  }
+}
+@container screen (min-width: 60rem) {
+  .mb.mb-raising .mb-side {
+    display: flex;
+    flex-direction: column;
+  }
+  .mb.mb-raising .mb-side > .mb-panel {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .mb.mb-raising .mb-side > .mb-lists {
+    flex: 0 0 5.5rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-xs);
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+  .mb.mb-raising .mb-lists > * {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+@container screen (max-width: 40rem) {
+  .mb.mb-raising .mb-side > .mb-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mb-rrows {
+    grid-template-columns: 1fr;
+  }
+}
+/* the head on one line: the sentence left, the money right, the meter under both */
+.mb-raise-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+.mb-raise-head > .mb-meter {
+  grid-column: 1 / -1;
+}
+@container screen (max-width: 40rem) {
+  .mb-raise-head {
+    grid-template-columns: 1fr;
+  }
+}
+/* A short window while paying a debt: the four city rows matter more than the players and the log, which wait behind the debt. */
+@container screen (min-width: 60rem) and (max-height: 43rem) {
+  .mb.mb-raising .mb-side > .mb-lists {
+    display: none;
+  }
+}
