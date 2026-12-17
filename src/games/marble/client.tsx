@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import type { T } from '../../ui/i18n.ts';
 import { BANK, type Ev, type Offer, type Options, ROUND_OPTIONS, type View, auditTarget, liquidation, toll, tollNow, useError, wholeGroup } from './engine.ts';
@@ -8,6 +8,8 @@ import { Board, Dice, money, spaceName } from './ui/Board.tsx';
 import { CardChoice, Festivals, KeptCards, KeptTags, KeyReveal } from './ui/Cards.tsx';
 import { CityFlag, countryName } from './ui/Flag.tsx';
 import { ARRIVAL_WAIT_MS, BROKE_MS, Cash, Fund, Stage, useFx } from './ui/Fx.tsx';
+import { TakeoverAnswer, TakeoverCard } from './ui/Takeover.tsx';
+import { takeoverSpot } from './ui/takeoverSpot.ts';
 import { text } from './ui/text.ts';
 import './styles.css';
 
@@ -15,7 +17,7 @@ import './styles.css';
 function actor(v: View): number {
   if (v.phase === 'over') return -1;
   if (v.phase === 'debt') return v.debts[0]?.from ?? -1;
-  if (v.phase === 'trade') return v.trade?.to ?? -1;
+  if (v.phase === 'trade') return v.trade ? (v.trade.counter === undefined ? v.trade.to : v.trade.from) : -1;
   return v.current;
 }
 
@@ -55,6 +57,10 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
   const fmt = (n: number) => money(n, lang);
   const root = useRef<HTMLDivElement>(null);
   const fx = useFx(v, me, root, fmt);
+  // 인수 제안하기: on a rival's city right after its toll, a card to propose buying it (ui/Takeover.tsx).
+  const spot = mine && !trading ? takeoverSpot(v, me) : null;
+  const spotKey = spot ? `${v.round}:${v.current}:${spot.city}` : '';
+  const [toGone, setToGone] = useState('');
 
   return (
     <div className="mb" ref={root} data-testid="mb" data-phase={v.phase} data-current={v.current} data-round={v.round}>
@@ -81,7 +87,19 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
         <div className="mb-side">
           <section className={`mb-panel ${mine ? 'mine' : ''}`} data-testid="mb-panel" aria-live="polite">
             <KeyReveal v={v} t={t} side />
-            <Controls v={v} me={me} mine={mine} sel={sel} act={act} t={t} fmt={fmt} onTrade={() => setTrading(true)} trading={trading} />
+            <Controls
+              v={v}
+              me={me}
+              mine={mine}
+              sel={sel}
+              act={act}
+              t={t}
+              fmt={fmt}
+              onTrade={() => setTrading(true)}
+              trading={trading}
+              answer={(o) => (o.takeover ? <TakeoverAnswer key={o.counter ?? 'offer'} o={o} v={v} mine={mine} act={act} t={t} fmt={fmt} /> : null)}
+            />
+            {spot && toGone !== spotKey && <TakeoverCard key={spotKey} spot={spot} v={v} me={me} act={act} dismiss={() => setToGone(spotKey)} t={t} fmt={fmt} />}
             <KeptCards v={v} me={me} mine={mine} sel={sel} t={t} act={act} onAim={onAim} />
             {mine && trading && (v.phase === 'roll' || v.phase === 'done') && (
               <TradeForm
@@ -139,23 +157,30 @@ function Screen({ view: v, room, me, act, t, lang }: GameScreenProps<View>) {
 }
 
 /** The prompt and the buttons for the decision in front of this player. */
-function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading }: { v: View; me: number; mine: boolean; sel: number | null; act: (a: unknown) => void; t: T; fmt: (n: number) => string; onTrade: () => void; trading: boolean }) {
+function Controls({ v, me, mine, sel, act, t, fmt, onTrade, trading, answer }: { v: View; me: number; mine: boolean; sel: number | null; act: (a: unknown) => void; t: T; fmt: (n: number) => string; onTrade: () => void; trading: boolean; answer?: (o: Offer) => ReactNode }) {
   const who = actor(v);
   if (v.phase === 'over') return <p className="mb-prompt">{v.end === 'bankrupt' ? t('marble.why.bankrupt', { name: v.names[v.out.indexOf(true)] }) : t('marble.p.over')}</p>;
   if (v.phase === 'trade' && v.trade) {
+    // A takeover proposal has its own card; any other offer the plain offer box. After a counter price the proposer answers.
+    const custom = answer?.(v.trade);
+    const party = me === v.trade.from || me === v.trade.to;
     return (
       <>
-        {mine ? <p className="mb-prompt">{t('marble.p.offer', { name: v.names[v.trade.from] })}</p> : <p className="mb-prompt wait">{v.trade.from === me ? t('marble.p.waitOffer', { name: v.names[v.trade.to] }) : t('marble.p.wait', { name: v.names[v.trade.to] })}</p>}
-        <OfferView o={v.trade} v={v} t={t} fmt={fmt} />
-        {mine && (
-          <div className="mb-actions">
-            <button className="primary" onClick={() => act({ type: 'accept' })} data-testid="mb-accept">
-              {t('marble.b.accept')}
-            </button>
-            <button onClick={() => act({ type: 'decline' })} data-testid="mb-decline">
-              {t('marble.b.decline')}
-            </button>
-          </div>
+        {!mine ? <p className="mb-prompt wait">{t(party ? 'marble.p.waitOffer' : 'marble.p.wait', { name: v.names[who] })}</p> : !custom && <p className="mb-prompt">{t('marble.p.offer', { name: v.names[v.trade.from] })}</p>}
+        {custom ?? (
+          <>
+            <OfferView o={v.trade} v={v} t={t} fmt={fmt} />
+            {mine && (
+              <div className="mb-actions">
+                <button className="primary" onClick={() => act({ type: 'accept' })} data-testid="mb-accept">
+                  {t('marble.b.accept')}
+                </button>
+                <button onClick={() => act({ type: 'decline' })} data-testid="mb-decline">
+                  {t('marble.b.decline')}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </>
     );

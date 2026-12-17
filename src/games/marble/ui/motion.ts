@@ -30,8 +30,11 @@ export interface Flow {
 }
 
 export interface Deal {
-  /** 'refused': an offer turned down (b said no; nothing moved). 'bankrupt': a is out, toB went back to the bank. */
-  kind: 'buy' | 'trade' | 'refused' | 'bankrupt';
+  /**
+   * 'refused': an offer turned down (b said no; nothing moved). 'counter': the owner a names a higher price for a
+   * takeover (toB the city, -cash the price b would pay). 'bankrupt': a is out, toB went back to the bank.
+   */
+  kind: 'buy' | 'trade' | 'refused' | 'counter' | 'bankrupt';
   n: number;
   /** Buyer, or the proposer of a trade. */
   a: number;
@@ -192,9 +195,14 @@ export function readBeat(prev: View | null, next: View, seen: number): Beat | nu
     // The line only says who said no; the terms are the offer the view before still held.
     if (e.k === 'declined' && e.to !== undefined) {
       const o = prev.trade;
-      const same = o && o.from === e.to && o.to === e.s;
-      deals.push({ kind: 'refused', n: e.n, a: e.to, b: e.s, toA: same ? [...o.get] : [], toB: same ? [...o.give] : [], cash: same ? o.cash : 0 });
+      // A counter price turned down by the proposer: the owner (e.to) offered the city for that price.
+      if (o && o.counter !== undefined && o.from === e.s && o.to === e.to) deals.push({ kind: 'refused', n: e.n, a: e.to, b: e.s, toA: [], toB: [...o.get], cash: -o.counter });
+      else {
+        const same = o && o.from === e.to && o.to === e.s;
+        deals.push({ kind: 'refused', n: e.n, a: e.to, b: e.s, toA: same ? [...o.get] : [], toB: same ? [...o.give] : [], cash: same ? o.cash : 0 });
+      }
     }
+    if (e.k === 'counter' && e.to !== undefined && e.sp !== undefined) deals.push({ kind: 'counter', n: e.n, a: e.s, b: e.to, toA: [], toB: [e.sp], cash: -(e.a ?? 0) });
   }
 
   const raids: Raid[] = fresh.flatMap((e) => (e.k === 'audit' ? [{ n: e.n, s: e.s, a: e.a ?? 0, sp: e.sp ?? FUND }] : []));
@@ -276,7 +284,7 @@ const OFF_BOARD: ReadonlySet<Why> = new Set(['trade', 'mortgage', 'sell', 'redee
  */
 export function splitBeat(b: Beat): { now: Beat | null; arrival: Beat | null } {
   const nowFlows = b.flows.filter((f) => OFF_BOARD.has(f.why));
-  const nowDeals = b.deals.filter((d) => d.kind === 'trade' || d.kind === 'refused');
+  const nowDeals = b.deals.filter((d) => d.kind === 'trade' || d.kind === 'refused' || d.kind === 'counter');
   const now: Beat = { flows: nowFlows, deals: nowDeals, deltas: b.deltas };
   const arrival: Beat = {
     flows: b.flows.filter((f) => !OFF_BOARD.has(f.why)),

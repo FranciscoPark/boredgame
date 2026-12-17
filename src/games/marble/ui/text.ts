@@ -1,8 +1,10 @@
 import type { GameText } from '../../../ui/i18n.ts';
+import { takeoverText } from './takeoverText.ts';
 
 /** Every word on the world trader screen, both languages (same keys). */
 export const text: GameText = {
   en: {
+    ...takeoverText.en,
     'marble.board': 'The board',
     'marble.round': 'Round {n} of {of}',
     'marble.roundOpen': 'Round {n}',
@@ -408,6 +410,7 @@ export const text: GameText = {
     'err.too-many-offers': 'No more offers this turn.',
   },
   ko: {
+    ...takeoverText.ko,
     'marble.board': '게임판',
     'marble.round': '{of}바퀴 중 {n}바퀴째',
     'marble.roundOpen': '{n}바퀴째',

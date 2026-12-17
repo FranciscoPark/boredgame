@@ -24,7 +24,7 @@ export const DEAL_MS = 2800;
 /** A refused offer is a shorter moment than a signed one; a bankruptcy waits for its cities to clear. */
 export const REFUSED_MS = 1700;
 export const BROKE_MS = 2800;
-export const dealLife = (d: Deal) => (d.kind === 'refused' ? REFUSED_MS : d.kind === 'bankrupt' ? BROKE_MS : DEAL_MS);
+export const dealLife = (d: Deal) => (d.kind === 'refused' || d.kind === 'counter' ? REFUSED_MS : d.kind === 'bankrupt' ? BROKE_MS : DEAL_MS);
 /** When the first lost city starts clearing, and the most the whole run of them takes (ms). */
 const CLEAR_AT = 380;
 const CLEAR_RUN = 1300;
@@ -487,6 +487,26 @@ function Deed({ d, v, t, fmt }: { d: Deal; v: View; t: T; fmt: (n: number) => st
           </span>
         </div>
         <span className="mb-stamp">{t('marble.fx.declined')}</span>
+      </div>
+    );
+  }
+  if (d.kind === 'counter') {
+    // A takeover's counter price: the owner signs a new price for the city and hands it back to the proposer.
+    const c = d.toB[0];
+    return (
+      <div className="mb-deed trade counter" style={lifeOf(d)} data-testid="mb-deed" data-kind="counter" data-space={c}>
+        <span className={`mb-band g${BOARD[c].group}`} />
+        <p className="mb-deed-kicker">{t('marble.fx.counter')}</p>
+        <h4>
+          <CityFlag i={c} t={t} /> {spaceName(c, t)} <small>{BOARD[c].code}</small>
+        </h4>
+        <p className="mb-deed-terms">
+          {name(d.a)} → {name(d.b)}
+        </p>
+        <div className="mb-deed-sigs">
+          <Signature seat={d.a} name={name(d.a)} step={0} />
+        </div>
+        <span className="mb-stamp">{fmt(-d.cash)}</span>
       </div>
     );
   }
