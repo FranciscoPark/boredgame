@@ -1,7 +1,8 @@
 /**
  * `npm run e2e -- --parallel[=N]`: each group (scripts/e2e/groups.mjs) in its own `node scripts/e2e.mjs <group>`
- * process, with its own host port and its own Chrome, N at a time (default: half the cores, at most 4;
- * E2E_JOBS sets it too). Longest groups start first. Each group's output is printed in one piece when it
+ * process, with its own host port and its own Chrome, N at a time (default 2; E2E_JOBS sets it too). The checks
+ * wait on real time (bot delays, countdowns, animations), so on a busy machine more at once makes them time out:
+ * check the load first. Longest groups start first. Each group's output is printed in one piece when it
  * ends, then a summary; the exit code is 1 when any group failed.
  *
  * Ports: counting up from E2E_PORT (default 5188), skipping ports in use and the ones in RESERVED.
@@ -24,7 +25,7 @@ const free = (port) =>
   });
 
 export async function runParallel(selected, jobsArg) {
-  const jobs = Math.max(1, Number(jobsArg) || Number(process.env.E2E_JOBS) || Math.min(4, Math.floor(availableParallelism() / 2)));
+  const jobs = Math.max(1, Number(jobsArg) || Number(process.env.E2E_JOBS) || Math.min(2, availableParallelism()));
   const rank = (g) => (SLOW_FIRST.includes(g) ? SLOW_FIRST.indexOf(g) : -1); // unknown (new) games first
   const queue = [...selected].sort((a, b) => rank(a) - rank(b));
   const given = new Set();
