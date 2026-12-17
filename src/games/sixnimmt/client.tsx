@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { T } from '../../ui/i18n.ts';
+import { OwnChat } from '../../ui/tableChat.tsx';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Card, Felt, Hand } from '../../ui/kit.tsx';
 import { type Options, type Placement, ROW_MAX, TARGET_OPTIONS, type View, bullheads, sumBulls } from './engine.ts';
@@ -137,6 +138,8 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
             <Scores view={view} me={me} t={t} />
           </>
         )}
+        {/* The room chat has its place at the foot of the side column (a phone keeps the table's own chat button). */}
+        <OwnChat className="sn-chat" />
       </aside>
 
       {seated && !over && view.phase !== 'roundEnd' && (
@@ -255,4 +258,4 @@ function OptionsForm({ options, disabled, set, t, players }: GameOptionsProps<Op
   );
 }
 
-export default defineGame<View, Options>({ Screen, Options: OptionsForm, rulebook, text });
+export default defineGame<View, Options>({ ownChat: true, Screen, Options: OptionsForm, rulebook, text });

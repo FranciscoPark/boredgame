@@ -36,9 +36,27 @@
   gap: var(--space-sm);
 }
 /* the long lists (scores, the round's table) scroll inside the side panel, never the page */
-.sn-side > :last-child {
+.sn-side > :last-child:not(.sn-chat),
+.sn-side > :nth-last-child(2):has(+ .sn-chat) {
   flex: 0 1 auto;
   min-height: 0;
+}
+/* The room chat at the foot of the side column (the table frame hands it over: ui/tableChat.tsx). */
+.sn-chat {
+  flex: none;
+  display: grid;
+  margin-top: auto;
+  padding: var(--space-sm) var(--space-md);
+  border: var(--panel-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+.sn-chat .panel-head {
+  font-size: var(--text-md);
+}
+.sn-chat .chat-lines {
+  min-height: 3rem;
+  max-height: 7rem;
 }
 .sn-mine {
   grid-area: mine;
