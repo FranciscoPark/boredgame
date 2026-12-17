@@ -5,6 +5,14 @@
  * them once their wait runs out) and comes back to the same seat, the rulebook, and the results.
  * Run with: npm run build && npm run e2e -- marble
  */
+
+/**
+ * Host timing for this check (scripts/e2e.mjs restarts the host with it; server env only, never set by a
+ * normal host): an away player's wait is 1.5 s (3 s in the other checks, 20 in a real game). The check
+ * plays through several of the away player's decisions, each one waiting that long; it checks that the
+ * computer steps in, not how long the wait is (No Thanks and the shell checks watch the countdown).
+ */
+export const hostEnv = { BOREDGAME_AWAY_SEC: '1.5' };
 import { CITIES, SPACES, START_CASH } from './engine/board.ts';
 
 /** Make one move for this player if the screen offers one. Returns true when it clicked something. */

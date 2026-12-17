@@ -9,11 +9,12 @@
 
 /**
  * Host timing for this check (scripts/e2e.mjs restarts the host with it; server env only, never set by a
- * normal host): a computer move waits 20 ms (150 in the other checks, 900 in a real game), and the reveal
- * and each card's placing (1.4 s and 0.9 s per card in a real game, about 6 s a turn) run at a fiftieth of
- * their length. The checks read every room state from the WebSocket stream, so no short phase is missed.
+ * normal host): a computer move waits 20 ms (150 in the other checks, 900 in a real game), an away
+ * player's wait is 1.5 s (3 in the other checks, 20 in a real game), and the reveal and each card's
+ * placing (1.4 s and 0.9 s per card in a real game, about 6 s a turn) run at a fiftieth of their length.
+ * The checks read every room state from the WebSocket stream, so no short phase is missed.
  */
-export const hostEnv = { BOREDGAME_STEP_SCALE: '0.02', BOREDGAME_BOT_DELAY_MS: '20' };
+export const hostEnv = { BOREDGAME_STEP_SCALE: '0.02', BOREDGAME_BOT_DELAY_MS: '20', BOREDGAME_AWAY_SEC: '1.5' };
 
 /**
  * One move for this player, if the game is waiting on them: play a card, take a row, or continue to the next round.

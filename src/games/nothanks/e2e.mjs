@@ -52,7 +52,7 @@ export default async function nothanks(t) {
       const g = t.lastRoom(p).game;
       const take = g.myChips === 0 || g.pot * 3 >= g.card || g.card <= 8;
       await p.page.click(`[data-testid="nt-${take ? 'take' : 'pass'}"]`).catch(() => {});
-      await p.page.waitForTimeout(80);
+      await t.settle(p, 80);
     }
   };
 
@@ -78,7 +78,7 @@ export default async function nothanks(t) {
       t.check(face.trim() === `\u2212${v.card}`, `the card on offer reads as minus points (${face.trim()})`);
       passed = true;
     }
-    if (!passed) await ana.page.waitForTimeout(150);
+    if (!passed) await t.settle([ana, bo, cy], 150);
   }
   t.check(passed, 'a friend said no thanks through the button');
 
@@ -147,7 +147,7 @@ export default async function nothanks(t) {
       t.check((await p.page.evaluate(() => window.scrollY)) === scroll, 'the page did not scroll on Space');
       spaced = true;
     }
-    if (!spaced) await ana.page.waitForTimeout(150);
+    if (!spaced) await t.settle([ana, bo, cy], 150);
   }
   t.check(spaced, 'a friend said no thanks with the Space key');
   await t.shot(ana, 'nothanks-table');
@@ -155,19 +155,33 @@ export default async function nothanks(t) {
   // Cy drops mid-game. The others keep deciding; when it is Cy's call the computer decides after the away wait.
   const cySeat = seatOf(cy);
   const cyChipsBefore = t.lastRoom(cy).game.myChips;
+  const at = (g) => `${g?.card}.${g?.pot}.${g?.deckLeft}`;
+  const atDrop = at(t.lastRoom(ana).game);
+  const dropped = ana.frames.length;
   await cy.page.close();
   await ana.page.waitForSelector(`[data-testid="away-${cySeat}"]`);
   t.check(true, 'the table shows Cy as away');
   let sawCountdown = false;
   let cyMoved = false;
+  // Every state Ana received since the drop, not only the latest: a computer seat may move right after the
+  // computer decided for Cy, and a sampled latest state would miss Cy's move until Cy's next turn.
+  // A move by Cy always changes the card on offer or the pot; without that, Cy's last move from before the drop
+  // (still in game.last) would count.
+  const cyMovedSince = () =>
+    ana.frames.slice(dropped).some((f) => {
+      if (!f.includes(`"seat":${cySeat}`)) return false;
+      const g = JSON.parse(f).room?.game;
+      return g?.last?.seat === cySeat && at(g) !== atDrop;
+    });
+  // Watched by the page itself while the others play, so a countdown is seen however short the loop is.
+  const countdown = ana.page.waitForSelector(`[data-testid="countdown-${cySeat}"]`, { timeout: 60000 }).then(() => (sawCountdown = true), () => {});
   const until = Date.now() + 60000;
   while (!cyMoved && Date.now() < until && !(await ana.page.$('[data-testid="results"]'))) {
     await decide([ana, bo]);
-    if (!sawCountdown && (await ana.page.$(`[data-testid="countdown-${cySeat}"]`))) sawCountdown = true;
-    const g = t.lastRoom(ana).game;
-    if (g.last?.seat === cySeat) cyMoved = true;
-    await ana.page.waitForTimeout(150);
+    if (cyMovedSince()) cyMoved = true;
+    await t.settle([ana, bo], 150);
   }
+  if (!sawCountdown) await Promise.race([countdown, new Promise((r) => setTimeout(r, 1000))]);
   t.check(sawCountdown, 'a countdown runs while the game waits for the away player');
   t.check(cyMoved, 'the computer decided for Cy when the wait ran out; the game went on');
 
@@ -190,7 +204,7 @@ export default async function nothanks(t) {
   const end = Date.now() + 180000;
   while (!(await ana.page.$('[data-testid="results"]')) && Date.now() < end) {
     await decide(players);
-    await ana.page.waitForTimeout(120);
+    await t.settle(players, 120);
   }
   t.check(await ana.page.isVisible('[data-testid="results"]'), 'the game reaches the results');
   for (const p of [bo, cy]) await p.page.waitForSelector('[data-testid="results"]');
@@ -237,7 +251,7 @@ export default async function nothanks(t) {
   await bo.page.waitForSelector('[data-testid="nt"][data-phase="play"]');
   t.check(t.lastRoom(bo).gameNo === 2 && t.lastRoom(bo).game.myChips === 11, 'the host started a rematch: fresh chips for everyone');
   // The rematch drew a new order and reseated everyone: each page still sits as its own player.
-  for (let i = 0; i < 50 && ![ana, cy].every((p) => t.lastRoom(p).gameNo === 2); i++) await ana.page.waitForTimeout(100);
+  for (let i = 0; i < 50 && ![ana, cy].every((p) => t.lastRoom(p).gameNo === 2); i++) await t.settle([ana, cy], 100);
   t.check(
     [ana, bo, cy].every((p) => t.lastRoom(p).gameNo === 2 && t.lastRoom(p).seats[t.lastRoom(p).you]?.name === p.name),
     'after the rematch every page still sits as its own player',
