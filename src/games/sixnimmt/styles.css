@@ -429,6 +429,12 @@ button.sn-row-btn:hover:not(:disabled) {
   .sn-summary {
     overflow: visible;
   }
+  /* A long table (ten players) scrolls under the pinned Next round: the full width, with the panel's
+   * own colour around it, so the rows never show through beside or behind its edges. */
+  .sn-summary > .primary {
+    justify-self: stretch;
+    outline: var(--space-xs) solid var(--color-card);
+  }
 }
 
 /* Controls inside the game keep the shell's states (src/ui/styles.css); restated here so this file stands on its own. */
