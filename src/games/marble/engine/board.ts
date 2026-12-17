@@ -91,8 +91,8 @@ export const isCorner = (space: number) => space % SIDE === 0;
 export const TAX_SPACES = BOARD.flatMap((s, i) => (s.kind === 'tax' ? [i] : []));
 export const KEY_SPACES = BOARD.flatMap((s, i) => (s.kind === 'key' ? [i] : []));
 
-export const START_CASH = 900;
-export const SALARY = 200;
+export const START_CASH = 800;
+export const SALARY = 300;
 export const TAX = 100;
 export const ISLAND_FINE = 100;
 /** Failed doubles tries before you leave the island anyway (moving by the last roll). */
