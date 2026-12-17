@@ -21,6 +21,11 @@ export interface RoomConfig {
   options: Record<string, unknown>;
   /** Spectators may chat. The host can turn it off at any time. */
   spectatorChat: boolean;
+  /**
+   * Seated players may send each other private 1-to-1 messages. A new room starts with the game's
+   * default (engine.privateMessages, on unless the game says otherwise); the host can switch it at any time.
+   */
+  dm: boolean;
 }
 
 export const TIMER_OPTIONS = [0, 30, 60, 120] as const;
@@ -29,6 +34,12 @@ export type SeatKind = 'human' | 'bot' | 'open';
 
 export interface SeatView {
   seat: number;
+  /**
+   * The seat's public id: stable for the life of the room (it follows the player when the seats are
+   * redrawn, and across a rejoin), unlike `seat`. Private messages name players by it. Never the
+   * rejoin token. Empty for an open or computer seat.
+   */
+  pid: string;
   kind: SeatKind;
   name: string;
   connected: boolean;
@@ -53,6 +64,18 @@ export interface ChatLine {
   at: number;
   /** Sent by a spectator. */
   spectator?: boolean;
+}
+
+/**
+ * One private message between two seated players. The server sends it to those two only (never in
+ * RoomView, which every viewer gets): `from` and `to` are SeatView.pid.
+ */
+export interface DmLine {
+  id: number;
+  from: string;
+  to: string;
+  text: string;
+  at: number;
 }
 
 /** Someone watching the room without a seat. */
@@ -118,7 +141,11 @@ export type ErrorCode =
   | 'not-over'
   | 'spectator'
   | 'spectator-chat'
-  | 'spectators-full';
+  | 'spectators-full'
+  | 'dm-off'
+  | 'dm-to'
+  | 'dm-seat'
+  | 'rate-dm';
 
 export type ClientMsg =
   | { t: 'create'; name: string; game: string }
@@ -137,6 +164,8 @@ export type ClientMsg =
   | { t: 'reclaim' }
   | { t: 'removeSeat'; seat: number }
   | { t: 'chat'; text: string }
+  /** A private message to one other seated player, by SeatView.pid. */
+  | { t: 'dm'; to: string; text: string }
   /** Results screen: ready for a rematch. */
   | { t: 'ready'; on: boolean }
   /** Host: same seats, same settings, new game. */
@@ -151,16 +180,24 @@ export type ServerMsg =
   /** In the room: a seat (seat >= 0, its token and PIN), or a spectator (seat -1, a spectator token, no PIN). */
   | { t: 'joined'; room: string; seat: number; token: string; pin: string; spectator?: boolean }
   | { t: 'room'; room: RoomView }
+  /** A new private message; sent to its sender and its recipient only. */
+  | { t: 'dm'; line: DmLine }
+  /** On every (re)join: all of this seat's own private messages the room still keeps, oldest first. */
+  | { t: 'dms'; lines: DmLine[] }
   /** `message` is English (logs); clients translate `code` (+ params). */
   | { t: 'error'; message: string; code?: ErrorCode; params?: Record<string, string | number> };
 
-export const CLIENT_MSG_TYPES: ReadonlySet<string> = new Set(['create', 'join', 'config', 'start', 'act', 'botSeat', 'reclaim', 'removeSeat', 'chat', 'ready', 'rematch', 'lobby', 'sit', 'leave']);
+export const CLIENT_MSG_TYPES: ReadonlySet<string> = new Set(['create', 'join', 'config', 'start', 'act', 'botSeat', 'reclaim', 'removeSeat', 'chat', 'dm', 'ready', 'rematch', 'lobby', 'sit', 'leave']);
 
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const NAME_MAX = 16;
 export const CHAT_MAX = 200;
 /** Chat lines a room keeps (and sends). */
 export const CHAT_KEEP = 40;
+/** Longest private message, characters. */
+export const DM_MAX = 300;
+/** Private messages a room keeps per pair of players (the oldest go first). */
+export const DM_KEEP = 100;
 
 /*
  * Keep-alive, kept apart from ClientMsg/ServerMsg: browsers cannot see

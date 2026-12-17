@@ -1,0 +1,190 @@
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { DM_MAX, type DmLine } from '../core/protocol.ts';
+import { type Dm, type Thread, isSendKey } from './dm.ts';
+import { Icon } from './Icon.tsx';
+import { type T, useI18n } from './i18n.ts';
+import './messenger.css';
+
+/*
+ * The 1-to-1 messenger on screen: a dock along the bottom edge with a tab per person the viewer
+ * can write to (unread badge on each); a tab opens that conversation just above it.
+ * Where it sits (messenger.css): on a wide table, under the left column (seats and room chat),
+ * so neither the bar nor an open conversation covers the board or the game's controls on the
+ * right; on a phone, across the bottom, and the page leaves room under its content for it.
+ * The envelope, not the speech bubble: the bubble is the room chat everyone reads.
+ */
+
+const Ctx = createContext<Dm | null>(null);
+
+/** Wraps a room screen (lobby or table) and puts the dock on it. */
+export function DmProvider({ dm, children }: { dm: Dm; children: ReactNode }) {
+  return (
+    <Ctx.Provider value={dm}>
+      {children}
+      {dm.enabled && dm.threads.length > 0 && <Dock />}
+    </Ctx.Provider>
+  );
+}
+
+function DmBadge({ count, label }: { count: number; label?: string }) {
+  if (count <= 0) return null;
+  return (
+    <span className="badge dm-badge" data-testid="dm-badge" aria-label={label}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+function Avatar({ thread }: { thread: Thread }) {
+  return (
+    <span className="avatar" data-seat={thread.seat.seat % 8} aria-hidden>
+      {thread.seat.name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+/* ================================================================== the conversation */
+
+/** Single line; Enter sends, but never the Enter that only finishes a Korean syllable (isSendKey). */
+function Composer({ name, onSend, t }: { name: string; onSend: (text: string) => boolean; t: T }) {
+  const [text, setText] = useState('');
+  const composing = useRef(false);
+  const send = () => {
+    const v = text.trim();
+    // Not connected: keep what was typed so it can be sent again.
+    if (v && onSend(v)) setText('');
+  };
+  // No <form>: a form's own Enter submit cannot tell a finished syllable from a send.
+  return (
+    <div className="dm-form">
+      <input
+        value={text}
+        maxLength={DM_MAX}
+        aria-label={t('dm.say', { name })}
+        placeholder={t('dm.say', { name })}
+        autoFocus
+        data-testid="dm-input"
+        onChange={(e) => setText(e.target.value)}
+        onCompositionStart={() => (composing.current = true)}
+        onCompositionEnd={() => (composing.current = false)}
+        onKeyDown={(e) => {
+          if (!isSendKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode }, composing.current)) return;
+          e.preventDefault();
+          send();
+        }}
+      />
+      <button type="button" className="primary" aria-label={t('dm.send')} disabled={!text.trim()} onClick={send} data-testid="dm-send">
+        <Icon name="send" />
+      </button>
+    </div>
+  );
+}
+
+function clock(at: number, lang: string): string {
+  return new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', { hour: 'numeric', minute: '2-digit' }).format(at);
+}
+
+function Lines({ thread, me, t, lang }: { thread: Thread; me: string; t: T; lang: string }) {
+  const list = useRef<HTMLOListElement>(null);
+  const last = thread.lines.at(-1)?.id ?? 0;
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [last, thread.pid]);
+  const lines = thread.lines;
+  // The time goes under the last line of a run from the same sender.
+  const endsRun = (l: DmLine, i: number) => lines[i + 1]?.from !== l.from || lines[i + 1].at - l.at > 5 * 60000;
+  return (
+    <ol className="dm-lines" ref={list} aria-live="polite" data-testid="dm-lines">
+      <li className="dm-only">
+        <Icon name="eye" /> {t('dm.only', { name: thread.seat.name })}
+      </li>
+      {lines.length === 0 && <li className="dm-empty">{t('dm.empty')}</li>}
+      {lines.map((l, i) => {
+        const mine = l.from === me;
+        return (
+          <li key={l.id} className={`dm-line ${mine ? 'mine' : 'theirs'} ${endsRun(l, i) ? 'end' : ''}`} data-testid="dm-line">
+            <span className="sr-only">{mine ? t('dm.you') : thread.seat.name}: </span>
+            <span className="dm-bubble">{l.text}</span>
+            {endsRun(l, i) && <time className="dm-time">{clock(l.at, lang)}</time>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** One conversation: who, the lines, the input. */
+function DmConversation({ dm, thread, onClose }: { dm: Dm; thread: Thread; onClose: () => void }) {
+  const { t, lang } = useI18n();
+  return (
+    <section className="dm-chat" aria-label={t('dm.with', { name: thread.seat.name })} data-testid="dm-chat" data-partner={thread.pid}>
+      <header className="dm-head">
+        <Avatar thread={thread} />
+        <b className="dm-name">{thread.seat.name}</b>
+        {!thread.seat.connected && <span className="chip warn">{t('lobby.away')}</span>}
+        <button className="ghost-btn small dm-icon dm-close" onClick={onClose} aria-label={t('dm.close')} data-testid="dm-close">
+          <Icon name="close" />
+        </button>
+      </header>
+      <Lines thread={thread} me={dm.me} t={t} lang={lang} />
+      <Composer key={thread.pid} name={thread.seat.name} onSend={(text) => dm.send(thread.pid, text)} t={t} />
+    </section>
+  );
+}
+
+/* ================================================================== the dock */
+
+function Dock() {
+  const dm = useContext(Ctx)!;
+  const { t } = useI18n();
+  const { setOpen } = dm;
+  const close = useCallback(() => setOpen(false), [setOpen]);
+  const th = dm.open ? dm.threads.find((x) => x.pid === dm.active) : undefined;
+  useEffect(() => {
+    if (!th) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [th, close]);
+  // Names fit next to the avatars for up to three people; beyond that the avatars carry them.
+  const compact = dm.threads.length > 3;
+  return (
+    <div className="dm-dock" data-testid="dm-dock">
+      {th && (
+        <div className="dm-dock-window" role="dialog" aria-label={t('dm.with', { name: th.seat.name })}>
+          <DmConversation dm={dm} thread={th} onClose={close} />
+        </div>
+      )}
+      <nav className={`dm-dock-bar ${compact ? 'compact' : ''}`} aria-label={dm.unread ? `${t('dm.title')}, ${t('dm.unread', { count: dm.unread })}` : t('dm.title')}>
+        <span className="dm-dock-title" title={t('dm.title')}>
+          <Icon name="dm" />
+          <span className="sr-only">{t('dm.title')}</span>
+        </span>
+        {dm.threads.map((x) => {
+          const on = !!th && th.pid === x.pid;
+          return (
+            <button
+              key={x.pid}
+              className={`dm-tab ${on ? 'on' : ''} ${x.unread ? 'unread' : ''}`}
+              aria-expanded={on}
+              aria-label={x.unread ? `${t('dm.with', { name: x.seat.name })}, ${t('dm.unread', { count: x.unread })}` : t('dm.with', { name: x.seat.name })}
+              title={x.seat.name}
+              data-testid={`dm-tab-${x.seat.seat}`}
+              data-name={x.seat.name}
+              onClick={() => {
+                if (on) return close();
+                dm.setActive(x.pid);
+                dm.setOpen(true);
+              }}
+            >
+              <Avatar thread={x} />
+              <span className="dm-tab-name">{x.seat.name}</span>
+              <DmBadge count={x.unread} />
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

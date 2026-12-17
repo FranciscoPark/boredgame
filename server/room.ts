@@ -4,6 +4,7 @@ import { cleanText } from '../src/core/engine.ts';
 import {
   type ChatLine,
   type ClientMsg,
+  type DmLine,
   type ErrorCode,
   type RoomConfig,
   type RoomView,
@@ -11,6 +12,8 @@ import {
   type ServerMsg,
   CHAT_KEEP,
   CHAT_MAX,
+  DM_KEEP,
+  DM_MAX,
   NAME_MAX,
   ROOM_CODE_ALPHABET,
   SPECTATOR_MAX,
@@ -51,6 +54,9 @@ export const HOST_GRACE_MS = 30000;
 /** Chat: at most CHAT_BURST lines per CHAT_WINDOW_MS per player. */
 export const CHAT_BURST = 5;
 export const CHAT_WINDOW_MS = 10000;
+/** Private messages: at most DM_BURST per DM_WINDOW_MS per player (all partners together). */
+export const DM_BURST = 8;
+export const DM_WINDOW_MS = 10000;
 
 /** Names computer seats get, in order. */
 export const BOT_NAMES = ['Robo', 'Bolt', 'Pixel', 'Gizmo', 'Sprocket', 'Widget', 'Nova', 'Echo', 'Byte', 'Dot'];
@@ -59,6 +65,8 @@ interface Seat {
   kind: 'human' | 'bot';
   name: string;
   token: string;
+  /** Public id (SeatView.pid): private messages name players by it. Never the token. Empty for a computer seat. */
+  pid: string;
   /** Short rejoin PIN: name + PIN reclaims the seat from any browser. */
   pin: string;
   conn: Conn | null;
@@ -70,6 +78,8 @@ interface Seat {
   awaySince: number | null;
   /** Recent chat times (rate limit); not persisted. */
   chats?: number[];
+  /** Recent private message times (rate limit); not persisted. */
+  dmTimes?: number[];
 }
 
 /**
@@ -93,7 +103,8 @@ export interface RoomSnapshot {
   gameId: string;
   createdAt: number;
   lastActive: number;
-  seats: Omit<Seat, 'conn' | 'awaySince' | 'chats'>[];
+  /** `pid` is absent in rooms saved before private messages. */
+  seats: (Omit<Seat, 'conn' | 'awaySince' | 'chats' | 'dmTimes' | 'pid'> & { pid?: string })[];
   host: number;
   config: RoomConfig;
   state: unknown;
@@ -105,6 +116,9 @@ export interface RoomSnapshot {
   chatSeq: number;
   /** Spectators (name and token), so they come back as spectators after a host restart. */
   spectators?: { name: string; token: string }[];
+  /** Private messages, every pair's together (oldest first), so a restart keeps the conversations. */
+  dms?: DmLine[];
+  dmSeq?: number;
 }
 
 function cleanName(raw: unknown, fallback: string): string {
@@ -112,6 +126,10 @@ function cleanName(raw: unknown, fallback: string): string {
 }
 
 export const newPin = () => String(randomInt(0, 10000)).padStart(4, '0');
+/** A seat's public id: random, short, unrelated to its token. */
+export const newPid = () => randomUUID().slice(0, 8);
+/** The key of one conversation: both pids, in a fixed order. */
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export class Room {
@@ -131,6 +149,9 @@ export class Room {
   private counted = false;
   private chat: ChatLine[] = [];
   private chatSeq = 0;
+  /** Private messages per pair of players (pairKey), each list capped at DM_KEEP. Never in a RoomView. */
+  private dms = new Map<string, DmLine[]>();
+  private dmSeq = 0;
   createdAt = Date.now();
   lastActive = Date.now();
   private random: Random;
@@ -158,7 +179,7 @@ export class Room {
     this.opts = opts;
     this.random = opts.seed ? seeded(`${opts.seed}-${code}`) : serverRandom;
     this.orderRandom = opts.seed ? seeded(`${opts.seed}-${code}-order`) : serverRandom;
-    this.config = { players: Math.min(engine.maxPlayers, Math.max(engine.minPlayers, 4)), fillBots: false, timer: 0, options: { ...engine.options.defaults }, spectatorChat: true };
+    this.config = { players: Math.min(engine.maxPlayers, Math.max(engine.minPlayers, 4)), fillBots: false, timer: 0, options: { ...engine.options.defaults }, spectatorChat: true, dm: engine.privateMessages !== false };
   }
 
   get phase(): RoomView['phase'] {
@@ -217,6 +238,7 @@ export class Room {
       this.conns.set(conn, existing);
       this.ensureHost(existing);
       conn.send({ t: 'joined', room: this.code, seat: this.seats.indexOf(existing), token: existing.token, pin: existing.pin });
+      conn.send({ t: 'dms', lines: this.dmsOf(existing.pid) });
       this.log(`${existing.name} rejoined seat ${this.seats.indexOf(existing)}`);
       this.schedule();
       this.broadcast();
@@ -230,13 +252,14 @@ export class Room {
       this.fail(conn, 'full', `The room is full (${this.engine.maxPlayers} players).`, { max: this.engine.maxPlayers });
       return;
     }
-    const seat: Seat = { kind: 'human', name: this.uniqueName(cleanName(rawName, `Player ${this.seats.length + 1}`)), token: randomUUID(), pin: newPin(), conn, botControl: false, ready: false, awaySince: null };
+    const seat: Seat = { kind: 'human', name: this.uniqueName(cleanName(rawName, `Player ${this.seats.length + 1}`)), token: randomUUID(), pid: this.freshPid(), pin: newPin(), conn, botControl: false, ready: false, awaySince: null };
     this.seats.push(seat);
     this.conns.set(conn, seat);
     this.ensureHost(seat);
     // More humans than seats: grow the table rather than turn a friend away.
     if (this.seats.length > this.config.players) this.config = { ...this.config, players: this.seats.length };
     conn.send({ t: 'joined', room: this.code, seat: this.seats.length - 1, token: seat.token, pin: seat.pin });
+    conn.send({ t: 'dms', lines: [] });
     this.log(`${seat.name} joined (seat ${this.seats.length - 1})`);
     this.broadcast();
   }
@@ -348,9 +371,12 @@ export class Room {
         const c = (msg.config ?? {}) as Partial<RoomConfig>;
         const next = { ...this.config };
         if (typeof c.spectatorChat === 'boolean') next.spectatorChat = c.spectatorChat;
-        // Spectator chat can be turned off or on during a game too; nothing else can.
+        if (typeof c.dm === 'boolean') next.dm = c.dm;
+        // Spectator chat and private messages can be turned off or on during a game too; nothing else can.
         if (this.state !== null) {
-          if (typeof c.spectatorChat !== 'boolean' || Object.keys(c).some((k) => k !== 'spectatorChat')) return fail('started', 'The game has already started.');
+          const live = ['spectatorChat', 'dm'];
+          const keys = Object.keys(c);
+          if (keys.length === 0 || keys.some((k) => !live.includes(k) || typeof c[k as keyof RoomConfig] !== 'boolean')) return fail('started', 'The game has already started.');
           this.config = next;
           return this.broadcast();
         }
@@ -435,6 +461,8 @@ export class Room {
         this.chat = [...this.chat, { id: ++this.chatSeq, seat: index, name: seat.name, text, at: now }].slice(-CHAT_KEEP);
         return this.broadcast();
       }
+      case 'dm':
+        return this.privateMessage(conn, seat, msg.to, msg.text);
       case 'act': {
         if (this.state === null || this.phase !== 'playing') return fail('no-game', 'No game in progress.');
         if (seat.botControl) return fail('bot-seat', 'The computer is playing this seat. Take it back first.');
@@ -478,20 +506,70 @@ export class Room {
         if (this.state !== null) return fail('started', 'Seats can only be taken in the lobby, before the next game.');
         if (this.seats.length >= this.engine.maxPlayers) return fail('full', `The room is full (${this.engine.maxPlayers} players).`, { max: this.engine.maxPlayers });
         this.dropSpectator(conn);
-        const seat: Seat = { kind: 'human', name: this.uniqueName(sp.name), token: randomUUID(), pin: newPin(), conn, botControl: false, ready: false, awaySince: null };
+        const seat: Seat = { kind: 'human', name: this.uniqueName(sp.name), token: randomUUID(), pid: this.freshPid(), pin: newPin(), conn, botControl: false, ready: false, awaySince: null };
         this.seats.push(seat);
         this.conns.set(conn, seat);
         this.ensureHost(seat);
         if (this.seats.length > this.config.players) this.config = { ...this.config, players: this.seats.length };
         conn.send({ t: 'joined', room: this.code, seat: this.seats.length - 1, token: seat.token, pin: seat.pin });
+        conn.send({ t: 'dms', lines: [] });
         this.log(`${seat.name} stopped watching and took seat ${this.seats.length - 1}`);
         return this.broadcast();
       }
+      case 'dm':
+        return fail('dm-seat', 'Only seated players can send private messages.');
       case 'leave':
         return this.leave(conn);
       default:
         return fail('spectator', 'Spectators can watch and chat, not play.');
     }
+  }
+
+  /* ---------------------------------------------------------------- private messages */
+
+  /**
+   * A private message from one seated person to another. It goes to the two of them only (each
+   * of their connections), never into a RoomView, the room chat, or another seat's messages.
+   */
+  private privateMessage(conn: Conn, from: Seat, to: unknown, raw: unknown): void {
+    const fail = (code: ErrorCode, message: string) => this.fail(conn, code, message);
+    if (!this.config.dm) return fail('dm-off', 'The host turned private messages off.');
+    const target = typeof to === 'string' && to ? this.seats.find((s) => s.pid === to) : undefined;
+    if (from.kind !== 'human' || !from.pid || !target || target === from || target.kind !== 'human') return fail('dm-to', 'That player cannot get private messages.');
+    const text = cleanText(raw, DM_MAX);
+    if (!text) return;
+    const now = Date.now();
+    const recent = (from.dmTimes ?? []).filter((t) => now - t < DM_WINDOW_MS);
+    if (recent.length >= DM_BURST) {
+      from.dmTimes = recent;
+      return fail('rate-dm', 'Slow down a little.');
+    }
+    from.dmTimes = [...recent, now];
+    const line: DmLine = { id: ++this.dmSeq, from: from.pid, to: target.pid, text, at: now };
+    const key = pairKey(from.pid, target.pid);
+    this.dms.set(key, [...(this.dms.get(key) ?? []), line].slice(-DM_KEEP));
+    for (const s of new Set([from, target])) s.conn?.send({ t: 'dm', line });
+    this.onChange?.();
+  }
+
+  /** Every private message `pid` sent or got, oldest first. */
+  private dmsOf(pid: string): DmLine[] {
+    if (!pid) return [];
+    const out: DmLine[] = [];
+    for (const lines of this.dms.values()) if (lines[0] && (lines[0].from === pid || lines[0].to === pid)) out.push(...lines);
+    return out.sort((a, b) => a.id - b.id);
+  }
+
+  /** A seat that left the room for good takes its conversations with it (its pid is never reused). */
+  private forgetDms(pid: string): void {
+    if (!pid) return;
+    for (const key of [...this.dms.keys()]) if (key.split('|').includes(pid)) this.dms.delete(key);
+  }
+
+  private freshPid(): string {
+    let pid = newPid();
+    while (this.seats.some((s) => s.pid === pid)) pid = newPid();
+    return pid;
   }
 
   /* ---------------------------------------------------------------- game flow */
@@ -505,7 +583,7 @@ export class Room {
     const total = Math.min(this.engine.maxPlayers, this.startingPlayers());
     let b = this.seats.filter((s) => s.kind === 'bot').length;
     while (this.seats.length < total) {
-      this.seats.push({ kind: 'bot', name: BOT_NAMES[b++ % BOT_NAMES.length], token: randomUUID(), pin: '', conn: null, botControl: false, ready: false, awaySince: null });
+      this.seats.push({ kind: 'bot', name: BOT_NAMES[b++ % BOT_NAMES.length], token: randomUUID(), pid: '', pin: '', conn: null, botControl: false, ready: false, awaySince: null });
     }
     // Every game, the first and every rematch, is played in a freshly drawn order. The room
     // reseats the players in that order (seat index = place in the play order), so the engine,
@@ -537,6 +615,7 @@ export class Room {
     const before = this.seats;
     if (next.length === before.length && next.every((s, i) => s === before[i])) return;
     this.seats = next;
+    for (const s of before) if (!next.includes(s)) this.forgetDms(s.pid);
     this.chat = this.chat.map((l) => {
       if (l.spectator || l.seat < 0) return l;
       const seat = before[l.seat] ? next.indexOf(before[l.seat]) : -1;
@@ -675,7 +754,7 @@ export class Room {
       gameId: this.engine.id,
       createdAt: this.createdAt,
       lastActive: Math.min(this.lastActive, now),
-      seats: this.seats.map(({ kind, name, token, pin, botControl, ready }) => ({ kind, name, token, pin, botControl, ready })),
+      seats: this.seats.map(({ kind, name, token, pid, pin, botControl, ready }) => ({ kind, name, token, pid, pin, botControl, ready })),
       host: this.host ? this.seats.indexOf(this.host) : -1,
       config: { ...this.config },
       state: this.state,
@@ -685,6 +764,8 @@ export class Room {
       chat: this.chat,
       chatSeq: this.chatSeq,
       spectators: this.spectators.map(({ name, token }) => ({ name, token })),
+      dms: [...this.dms.values()].flat().sort((a, b) => a.id - b.id),
+      dmSeq: this.dmSeq,
     };
   }
 
@@ -693,7 +774,14 @@ export class Room {
     const room = new Room(snap.code, engine, opts);
     room.createdAt = snap.createdAt;
     room.lastActive = snap.lastActive;
-    room.seats = snap.seats.map((s) => ({ ...s, conn: null, awaySince: s.kind === 'human' ? now : null }));
+    const pids = new Set<string>();
+    room.seats = snap.seats.map((s) => {
+      // Rooms saved before private messages had no pid: a human seat gets one now.
+      let pid = typeof s.pid === 'string' && s.pid && !pids.has(s.pid) ? s.pid : s.kind === 'human' ? newPid() : '';
+      while (pid && pids.has(pid)) pid = newPid();
+      if (pid) pids.add(pid);
+      return { ...s, pid, conn: null, awaySince: s.kind === 'human' ? now : null };
+    });
     room.host = room.seats[snap.host] ?? null;
     room.spectators = (snap.spectators ?? []).filter((x) => typeof x?.token === 'string').map((x) => ({ name: String(x.name), token: x.token, conn: null }));
     room.config = { ...room.config, ...snap.config, options: engine.options.sanitize(snap.config?.options ?? {}, engine.options.defaults, room.seats.length || 2) };
@@ -703,6 +791,13 @@ export class Room {
     room.counted = !!snap.counted;
     room.chat = snap.chat ?? [];
     room.chatSeq = snap.chatSeq ?? 0;
+    for (const l of Array.isArray(snap.dms) ? snap.dms : []) {
+      if (!l || !Number.isSafeInteger(l.id) || l.id < 1 || typeof l.text !== 'string' || typeof l.at !== 'number') continue;
+      if (typeof l.from !== 'string' || typeof l.to !== 'string' || l.from === l.to || !pids.has(l.from) || !pids.has(l.to)) continue;
+      const key = pairKey(l.from, l.to);
+      room.dms.set(key, [...(room.dms.get(key) ?? []), l].slice(-DM_KEEP));
+    }
+    room.dmSeq = Math.max(Number.isSafeInteger(snap.dmSeq) ? snap.dmSeq! : 0, ...[...room.dms.values()].flat().map((l) => l.id));
     room.schedule();
     return room;
   }
@@ -721,12 +816,13 @@ export class Room {
       if (!s) {
         const bot = this.config.fillBots;
         const b = i - this.seats.length + this.seats.filter((x) => x.kind === 'bot').length;
-        return { seat: i, kind: bot ? 'bot' : 'open', name: bot ? BOT_NAMES[b % BOT_NAMES.length] : '', connected: false, botControl: false, pending: false, msLeft: null, clock: null, ready: false };
+        return { seat: i, pid: '', kind: bot ? 'bot' : 'open', name: bot ? BOT_NAMES[b % BOT_NAMES.length] : '', connected: false, botControl: false, pending: false, msLeft: null, clock: null, ready: false };
       }
       const d = deadlines.get(i);
       const human = d && d.clock !== 'bot';
       return {
         seat: i,
+        pid: s.pid,
         kind: s.kind,
         name: s.name,
         connected: s.kind === 'bot' || !!s.conn,

@@ -193,6 +193,8 @@ const engine: GameEngine<State, Action, View, Options> = {
   id: 'avalon',
   minPlayers: 5,
   maxPlayers: 10,
+  // Private 1-to-1 whispers would change a game of hidden loyalties: a new room starts with them off (the host can switch them on).
+  privateMessages: false,
   options: {
     defaults: { percival: true, morgana: true, mordred: false, oberon: false, lady: false },
     sanitize: (raw, prev) => {

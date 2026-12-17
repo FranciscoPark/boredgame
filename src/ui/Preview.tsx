@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ctx, GameEngine } from '../core/engine.ts';
-import type { ClientMsg, RoomView, SeatView } from '../core/protocol.ts';
+import type { ClientMsg, DmLine, RoomView, SeatView } from '../core/protocol.ts';
 import { pick, seeded } from '../core/random.ts';
 import type { GameClient } from './gameClient.ts';
 import { useI18n } from './i18n.ts';
@@ -14,6 +14,8 @@ import { useGameClient } from './Rulebook.tsx';
  * with you at seat 0 and computer players in the other seats. `steps` random
  * moves are made first (so the table is mid-game), `over` plays to the end.
  * Your moves go to the engine here, the computers answer, auto steps run.
+ * `messages=1` seats people at 0-3 (Dana is you) with sample private conversations, for
+ * checking the 1-to-1 messenger (Messenger.tsx); you can write to them too.
  * `watch=1` shows the room as a spectator sees it: the public view
  * (engine.view(state, -1)), every seat played by the computer.
  * For building a screen quickly and for design checks (Hallmark's render tier)
@@ -37,6 +39,35 @@ const injected = (): InjectedScene | null => (typeof window === 'undefined' ? nu
 
 const engines = import.meta.glob<{ default: GameEngine }>('../games/*/engine.ts');
 const NAMES = ['Dana', 'Mina', 'Jun', 'Sora', 'Theo', 'Hana', 'Leo', 'Yuna', 'Max', 'Ari'];
+
+/** Sample private conversations for the messenger (?messages=1), as Dana (p0) has them; [from, to, text, minutes ago]. */
+const SAMPLE_DMS: Record<'lobby' | 'table', [string, string, string, number][]> = {
+  lobby: [
+    ['p3', 'p0', '링크 열었어! 이름 소라로 들어왔어', 14],
+    ['p0', 'p3', '오 들어왔다 ㅎㅎ 환영', 13],
+    ['p1', 'p0', '나 이 게임 처음인데 규칙 좀 알려줄 수 있어?', 9],
+    ['p0', 'p1', '응 간단해! 주사위 굴려서 도시 사고, 남이 밟으면 통행료 받는 거야', 8],
+    ['p1', 'p0', '오케이 ㅋㅋ 해보면서 배울게', 3],
+    ['p1', 'p0', '근데 준이 지난번에 엄청 잘하던데 조심해야겠다', 2],
+    ['p2', 'p0', '3분만 기다려줘, 물 좀 떠올게!', 1],
+  ],
+  table: [
+    ['p0', 'p3', '소라야 지금 누구 차례야?', 22],
+    ['p3', 'p0', '준 차례! 주사위 굴리는 중', 21],
+    ['p1', 'p0', '서울 나한테 넘겨주면 통행료 반값으로 해줄게', 9],
+    ['p0', 'p1', '흠… 홍콩이랑 바꾸면 생각해볼게', 8],
+    ['p1', 'p0', '홍콩은 좀 ㅋㅋ 대신 다음 판 리벤지 기회 줄게', 2],
+    ['p1', 'p0', '진짜 진지하게 생각해봐!', 2],
+    ['p2', 'p0', '소라 돈 거의 다 떨어진 것 같지 않아?', 1],
+  ],
+};
+/** What Dana had already read before the picture: everything up to here. */
+const SAMPLE_SEEN = { lobby: { p1: 4, p2: 0, p3: 2 }, table: { p1: 4, p2: 0, p3: 2 } };
+
+function sampleDms(screen: 'lobby' | 'table'): DmLine[] {
+  const now = Date.now();
+  return SAMPLE_DMS[screen].map(([from, to, text, ago], i) => ({ id: i + 1, from, to, text, at: now - ago * 60000 }));
+}
 
 function useEngine(id: string): GameEngine | null | 'missing' {
   const [engine, setEngine] = useState<GameEngine | null | 'missing'>(null);
@@ -77,6 +108,18 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
   });
   const [error, setError] = useState<Toast | null>(null);
   const [chat, setChat] = useState<RoomView['chat']>(scene ? [] : [{ id: 1, seat: 1, name: NAMES[1], text: 'gl hf', at: 0 }]);
+  // The messenger mockup: four people at the table, with conversations already going.
+  const mock = !scene && !watch && q.get('messages') === '1';
+  const [dms, setDms] = useState<DmLine[]>(() => {
+    if (!mock) return [];
+    const kind = screen === 'lobby' ? 'lobby' : 'table';
+    try {
+      localStorage.setItem('boredgame.dmSeen.PREVW', JSON.stringify(SAMPLE_SEEN[kind]));
+    } catch {
+      /* blocked storage: everything shows as unread */
+    }
+    return sampleDms(kind);
+  });
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -93,6 +136,7 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
   const send = useCallback(
     (msg: ClientMsg) => {
       if (scene) return; // a scene is a still picture
+      if (msg.t === 'dm') return setDms((d) => [...d, { id: d.length + 1, from: 'p0', to: msg.to, text: msg.text, at: Date.now() }]);
       if (msg.t === 'chat') return setChat((c) => [...c, { id: c.length + 1, seat: 0, name: NAMES[0], text: msg.text, at: Date.now() }]);
       if (msg.t === 'start' || msg.t === 'rematch') return setState(engine.setup(NAMES.slice(0, n).map((name, i) => ({ name, isBot: i > 0 })), options, ctx()));
       if (msg.t === 'lobby') return setState(null);
@@ -111,7 +155,8 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
   const pending = state === null || result || engine.autoStep?.delay(state) != null ? [] : engine.pending(state);
   const seats: SeatView[] = Array.from({ length: n }, (_, i) => ({
     seat: i,
-    kind: i === 0 || i === 1 || scene ? 'human' : 'bot',
+    pid: mock && i < 4 ? `p${i}` : '',
+    kind: i === 0 || i === 1 || scene || (mock && i < 4) ? 'human' : 'bot',
     name: names[i],
     connected: true,
     botControl: false,
@@ -128,7 +173,7 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
     myPin: watch ? '' : '0000',
     phase: state === null ? 'lobby' : result ? 'over' : 'playing',
     hostSeat: 0,
-    config: { players: n, fillBots: true, timer: 0, options: options as Record<string, unknown>, spectatorChat: true },
+    config: { players: n, fillBots: true, timer: 0, options: options as Record<string, unknown>, spectatorChat: true, dm: true },
     seats,
     startingPlayers: n,
     minPlayers: engine.minPlayers,
@@ -140,7 +185,7 @@ function Sandbox({ engine, client, screen, steps }: { engine: GameEngine; client
     gameNo: 1,
     chat,
   };
-  const conn: Connection = { room, receivedAt: Date.now(), status: 'open', fatal: null, error, send, stop: () => {}, retry: () => {} };
+  const conn: Connection = { room, receivedAt: Date.now(), status: 'open', fatal: null, error, dms, send, stop: () => {}, retry: () => {} };
   const leave = () => (location.href = '/');
   return state === null ? <Lobby conn={conn} room={room} client={client} onLeave={leave} /> : <Table conn={conn} room={room} client={client} onLeave={leave} />;
 }

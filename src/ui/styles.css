@@ -1281,7 +1281,8 @@ input[type='checkbox'] {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: var(--space-lg);
+  /* Above the messenger's dock while it is on screen (messenger.css). */
+  bottom: calc(var(--space-lg) + var(--dock-room, 0px));
   translate: -50% 0;
   z-index: var(--z-toast);
   max-width: min(520px, calc(100% - 32px));

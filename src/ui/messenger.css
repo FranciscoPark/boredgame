@@ -1,0 +1,263 @@
+/* ================================================================ 1-to-1 messenger (Messenger.tsx) */
+
+/*
+ * The dock's height. While it is on screen the page sets --dock-room, and anything fixed to the
+ * bottom edge (the error toast, a game's money pop-up on a phone) rises by that much, so the bar
+ * never hides it and it never hides the bar.
+ */
+:root:has(.dm-dock) {
+  --dock-room: calc(52px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---- the conversation */
+.dm-chat {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-xs);
+  min-height: 0;
+  height: 100%;
+}
+.dm-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 36px;
+}
+.dm-head .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: var(--text-xs);
+}
+.dm-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-close {
+  margin-left: auto;
+}
+button.dm-icon {
+  min-height: 32px;
+  padding: var(--space-3xs) var(--space-xs);
+}
+.dm-lines {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  min-height: 96px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--color-paper-2);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.dm-only {
+  align-self: center;
+  margin: var(--space-2xs) 0 var(--space-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  text-align: center;
+}
+.dm-empty {
+  align-self: center;
+  color: var(--color-muted);
+}
+.dm-line {
+  display: flex;
+  flex-direction: column;
+  max-width: 85%;
+}
+.dm-line.mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.dm-line.theirs {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+.dm-line.end {
+  margin-bottom: var(--space-2xs);
+}
+.dm-bubble {
+  padding: 6px 11px;
+  border-radius: 14px;
+  line-height: 1.4;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+}
+.dm-line.mine .dm-bubble {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow: none;
+}
+.dm-line.mine.end .dm-bubble {
+  border-bottom-right-radius: 4px;
+}
+.dm-line.theirs.end .dm-bubble {
+  border-bottom-left-radius: 4px;
+}
+.dm-time {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+.dm-form {
+  display: flex;
+  gap: var(--space-xs);
+}
+.dm-form input {
+  flex: 1;
+  min-width: 0;
+}
+.dm-form button {
+  padding-inline: var(--space-sm);
+}
+.dm-badge {
+  display: inline-block;
+  min-width: 18px;
+  line-height: 18px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the dock: under the table's left column (seats and room chat), never over the board or the
+   game's own controls; across the bottom on a phone. Below the toast and the your-turn glow. */
+.dm-dock {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: calc(var(--z-sticky-nav) + 10);
+  width: var(--side);
+  max-width: 100vw;
+  display: grid;
+  pointer-events: none;
+}
+.dm-dock > * {
+  pointer-events: auto;
+}
+.dm-dock-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  height: var(--dock-room);
+  padding: 0 var(--space-sm) env(safe-area-inset-bottom, 0px);
+  background-color: var(--color-paper);
+  background-image: var(--texture);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  border-right: var(--rule-hair) solid var(--color-rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dm-dock-title {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-2xs);
+  color: var(--color-ink-2);
+}
+button.dm-tab {
+  position: relative;
+  flex: none;
+  min-height: 40px;
+  gap: var(--space-2xs);
+  padding: var(--space-3xs) var(--space-sm) var(--space-3xs) var(--space-3xs);
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  background-image: none;
+  border-color: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+}
+button.dm-tab:hover:not(:disabled) {
+  translate: none;
+  box-shadow: none;
+  background-color: color-mix(in oklab, var(--color-ink) 7%, transparent);
+}
+button.dm-tab.on {
+  background-color: color-mix(in oklab, var(--color-accent) 30%, transparent);
+}
+button.dm-tab .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: var(--text-xs);
+}
+.dm-tab-name {
+  max-width: 6.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.dm-tab.unread .dm-tab-name {
+  font-weight: 800;
+}
+/* More than three people: avatars only, the badge on the avatar's corner. */
+.dm-dock-bar.compact .dm-tab-name {
+  display: none;
+}
+.dm-dock-bar.compact button.dm-tab {
+  padding: var(--space-3xs);
+}
+.dm-dock-bar.compact .dm-badge {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  box-shadow: 0 0 0 2px var(--color-paper);
+}
+.dm-dock-window {
+  height: min(400px, calc(100dvh - 240px));
+  min-height: 240px;
+  margin: 0 var(--space-sm) var(--space-xs);
+  padding: var(--space-sm);
+  background-color: var(--color-paper);
+  background-image: var(--texture);
+  border: var(--panel-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  animation: dm-up var(--dur-short) var(--ease-out);
+}
+@keyframes dm-up {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+/* The column the dock sits under, and the lobby, leave room for it under their last line. */
+:root:has(.dm-dock) .table-side,
+:root:has(.dm-dock) .lobby {
+  padding-bottom: calc(var(--dock-room) + var(--space-md));
+}
+
+/* Phone and narrow tablet: the table is one column, so the dock spans the bottom edge and the
+   whole page keeps clear of it (game buttons, the decision panel, the last log line). */
+@media (max-width: 52rem) {
+  .dm-dock {
+    right: 0;
+    width: auto;
+  }
+  .dm-dock-bar {
+    border-right: 0;
+    justify-content: center;
+  }
+  :root:has(.dm-dock) .table-side {
+    padding-bottom: var(--space-sm);
+  }
+  :root:has(.dm-dock) .table-main {
+    padding-bottom: calc(var(--dock-room) + var(--space-lg));
+  }
+  .dm-dock-window {
+    height: min(460px, 62dvh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dm-dock-window {
+    animation: none;
+  }
+}
