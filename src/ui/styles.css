@@ -1484,8 +1484,12 @@ input[type='checkbox'] {
     padding-inline: var(--space-sm);
   }
   .table-page .topbar-rest {
+    flex: none;
     flex-wrap: nowrap;
     gap: 0;
+  }
+  .table-page .table-title {
+    flex: 1 1 0;
   }
 }
 /* A phone: the room code chip gives way to the buttons (the menu still copies the link). */
