@@ -3,10 +3,33 @@
  * contrast: pass · v2.0.0 */
 /* Hallmark · answered F19 · rulebook theme only: 400 body, 600 head (this file), 500 from the shell's --btn-weight on every button (top bar Rules/Chat too), 700 from the shell's seat names and results table · this file names no weight of its own, only --body-weight and --head-weight; the fourth weight is the shared theme's button face, which the game must keep */
 /* Every rule is scoped under .sk (the game's prefix) and paints only with the shared tokens, so all three themes work. */
+/* The game fills the screen exactly: head, prompt and my discs keep their height, the felt takes the rest. */
 .sk {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-md);
   min-width: 0;
+  height: 100cqh;
+}
+.sk > * {
+  flex: none;
+}
+.sk > .felt {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sk > .felt > * {
+  flex: none;
+}
+/* The board under the mats is a size container: the discs grow with it (cq units in .sk-mats). */
+.sk > .felt > .sk-board {
+  flex: 1 1 0;
+  min-height: 0;
+  container: skboard / size;
+  /* Last resort, when even the smallest discs do not fit: the board scrolls, never the page. */
+  overflow: auto;
 }
 .sk-head {
   display: flex;
@@ -58,16 +81,34 @@
 }
 
 /* The mats around the table. */
+/*
+ * --cols and --rows come from client.tsx (pickLayout), whose constants mirror this formula: the disc is
+ * as big as a full pile of four fits across a mat and a mat's lines fit down it.
+ */
 .sk-mats {
   list-style: none;
+  margin: 0;
   padding: 0;
+  height: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  /* A mat never squeezes below its content: if even that does not fit, the board scrolls. */
+  grid-auto-rows: minmax(min-content, 1fr);
   gap: var(--space-sm);
+  --disc: clamp(
+    28px,
+    min((((100cqw - (var(--cols, 2) - 1) * var(--space-sm)) / var(--cols, 2)) - 28px) / 3.45, (100cqh - (var(--rows, 2) - 1) * var(--space-sm)) / var(--rows, 2) - 88px),
+    128px
+  );
+}
+.sk-mats.row {
+  gap: var(--space-xs);
+  --disc: clamp(28px, min((100cqw - 220px) / 3.45, (100cqh - (var(--rows, 4) - 1) * var(--space-xs)) / var(--rows, 4) - 12px), 72px);
 }
 .sk-mat {
   display: grid;
   min-width: 0;
+  min-height: 0;
 }
 .sk-mat-box,
 .sk-mat-btn {
@@ -82,6 +123,7 @@
   text-align: left;
   min-width: 0;
   min-height: 0;
+  grid-template-rows: auto 1fr auto;
   padding: var(--space-sm);
   border-radius: var(--radius-control);
   border: var(--rule-hair) solid color-mix(in oklab, var(--color-table-ink) 18%, transparent);
@@ -126,7 +168,8 @@
   box-shadow: var(--btn-shadow-active);
 }
 .sk-flip-cue {
-  justify-self: start;
+  flex: none;
+  margin-left: auto;
   padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--radius-pill);
   background-color: var(--color-accent);
@@ -136,6 +179,8 @@
 }
 .sk-mat-top {
   display: flex;
+  /* A narrow mat (a phone) puts the status under the name rather than cutting the name short. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
@@ -169,11 +214,34 @@
 .sk-pile {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
-  padding-left: var(--space-xs);
+  padding-left: calc(var(--disc) * 0.22);
 }
 .sk-pile .sk-disc {
-  margin-left: calc(var(--space-xs) * -1);
+  width: var(--disc);
+  height: var(--disc);
+  margin-left: calc(var(--disc) * -0.22);
+}
+/* One column (a phone): each mat is one line, name, pile and points side by side. */
+.sk-mats.row .sk-mat-box,
+.sk-mats.row .sk-mat-btn {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: none;
+  align-items: center;
+  padding: var(--space-2xs) var(--space-sm);
+  gap: var(--space-sm);
+}
+.sk-mats.row .sk-pile {
+  min-height: 0;
+}
+.sk-mats.row :is(.sk-status, .sk-flip-cue) {
+  margin-left: 0;
+}
+.sk-mats.row .sk-mat-foot {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3xs);
 }
 .sk-empty {
   font-size: var(--text-xs);
@@ -192,8 +260,8 @@
   gap: var(--space-2xs);
 }
 .sk-pip {
-  width: 10px;
-  height: 10px;
+  width: clamp(10px, var(--disc, 0px) * 0.13, 16px);
+  height: clamp(10px, var(--disc, 0px) * 0.13, 16px);
   border-radius: var(--radius-pill);
   border: var(--rule-bar) solid currentColor;
 }
@@ -201,7 +269,8 @@
   background-color: currentColor;
 }
 .sk-status {
-  justify-self: start;
+  flex: none;
+  margin-left: auto;
   padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--radius-pill);
   border: var(--rule-hair) solid currentColor;
@@ -317,9 +386,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Off the phone, my hand and the flipped row grow with the screen's height too (cq units of .screen). */
+@media (min-width: 481px) {
+  .sk-hand .sk-disc {
+    width: clamp(36px, 4.5cqh, 52px);
+    height: clamp(36px, 4.5cqh, 52px);
+  }
+  .sk-shown .sk-disc.small {
+    width: clamp(26px, 3.5cqh, 40px);
+    height: clamp(26px, 3.5cqh, 40px);
+  }
+}
 @media (max-width: 480px) {
-  .sk-mats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Every pixel of a phone's height goes to the mats. */
+  .sk {
+    gap: var(--space-sm);
+  }
+  .sk > .felt {
+    padding: var(--space-sm);
+    gap: var(--space-sm);
   }
   .sk-disc {
     width: 30px;

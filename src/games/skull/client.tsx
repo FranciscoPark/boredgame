@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { T } from '../../ui/i18n.ts';
 import { defineGame, type GameOptionsProps, type GameScreenProps } from '../../ui/gameClient.ts';
 import { Felt } from '../../ui/kit.tsx';
@@ -35,6 +35,54 @@ function DiscChip({ disc, label, small, mine }: { disc: Disc | null; label: stri
   );
 }
 
+/*
+ * How the mats tile the board: the column count that gives the biggest discs in the space there is.
+ * The disc size itself is CSS (styles.css, .sk-mats); these constants mirror its formula, so the
+ * choice made here is the one CSS then draws. One column lays each mat out as a row (name, pile,
+ * points side by side), which is what a phone's short wide board wants.
+ */
+const GAP = 12; // --space-sm
+const DISC_MAX = 128;
+const STACK_W = 3.45; // a full pile of four overlapping discs, in disc widths
+const STACK_PAD_W = 28; // mat padding and border, across
+const STACK_PAD_H = 88; // name line, points line, padding and gaps, down
+const ROW_GAP = 8; // --space-xs
+const ROW_PAD_W = 220; // name and points beside the pile
+const ROW_PAD_H = 12;
+const MAT_MIN_W = 150; // narrower and a mat's name and status no longer fit side by side
+type BoardLayout = { cols: number; rows: number; row: boolean };
+function pickLayout(n: number, w: number, h: number): BoardLayout {
+  let best: BoardLayout & { d: number } = { cols: Math.min(n, 2), rows: Math.ceil(n / 2), row: false, d: -Infinity };
+  for (let cols = n; cols >= 1; cols--) {
+    const rows = Math.ceil(n / cols);
+    if (cols > 1 && (w - (cols - 1) * GAP) / cols < MAT_MIN_W) continue;
+    const d = Math.min(DISC_MAX, ((w - (cols - 1) * GAP) / cols - STACK_PAD_W) / STACK_W, (h - (rows - 1) * GAP) / rows - STACK_PAD_H);
+    // Near-equal sizes: the grid with fewer empty cells wins (2x2 over 3+1).
+    const empty = (c: number, r: number) => c * r - n;
+    if (d > best.d + 2 || (d > best.d - 2 && empty(cols, rows) < empty(best.cols, best.rows))) best = { cols, rows, row: false, d };
+  }
+  const d = Math.min(72, (w - ROW_PAD_W) / STACK_W, (h - (n - 1) * ROW_GAP) / n - ROW_PAD_H);
+  if (d > best.d + 0.5) best = { cols: 1, rows: n, row: true, d };
+  return best;
+}
+function useBoardLayout(n: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<BoardLayout>({ cols: n, rows: 1, row: false });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      const next = pickLayout(n, el.offsetWidth, el.offsetHeight);
+      setLayout((l) => (l.cols === next.cols && l.row === next.row && l.rows === next.rows ? l : { cols: next.cols, rows: next.rows, row: next.row }));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [n]);
+  return [ref, layout] as const;
+}
+
 const discName = (t: T, d: Disc) => t(d === 'rose' ? 'skull.rose' : 'skull.skull');
 
 function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
@@ -52,6 +100,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
   const shownOf = (i: number) => v.shown.filter((x) => x.seat === i).map((x) => x.disc);
   const skullHit = v.shown.find((x) => x.disc === 'skull');
   const mine = v.mine;
+  const [boardRef, layout] = useBoardLayout(v.names.length);
 
   // The one-line prompt for whoever must decide now; else what the table is doing.
   let prompt: string;
@@ -120,7 +169,8 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
       )}
 
       <Felt label={t('skull.table')}>
-        <ul className="sk-mats">
+        <div className="sk-board" ref={boardRef}>
+        <ul className={`sk-mats ${layout.row ? 'row' : ''}`} style={{ '--cols': layout.cols, '--rows': layout.rows } as CSSProperties}>
           {v.names.map((name, i) => {
             const size = v.stackSizes[i];
             const up = shownOf(i);
@@ -150,6 +200,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
                     {name}
                     {i === me && <small> ({t('lobby.you')})</small>}
                   </span>
+                  {target ? <span className="sk-flip-cue">{t('skull.flipCue')}</span> : status && <span className={`sk-status ${isOut(i) ? 'out' : ''}`}>{status}</span>}
                 </span>
                 <span className="sk-pile" data-testid={`sk-pile-${i}`} data-size={size}>
                   {discs.length ? (
@@ -170,7 +221,6 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
                     {t('skull.owns', { count: v.discs[i] })}
                   </span>
                 </span>
-                {status && <span className={`sk-status ${isOut(i) ? 'out' : ''}`}>{status}</span>}
               </>
             );
             const cls = `sk-mat ${i === challenger && ['flip', 'success', 'fail', 'lose'].includes(v.phase) ? 'challenger' : ''} ${i === v.turn && playing && (v.phase === 'place' || v.phase === 'bid') ? 'turn' : ''} ${isOut(i) ? 'is-out' : ''} ${skullHit?.seat === i ? 'hit' : ''}`;
@@ -179,7 +229,6 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
                 {target ? (
                   <button className="sk-mat-btn" onClick={() => act({ type: 'flip', seat: i })} data-testid={`sk-flip-${i}`} aria-label={t('skull.flipOf', { name })}>
                     {body}
-                    <span className="sk-flip-cue">{t('skull.flipCue')}</span>
                   </button>
                 ) : (
                   <div className="sk-mat-box">{body}</div>
@@ -188,6 +237,7 @@ function Screen({ view, room, me, act, t }: GameScreenProps<View>) {
             );
           })}
         </ul>
+        </div>
         {v.shown.length > 0 && (
           <div className="sk-shown" data-testid="sk-shown">
             <span className="sk-shown-label">{t('skull.flipped', { done: v.shown.length, n: v.bid })}</span>
