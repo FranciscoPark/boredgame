@@ -34,6 +34,7 @@ export const greedy: Policy = (s, seat) => {
       if (built !== undefined) return { type: 'sell', space: built };
       const free = mine.find((c) => !s.lands[c]!.mortgaged);
       if (free !== undefined) return { type: 'mortgage', space: free };
+      if (mine.length) return { type: 'sellCity', space: mine[0] }; // a casual human sells the first city on the list
       return { type: 'bankrupt' };
     }
     case 'roll': {

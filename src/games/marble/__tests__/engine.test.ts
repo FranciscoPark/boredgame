@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../../core/random.ts';
-import engine, { type Action, type State, BANK, TO_FUND, botMove, liquidation, toll, worthOf } from '../engine.ts';
+import engine, { type Action, type State, BANK, TO_FUND, bankSaleValue, botMove, liquidation, toll, worthOf } from '../engine.ts';
 import {
   BOARD,
   CARDS,
@@ -19,6 +19,7 @@ import {
   TAX,
   TAX_SPACES,
   TOUR,
+  bankLandValue,
   baseToll,
   cityAt,
   isCity,
@@ -272,7 +273,7 @@ describe('selling, mortgages and debts', () => {
     s = play(s, 0, { type: 'roll' }, dice(1, 1)); // onto the dearest city, with a hotel
     const debt = baseToll(DEAREST, 4);
     expect(s.debts[0]).toMatchObject({ from: 0, to: 1, amount: debt });
-    const raised = 100 + sellValue(han) + mortgageValue(han); // cash, one house back, HAN mortgaged; LIM already mortgaged
+    const raised = 100 + sellValue(han) + bankLandValue(han) + bankLandValue(lim) - mortgageValue(lim); // cash, HAN and its house sold, LIM sold less its loan
     expect(raised).toBeLessThan(debt);
     expect(liquidation(s, 0)).toBe(raised);
     expect(engine.legalActions!(s, 0)).toContainEqual({ type: 'bankrupt' });
@@ -287,6 +288,62 @@ describe('selling, mortgages and debts', () => {
     expect(s.current).toBe(1);
     expect(s.phase).toBe('roll');
     expect(total(s) - s.bankNet).toBe(before);
+  });
+
+  it('sells a city to the bank: the land at three quarters of its price, less the loan, buildings at half', () => {
+    const [built, empty, pawned] = [cityAt('OSL'), cityAt('NBO'), cityAt('KRK')];
+    let s = own(own(own(start(2), 0, built, 2), 0, empty), 0, pawned, 0, true);
+    const land = (c: number) => (BOARD[c].price! * 3) / 4;
+    expect(bankSaleValue(s, empty)).toBe(land(empty));
+    expect(bankSaleValue(s, built)).toBe(land(built) + 2 * sellValue(built));
+    expect(bankSaleValue(s, pawned)).toBe(land(pawned) - mortgageValue(pawned));
+    expect(bankSaleValue(s, cityAt('HAN'))).toBe(0); // not owned
+    // Liquidation: everything sold to the bank (more than mortgaging), so the bankruptcy test counts it.
+    expect(liquidation(s, 0)).toBe(START_CASH + bankSaleValue(s, empty) + bankSaleValue(s, built) + bankSaleValue(s, pawned));
+    expect(refuse(s, 1, { type: 'sellCity', space: empty })).toBe('not-your-turn');
+    expect(refuse(s, 0, { type: 'sellCity', space: cityAt('HAN') })).toBe('not-owner');
+    s = play(s, 0, { type: 'sellCity', space: built });
+    s = play(s, 0, { type: 'sellCity', space: pawned });
+    expect(s.cash[0]).toBe(START_CASH + land(built) + 2 * sellValue(built) + land(pawned) - mortgageValue(pawned));
+    expect(s.lands[built]).toEqual({ owner: -1, level: 0, mortgaged: false });
+    expect(s.lands[pawned]).toEqual({ owner: -1, level: 0, mortgaged: false });
+    // Back on the market at full price: the seller may buy it again on landing (always dearer than the sale paid).
+    s = { ...s, pos: [back(built, 4), 0] };
+    s = play(s, 0, { type: 'roll' }, roll(4));
+    expect(s.phase).toBe('buy');
+    s = play(s, 0, { type: 'buy' });
+    expect(s.lands[built]).toEqual({ owner: 0, level: 0, mortgaged: false });
+  });
+
+  it('a debtor sells to the bank instead of going bankrupt, and the computer mortgages first', () => {
+    const [cheap, dear, rival] = [cityAt('HAN'), cityAt('OSL'), cityAt('KRK')];
+    const debt = baseToll(rival, 2);
+    let s = own(own(own(game(3, { cash: [100, START_CASH, START_CASH] }), 1, rival, 2), 0, cheap), 0, dear, 0, true);
+    s = { ...s, pos: [back(rival, 4), 0, 0] };
+    s = play(s, 0, { type: 'roll' }, roll(4));
+    expect(s.phase).toBe('debt');
+    // Today's rules: cash and one mortgage fall short, so this would be bankruptcy; selling to the bank covers it.
+    expect(100 + mortgageValue(cheap)).toBeLessThan(debt);
+    expect(liquidation(s, 0)).toBeGreaterThanOrEqual(debt);
+    expect(refuse(s, 0, { type: 'bankrupt' })).toBe('can-pay');
+    expect(engine.legalActions!(s, 0)).toContainEqual({ type: 'sellCity', space: dear });
+    expect(botMove(s, 0)).toEqual({ type: 'mortgage', space: cheap }); // the cheapest coin first
+    s = play(s, 0, { type: 'mortgage', space: cheap });
+    expect(botMove(s, 0).type).toBe('sellCity');
+    while (s.phase === 'debt') s = play(s, 0, botMove(s, 0));
+    expect(s.out[0]).toBe(false);
+    expect(s.cash[1]).toBe(START_CASH + debt);
+  });
+
+  it('bankruptcy pays the creditor what selling them raises', () => {
+    const han = cityAt('HAN');
+    let s = own(own(game(3, { cash: [10, START_CASH, START_CASH], bankruptEnds: false }), 1, DEAREST, 4), 0, han, 1);
+    s = { ...s, pos: [back(DEAREST, 4), 0, 0] };
+    s = play(s, 0, { type: 'roll' }, roll(4));
+    const raised = 10 + (BOARD[han].price! * 3) / 4 + sellValue(han);
+    expect(liquidation(s, 0)).toBe(raised);
+    s = play(s, 0, { type: 'bankrupt' });
+    expect(s.cash[1]).toBe(START_CASH + raised);
   });
 
   it('ends the game when only one player is left (playing on)', () => {
@@ -533,7 +590,7 @@ describe('trading built cities', () => {
     expect(s.lands[zrh]).toEqual({ owner: 0, level: 0, mortgaged: false });
     expect(s.cash).toEqual([START_CASH - 100, START_CASH + 100]);
     expect(worth(s).reduce((a, b) => a + b, 0)).toBe(before); // nothing made or lost, only moved
-    expect(liquidation(s, 1)).toBe(START_CASH + 100 + 4 * sellValue(osl) + mortgageValue(osl)); // the hotel can be sold by its new owner
+    expect(liquidation(s, 1)).toBe(START_CASH + 100 + 4 * sellValue(osl) + bankLandValue(osl)); // the hotel can be sold by its new owner
     s = play(s, 0, { type: 'roll' }, dice(1, 2));
     expect(s.lands[muc]!.level).toBe(1);
   });
@@ -655,7 +712,7 @@ describe('the end', () => {
     let s = own(own(game(4, { cash: [10, 500, START_CASH, 1500], pos: [back(DEAREST, 2), 0, 0, 0] }), 2, DEAREST, 4), 0, near, 1);
     expect(s.bankruptEnds).toBe(true);
     s = play(s, 0, { type: 'roll' }, dice(1, 1));
-    const raised = 10 + sellValue(near) + mortgageValue(near);
+    const raised = 10 + sellValue(near) + bankLandValue(near);
     expect(liquidation(s, 0)).toBeLessThan(baseToll(DEAREST, 4));
     s = play(s, 0, { type: 'bankrupt' });
     // The bankruptcy itself is as before: the creditor gets what selling raised, the cities go back to the bank.

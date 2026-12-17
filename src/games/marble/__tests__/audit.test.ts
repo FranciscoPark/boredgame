@@ -127,6 +127,20 @@ describe('the tax office on the charity fund', () => {
     expect(s.log.some((e) => e.k === 'audit' && e.s === 0)).toBe(true);
   });
 
+  it('selling a city to the bank on the way to the fund does not dodge it', () => {
+    const city = cityAt('OSL');
+    // Seat 0's turn begins 10 ahead; the sale pays three quarters of the price, so seat 0 drops behind by total worth.
+    let s = game(2, { fund: 300, cash: [START_CASH + 10 - BOARD[city].price!, START_CASH], current: 1, phase: 'done' });
+    s = { ...s, lands: s.lands.map((l, i) => (i === city ? { owner: 0, level: 0, mortgaged: false } : l)) };
+    s = play(s, 1, { type: 'end' });
+    expect(s.taxWatch).toBe(0);
+    s = play(s, 0, { type: 'sellCity', space: city });
+    expect(worthOf(s.cash, s.lands, 0)).toBeLessThan(worthOf(s.cash, s.lands, 1));
+    expect(engine.view(s, 1).taxWatch).toBe(0);
+    s = landOnFund(s);
+    expect(s.log.some((e) => e.k === 'audit' && e.s === 0)).toBe(true);
+  });
+
   it('nobody passes it on by growing richer mid-turn: a seat level at the start of the turn takes the fund', () => {
     let s = game(2, { fund: 300, current: 1, phase: 'done' });
     s = play(s, 1, { type: 'end' });

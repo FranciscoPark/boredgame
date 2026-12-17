@@ -119,6 +119,10 @@ export const mortgageValue = (space: number) => BOARD[space].price! / 2;
 export const redeemCost = (space: number) => Math.ceil((mortgageValue(space) * 11) / 10);
 /** What the bank pays back for one building step (half its cost). */
 export const sellValue = (space: number) => BOARD[space].house! / 2;
+/** The share of its price (percent) the bank pays for a city sold back to it: three quarters; one quarter once the loan on a mortgaged city is kept. */
+export const BANK_SALE = 75;
+/** What the bank pays for the bare land of a city (three quarters of its price, rounded down). */
+export const bankLandValue = (space: number) => Math.floor((BOARD[space].price! * BANK_SALE) / 100);
 
 /* ---------------------------------------------------------------- the second half of the deck (cards 16..31) */
 
