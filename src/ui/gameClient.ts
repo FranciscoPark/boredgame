@@ -75,12 +75,6 @@ export interface GameClient<V = any, O = any> {
    */
   playOrder?: (view: V) => number[] | null;
   /**
-   * Who starts, for a game whose engine picks it at setup while everyone first acts at once
-   * (Avalon's first leader, Just One's first guesser). The "new play order" notice names them and
-   * lists the table from them. Without it the notice goes by the one seat the game waits for, if any.
-   */
-  firstPlayer?: (view: V) => number | null;
-  /**
    * How long (ms) to hold the results back when the game ends while the table is watching, so the
    * screen can play the last moves first (World Trader's bankruptcy). Not applied when the page opens
    * on a finished game. Without it the results show at once.

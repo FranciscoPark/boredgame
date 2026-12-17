@@ -364,7 +364,6 @@ function OptionsForm({ options, disabled, set, t }: GameOptionsProps<Options>) {
 
 export default defineGame<View, Options>({
   // The engine draws the first guesser; the guess then passes round the table.
-  firstPlayer: (v) => v.guesser,
   Screen,
   Options: OptionsForm,
   rulebook,

@@ -1077,6 +1077,31 @@ input[type='checkbox'] {
   flex-wrap: wrap;
   gap: var(--space-xs);
 }
+/* A laptop or desktop window: the lobby fits it, each column scrolling on its own if it must, the start button always in view. */
+@media (min-width: 60.01rem) and (min-height: 34rem) {
+  .page:has(> .lobby) {
+    height: 100dvh;
+  }
+  .page > .lobby {
+    flex: 1 1 0;
+    min-height: 0;
+    align-items: stretch;
+    padding-block: var(--space-lg);
+  }
+  .lobby-main,
+  .lobby-side {
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+    /* Room for focus rings inside the scrolling column. */
+    padding: 4px;
+    margin: -4px;
+  }
+  .lobby-main > button.primary.big {
+    position: sticky;
+    bottom: 0;
+  }
+}
 @media (max-width: 60rem) {
   .lobby {
     grid-template-columns: minmax(0, 1fr);
@@ -1241,42 +1266,36 @@ input[type='checkbox'] {
 .table-main {
   grid-area: main;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
-  padding: var(--space-lg);
-  display: grid;
-  align-content: start;
-  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.table-main > * {
+  flex: none;
 }
 .status-line {
   font-weight: 700;
   color: var(--color-ink-2);
 }
-/* "New play order drawn": up for a few seconds after a game starts (Online.tsx OrderNotice). */
-.order-notice {
-  margin: 0;
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklab, var(--color-accent) 22%, var(--color-card));
-  color: var(--color-ink);
-  animation: order-in 0.3s ease-out;
-}
-.order-notice .order-names {
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-@keyframes order-in {
-  from {
-    opacity: 0;
-    translate: 0 -6px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .order-notice {
-    animation: none;
-  }
-}
-.screen {
+/*
+ * The game's screen takes every pixel of the column under the turn line, and is a size container:
+ * a game lays itself out to fill it (100cqh is the height it has, 100cqw the width) rather than to
+ * its own content, so nothing pushes the page into scrolling. Anything longer (a log, a long list)
+ * scrolls in its own panel inside the game; the screen itself scrolls only as a last resort.
+ */
+.table-main > .screen {
+  flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
+  container: screen / size;
+  overflow: auto;
+}
+/* Over: the results panel sits above the last table. Both keep their natural height and the column scrolls. */
+.table-page[data-phase='over'] .table-main > .screen {
+  flex: 1 0 min(560px, 70dvh);
 }
 .toast {
   position: fixed;
@@ -1413,9 +1432,8 @@ input[type='checkbox'] {
   gap: var(--space-sm);
 }
 @media (max-width: 52rem) {
+  /* One column: the top bar, a compact strip of seats, then the game in whatever height is left. */
   .table-page {
-    height: auto;
-    min-height: 100dvh;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
@@ -1426,8 +1444,10 @@ input[type='checkbox'] {
   .table-side {
     border-right: 0;
     border-bottom: var(--rule-hair) solid var(--color-rule);
-    padding: var(--space-sm) var(--space-md);
-    overflow: visible;
+    padding: var(--space-xs) var(--space-sm);
+    gap: var(--space-xs);
+    /* A long table or an open chat scrolls here, never the page. */
+    max-height: 45dvh;
   }
   .seat-strip {
     display: flex;
@@ -1452,10 +1472,25 @@ input[type='checkbox'] {
     display: inline-flex;
   }
   .table-main {
-    padding: var(--space-md);
-    overflow: visible;
+    padding: var(--space-sm) var(--space-sm) var(--space-sm);
   }
   .topbar .lbl {
+    display: none;
+  }
+  /* The table's bar stays one row: the game's name gives way first. */
+  .table-page > .topbar {
+    flex-wrap: nowrap;
+    gap: var(--space-sm);
+    padding-inline: var(--space-sm);
+  }
+  .table-page .topbar-rest {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+}
+/* A phone: the room code chip gives way to the buttons (the menu still copies the link). */
+@media (max-width: 30rem) {
+  .table-page .room-chip {
     display: none;
   }
 }

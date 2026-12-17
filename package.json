@@ -17,6 +17,7 @@
     "host": "npm run build && node server/main.ts",
     "serve": "node server/main.ts",
     "e2e": "node scripts/e2e.mjs",
+    "fit": "node scripts/fit.mjs",
     "shots": "node scripts/rule-shots.mjs"
   },
   "dependencies": {

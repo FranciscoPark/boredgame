@@ -121,8 +121,6 @@ export const ko: Record<keyof typeof en, string> = {
 
   'seat.thinking': '고르는 중',
   'order.title': '차례 순서',
-  'order.drawn': '이번 판 차례를 새로 뽑았어요:',
-  'order.first': '첫 차례: {name}',
   'seat.computerPlays': '컴퓨터가 대신 플레이',
   'seat.handToBot': '컴퓨터에게 맡기기',
   'seat.botPlaying': '컴퓨터가 내 자리를 대신 플레이하고 있어요.',

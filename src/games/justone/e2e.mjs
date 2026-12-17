@@ -27,7 +27,7 @@ export default async function justone(t) {
   t.check((await ana.page.$$('[data-testid^="table-seat-"]')).length === 5, 'five seats at the table (three friends and two computers)');
   const strip = await ana.page.$$eval('[data-testid="seat-strip"] [data-testid^="table-seat-"]', (els) => els.map((e) => e.dataset.testid));
   t.check(strip.join() === [0, 1, 2, 3, 4].map((i) => `table-seat-${i}`).join(), `the seat strip lists the players in the drawn play order (${strip.join(', ')})`);
-  t.check(await ana.page.isVisible('[data-testid="order-notice"]'), 'the host sees the drawn play order announced');
+  t.check(!(await ana.page.$('[data-testid="order-notice"]')), 'no notice about the drawn order: the seat strip shows it');
 
   let players = [ana, bo, cy];
   const live = () => players.filter((p) => p.page && !p.page.isClosed());
