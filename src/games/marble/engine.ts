@@ -20,8 +20,9 @@
  *    that roll.
  *  - Charity fund (corner): fines, the tax space and some cards pay into it;
  *    landing here takes the whole fund. Except the tax office: when the one
- *    richest player (total worth, strictly ahead of everyone) lands here with
- *    money in the fund, they take nothing and pay the fund's amount into it.
+ *    richest player (total worth, strictly ahead of everyone, as it stood at the
+ *    start of their turn) lands here with money in the fund, they take nothing
+ *    and pay the fund's amount into it.
  *  - World tour (corner): next turn, instead of rolling, fly to any space
  *    (passing Start pays the salary).
  *  - Money: sell building steps back to the bank for half, mortgage an empty
@@ -185,6 +186,12 @@ export interface State {
   pick: CardPick | null;
   /** The last time a pawn stopped on a city (public; the screens show a photo of it). Missing in older saves. */
   arrival?: Arrival | null;
+  /**
+   * The seat the tax office watches this turn: the one richest by total worth when the turn began, or -1 on a tie.
+   * Judged at the start of the turn, so selling, lifting a mortgage or giving cities away on the way to the fund
+   * cannot dodge it. Absent on the first turn of a game and in games saved before the rule: judged as things stand.
+   */
+  taxWatch?: number;
 }
 
 /**
@@ -262,6 +269,8 @@ export interface View {
   festival: Festival[];
   pick: CardPick | null;
   arrival: Arrival | null;
+  /** The seat the tax office watches this turn (State.taxWatch), or -1. */
+  taxWatch: number;
 }
 
 const LOG_SIZE = 14;
@@ -360,7 +369,10 @@ export function auditTarget(worth: number[], out: boolean[]): number {
   return tie ? -1 : top;
 }
 
-const audited = (s: State) => auditTarget(s.names.map((_, i) => worthOf(s.cash, s.lands, i)), s.out);
+/** The richest seat by total worth as things stand now (-1 on a tie). */
+const richestNow = (s: State) => auditTarget(s.names.map((_, i) => worthOf(s.cash, s.lands, i)), s.out);
+/** The seat the tax office watches this turn: as judged when the turn began (State.taxWatch), else as things stand. */
+const audited = (s: State) => (s.taxWatch === undefined ? richestNow(s) : s.taxWatch);
 
 /** What a seat could raise by selling every building and mortgaging every city. */
 export function liquidation(s: Pick<State, 'cash' | 'lands'>, seat: number): number {
@@ -402,6 +414,7 @@ function nextTurn(s: State): State {
   s.landed = -1;
   s.dice = null;
   s.phase = 'roll';
+  s.taxWatch = richestNow(s);
   if ((s.rounds > 0 && s.round > s.rounds) || s.round > SAFETY_ROUNDS) {
     s.round -= 1;
     over(s, 'rounds');
@@ -920,6 +933,7 @@ const engine: GameEngine<State, Action, View, Options> = {
       festival: s.festival.map((f) => ({ ...f })),
       pick: s.pick ? { ...s.pick, options: [...s.pick.options] } : null,
       arrival: s.arrival ? { ...s.arrival } : null,
+      taxWatch: s.phase === 'over' || audited(s) < 0 || s.out[audited(s)] ? -1 : audited(s),
     };
   },
 
@@ -1061,6 +1075,7 @@ const engine: GameEngine<State, Action, View, Options> = {
     }
     if (s.end === 'bankrupt' && (!s.bankruptEnds || s.outOrder.length !== 1)) return 'ended on a bankruptcy without the rule, or after more than one';
     if (s.trades > TRADES_PER_TURN) return 'too many offers this turn';
+    if (s.taxWatch !== undefined && (!isInt(s.taxWatch) || s.taxWatch < -1 || s.taxWatch >= s.names.length)) return `tax office watches seat ${s.taxWatch}`;
     return checkCards(s);
   },
 };
