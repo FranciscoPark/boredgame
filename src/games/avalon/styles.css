@@ -220,9 +220,6 @@
 }
 
 /* ---------------------------------------------------------------- the round table */
-.av-seats > li {
-  container: seat / inline-size;
-}
 .av-seats {
   list-style: none;
   padding: 0;
@@ -370,22 +367,20 @@ button.av-seat.chosen {
   background: var(--color-bad);
   color: var(--color-bad-ink);
 }
-/* A narrow tile (many players, a small window): the dot sits over the name so names keep whole words. */
-@container seat (max-width: 150px) {
-  .av-seat {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    align-content: center;
-    text-align: center;
-  }
-  .av-dot {
-    grid-row: auto;
-  }
-  .av-tags,
-  .av-vote {
-    grid-column: auto;
-    justify-content: center;
-  }
+/* The dot sits over the name, centred in the tile, so names keep whole words at every size. */
+.av-seat {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+}
+.av-seat .av-dot {
+  grid-row: auto;
+}
+.av-seat .av-tags,
+.av-seat .av-vote {
+  grid-column: auto;
+  justify-content: center;
 }
 
 /* ---------------------------------------------------------------- quest cards and actions */
