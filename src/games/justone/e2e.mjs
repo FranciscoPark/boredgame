@@ -138,6 +138,25 @@ export default async function justone(t) {
   t.check(await playUntil(async () => (game(ana)?.history.length ?? 0) >= 1), 'the first card was played through the screen');
   await t.shot(ana, 'justone-table');
 
+  // The room chat is the 전체채팅 pill in the dock at the bottom right, next to the pill for the cards played so far: a line that arrives while it is closed is counted on the pill; opening it clears the count; Escape closes it.
+  t.check(!(await ana.page.$('[data-testid="rail-chat"]')), 'Just One uses the dock: no chat button in the rail');
+  await bo.page.click('[data-testid="pd-chat"]');
+  await bo.page.fill('[data-testid="chat-input"]', 'hello from the dock');
+  await bo.page.press('[data-testid="chat-input"]', 'Enter');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count');
+  t.check((await ana.page.textContent('[data-testid="pd-chat"] .pd-count')) === '1', 'a chat line shows as an unread count on the chat pill while it is closed');
+  await ana.page.click('[data-testid="pd-chat"]');
+  await ana.page.waitForSelector('[data-testid="chat-line"]:has-text("hello from the dock")');
+  await ana.page.waitForSelector('[data-testid="pd-chat"] .pd-count', { state: 'detached' });
+  t.check(true, 'opening the chat clears the count and shows the line');
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+  await ana.page.click('[data-testid="pd-log"]');
+  t.check((await ana.page.$$('[data-testid="pd-lines"] li')).length === game(ana).history.length, 'the log pill lists the cards played so far');
+  await ana.page.keyboard.press('Escape');
+  await ana.page.waitForSelector('[data-testid="pd-pop"]', { state: 'hidden' });
+  t.check(!(await ana.page.$('[data-testid="jo-history-0"]')), 'the dock replaces the list of cards under the felt');
+
   // Cy drops mid-game; the others play on, and the computer moves for Cy after the away wait.
   t.check(await playUntil(async () => (game(ana)?.history.length ?? 0) >= 3), 'three cards played');
   const cyFrames = cy.frames.length;
