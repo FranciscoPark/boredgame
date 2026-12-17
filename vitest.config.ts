@@ -11,11 +11,14 @@ import viteConfig from './vite.config.ts';
  * round-robin, which gives every shard a near-equal share of the simulations.
  */
 const SIM = /\/__tests__\/sim(-\d+)?\.test\.ts$/;
+// Simulations SIM_GAMES leaves out (src/core/__tests__/simrun.ts) are skipped, so they count as cheap files.
+const simGames = process.env.SIM_GAMES === undefined || process.env.SIM_GAMES === '*' ? null : process.env.SIM_GAMES.split(',');
+const isSim = (f: TestSpecification) => SIM.test(f.moduleId) && (!simGames || simGames.some((g) => f.moduleId.includes(`/src/games/${g}/`)));
 
 class SimsFirst extends BaseSequencer {
   async sort(files: TestSpecification[]) {
-    const rest = await super.sort(files.filter((f) => !SIM.test(f.moduleId)));
-    const sims = files.filter((f) => SIM.test(f.moduleId)).sort((a, b) => (a.moduleId < b.moduleId ? -1 : 1));
+    const rest = await super.sort(files.filter((f) => !isSim(f)));
+    const sims = files.filter(isSim).sort((a, b) => (a.moduleId < b.moduleId ? -1 : 1));
     return [...sims, ...rest];
   }
 
