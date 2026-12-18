@@ -25,7 +25,7 @@ export const createSfx: CreateSfx = () => {
   const last = new Map<string, number>();
 
   // persistent loops
-  let engineLoop: { o1: OscillatorNode; o2: OscillatorNode; o3: OscillatorNode; f: BiquadFilterNode; g: GainNode; kind: VehicleKind } | null = null;
+  let engineLoop: { o1: OscillatorNode; o2: OscillatorNode; o3: OscillatorNode; f: BiquadFilterNode; g: GainNode; lfo: OscillatorNode; lfoG: GainNode; kind: VehicleKind } | null = null;
   let skidLoop: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null;
   let fireLoop: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null;
   const grenadeZ = new Map<number, number>();
@@ -227,21 +227,34 @@ export const createSfx: CreateSfx = () => {
       if (!engine.claim(0.15)) return;
       clank(s, 1500 + Math.random() * 400, 0.07, 0.15);
     },
-    crash(s: Spot, speed: number) {
+    crash(s: Spot, speed: number, kind: VehicleKind = 'coupe') {
       if (!engine.claim(0.9, 1)) return;
-      const k = Math.max(0.3, Math.min(1.4, speed / 180));
-      noise(s, 'lowpass', 3000, 200, 0.8, 0.45 * k + 0.1, 0.7 * k);
-      tone(s, 'sine', 110, 40, 0.3, 0.6 * k);
+      // impact weight per kind: the bike clatters light and high, the truck slams deep and long
+      const w = kind === 'truck' ? 1.5 : kind === 'bike' ? 0.6 : 1;
+      const k = Math.max(0.3, Math.min(1.4, speed / 180)) * w;
+      noise(s, 'lowpass', kind === 'bike' ? 5000 : 3000, kind === 'truck' ? 120 : 200, 0.8, 0.45 * k + 0.1, 0.7 * k);
+      tone(s, 'sine', kind === 'truck' ? 70 : kind === 'bike' ? 180 : 110, 40, kind === 'truck' ? 0.5 : 0.3, 0.6 * k);
       clank(s, 300 + Math.random() * 120, 0.2 * k, 0.6);
       clank(s, 700 + Math.random() * 200, 0.1 * k, 0.4, 0.05);
       // tinkle of glass
       for (let i = 0; i < 5; i++) tone(s, 'sine', 3000 + Math.random() * 3000, 2800, 0.08, 0.03 * k, { at: 0.05 + Math.random() * 0.3 });
     },
-    horn(s: Spot) {
+    horn(s: Spot, kind: VehicleKind = 'coupe') {
       if (!engine.claim(0.4)) return;
-      tone(s, 'square', 415, 410, 0.42, 0.11, { attack: 0.02, lp: 2200 });
-      tone(s, 'square', 523, 518, 0.42, 0.09, { attack: 0.02, lp: 2200 });
-      tone(s, 'sawtooth', 207, 205, 0.42, 0.05, { attack: 0.02, lp: 1200 });
+      if (kind === 'bike') {
+        // bike: two quick thin beeps
+        tone(s, 'square', 1046, 1040, 0.09, 0.07, { attack: 0.005, lp: 4000 });
+        tone(s, 'square', 1046, 1040, 0.09, 0.07, { attack: 0.005, lp: 4000, at: 0.14 });
+      } else if (kind === 'truck') {
+        // truck: long low air horn
+        tone(s, 'sawtooth', 185, 180, 0.9, 0.12, { attack: 0.06, lp: 900 });
+        tone(s, 'sawtooth', 233, 228, 0.9, 0.1, { attack: 0.06, lp: 900 });
+        tone(s, 'square', 92, 90, 0.9, 0.06, { attack: 0.06, lp: 500 });
+      } else {
+        tone(s, 'square', 415, 410, 0.42, 0.11, { attack: 0.02, lp: 2200 });
+        tone(s, 'square', 523, 518, 0.42, 0.09, { attack: 0.02, lp: 2200 });
+        tone(s, 'sawtooth', 207, 205, 0.42, 0.05, { attack: 0.02, lp: 1200 });
+      }
     },
     heal(s: Spot) {
       if (!engine.claim(0.3)) return;
@@ -303,10 +316,24 @@ export const createSfx: CreateSfx = () => {
       tone(s, 'triangle', 360, 2800, 0.6, 0.05, { attack: 0.05 });
       noise(s, 'bandpass', 300, 5000, 4, 0.6, 0.08, { attack: 0.2 });
     },
-    door(s: Spot, open: boolean) {
+    door(s: Spot, open: boolean, kind: VehicleKind = 'coupe') {
       if (!engine.claim(0.15)) return;
-      tone(s, 'square', open ? 160 : 130, 70, 0.08, 0.1, { lp: 800 });
-      noise(s, 'lowpass', 1500, 300, 1, 0.06, 0.12);
+      if (kind === 'bike') {
+        // bike: kickstand clink + seat creak, no door
+        clank(s, 2200, 0.05, 0.12);
+        tone(s, 'triangle', open ? 600 : 500, 300, 0.06, 0.04);
+        return;
+      }
+      if (kind === 'truck') {
+        // truck: heavy cab door slam with a deep thud
+        tone(s, 'square', open ? 95 : 80, 40, 0.16, 0.16, { lp: 500 });
+        noise(s, 'lowpass', 900, 150, 1, 0.12, 0.22);
+        clank(s, 420, 0.1, 0.3, 0.04);
+        return;
+      }
+      // coupe: soft electric gull-wing hiss + click
+      noise(s, 'bandpass', 2500, 1800, 3, 0.18, 0.05);
+      tone(s, 'square', open ? 160 : 130, 70, 0.08, 0.08, { lp: 800 });
     },
     glass(s: Spot) {
       if (!engine.claim(0.6)) return;
@@ -463,39 +490,56 @@ export const createSfx: CreateSfx = () => {
 
   // ---------------------------------------------------------------- loops
 
+  /** Engine voices per kind: bike = buzzy two-stroke, coupe = smooth turbine hum, truck = low diesel. */
+  const ENGINE = {
+    bike: { types: ['sawtooth', 'square', 'sawtooth'] as OscillatorType[], filter: 'bandpass' as BiquadFilterType, q: 2.5, base: 92, span: 3.4, gears: 6, tau: 0.03, lfo: 32, lfoDepth: 0.45, vol: 0.09 },
+    coupe: { types: ['sine', 'triangle', 'sine'] as OscillatorType[], filter: 'lowpass' as BiquadFilterType, q: 1.5, base: 58, span: 2.6, gears: 0, tau: 0.12, lfo: 6, lfoDepth: 0.08, vol: 0.12 },
+    truck: { types: ['sawtooth', 'square', 'sawtooth'] as OscillatorType[], filter: 'lowpass' as BiquadFilterType, q: 6, base: 27, span: 1.7, gears: 3, tau: 0.35, lfo: 11, lfoDepth: 0.55, vol: 0.16 },
+  } as const;
+
   const startEngine = (kind: VehicleKind) => {
     const ctx = engine.ctx!;
     const t = now();
+    const P = ENGINE[kind];
     const o1 = ctx.createOscillator();
     const o2 = ctx.createOscillator();
     const o3 = ctx.createOscillator();
-    o1.type = 'sawtooth';
-    o2.type = 'square';
-    o3.type = 'sine';
+    o1.type = P.types[0];
+    o2.type = P.types[1];
+    o3.type = P.types[2];
     const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.Q.value = 4;
+    f.type = P.filter;
+    f.Q.value = P.q;
     f.frequency.value = 400;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.12, t + 0.3);
+    g.gain.linearRampToValueAtTime(P.vol, t + 0.3);
     const o2g = ctx.createGain();
-    o2g.gain.value = 0.5;
+    o2g.gain.value = kind === 'coupe' ? 0.25 : 0.5;
+    const o3g = ctx.createGain();
+    o3g.gain.value = kind === 'coupe' ? 0.05 : 1; // coupe: o3 is a faint high turbine whine
     o1.connect(f);
     o2.connect(o2g).connect(f);
-    o3.connect(g);
+    o3.connect(o3g).connect(kind === 'coupe' ? f : g);
+    // amplitude flutter: two-stroke putter (bike), diesel clatter (truck), barely any for the coupe
+    const lfo = ctx.createOscillator();
+    lfo.type = kind === 'truck' ? 'square' : 'sine';
+    lfo.frequency.value = P.lfo;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = P.vol * P.lfoDepth;
+    lfo.connect(lfoG).connect(g.gain);
     f.connect(g).connect(engine.sfx);
-    for (const o of [o1, o2, o3]) o.start(t);
-    engineLoop = { o1, o2, o3, f, g, kind };
+    for (const o of [o1, o2, o3, lfo]) o.start(t);
+    engineLoop = { o1, o2, o3, f, g, lfo, lfoG, kind };
   };
 
   const stopEngine = () => {
     if (!engineLoop || !engine.ctx) return;
-    const { o1, o2, o3, g } = engineLoop;
+    const { o1, o2, o3, g, lfo } = engineLoop;
     const t = now();
     g.gain.cancelScheduledValues(t);
     g.gain.setTargetAtTime(0, t, 0.08);
-    for (const o of [o1, o2, o3]) o.stop(t + 0.5);
+    for (const o of [o1, o2, o3, lfo]) o.stop(t + 0.5);
     setTimeout(() => g.disconnect(), 700);
     engineLoop = null;
   };
@@ -619,13 +663,14 @@ export const createSfx: CreateSfx = () => {
       case 'exit': {
         const p = ctx.posOf(ev.vid);
         const s = ev.pid === me ? ME : p ? spot(p.x, p.y, 250) : null;
-        if (s) S.door(s, ev.t === 'enter');
+        const dk = ctx.rs.vehicles.find((q) => q.id === ev.vid)?.kind ?? 'coupe';
+        if (s) S.door(s, ev.t === 'enter', dk);
         return;
       }
       case 'crash': {
         const mine = ctx.rs.me?.vehicle === ev.vid;
         const s = mine ? ME : spot(ev.x, ev.y);
-        if (s && throttle('crash:' + ev.vid, 150)) S.crash(s, ev.speed);
+        if (s && throttle('crash:' + ev.vid, 150)) S.crash(s, ev.speed, ctx.rs.vehicles.find((q) => q.id === ev.vid)?.kind ?? 'coupe');
         return;
       }
       case 'runover': {
@@ -638,7 +683,7 @@ export const createSfx: CreateSfx = () => {
       }
       case 'horn': {
         const s = spot(ev.x, ev.y, 700);
-        if (s && throttle('horn:' + ev.vid, 300)) S.horn(s);
+        if (s && throttle('horn:' + ev.vid, 300)) S.horn(s, ctx.rs.vehicles.find((q) => q.id === ev.vid)?.kind ?? 'coupe');
         return;
       }
       case 'vehicleBurning': {
@@ -766,33 +811,57 @@ export const createSfx: CreateSfx = () => {
       if (engineLoop && engineLoop.kind !== v.kind) stopEngine();
       if (!engineLoop) startEngine(v.kind);
       const spec = VEHICLES[v.kind];
+      const P = ENGINE[v.kind];
       const speed = Math.hypot(v.vx, v.vy);
       const r = Math.min(1.2, speed / spec.maxSpeed);
-      // fake gearbox: rpm climbs within a gear, then drops
-      const gears = 4;
-      const gpos = r * gears;
-      const inGear = gpos - Math.floor(Math.min(gpos, gears - 0.001));
-      const rpm = 0.25 + 0.75 * (Math.floor(gpos) === 0 ? gpos : 0.35 + 0.65 * inGear);
-      const base = v.kind === 'bike' ? 70 : v.kind === 'truck' ? 34 : 48;
-      const f = base * (1 + rpm * 2.4);
+      // rev: bike screams through 6 short gears, truck lugs through 3, coupe is a seamless turbine
+      let rpm: number;
+      if (P.gears > 0) {
+        const gpos = r * P.gears;
+        const inGear = gpos - Math.floor(Math.min(gpos, P.gears - 0.001));
+        rpm = 0.2 + 0.8 * (Math.floor(gpos) === 0 ? gpos : 0.4 + 0.6 * inGear);
+      } else rpm = 0.15 + 0.85 * r;
+      const f = P.base * (1 + rpm * P.span);
       const L = engineLoop!;
-      L.o1.frequency.setTargetAtTime(f, t, 0.05);
-      L.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
-      L.o3.frequency.setTargetAtTime(f * 0.25, t, 0.05);
-      L.f.frequency.setTargetAtTime(250 + rpm * 1800 + r * 600, t, 0.06);
+      const tau = P.tau; // rev response: bike instant, truck slow
+      if (v.kind === 'bike') {
+        L.o1.frequency.setTargetAtTime(f, t, tau);
+        L.o2.frequency.setTargetAtTime(f * 1.07, t, tau); // detuned: the buzzy beat of a two-stroke
+        L.o3.frequency.setTargetAtTime(f * 2, t, tau);
+        L.f.frequency.setTargetAtTime(900 + rpm * 3600, t, tau);
+        L.lfo.frequency.setTargetAtTime(P.lfo + rpm * 40, t, tau);
+      } else if (v.kind === 'truck') {
+        L.o1.frequency.setTargetAtTime(f, t, tau);
+        L.o2.frequency.setTargetAtTime(f * 0.5, t, tau);
+        L.o3.frequency.setTargetAtTime(f * 0.75, t, tau);
+        L.f.frequency.setTargetAtTime(160 + rpm * 520, t, tau);
+        L.lfo.frequency.setTargetAtTime(P.lfo + rpm * 10, t, tau);
+      } else {
+        L.o1.frequency.setTargetAtTime(f, t, tau);
+        L.o2.frequency.setTargetAtTime(f * 2, t, tau);
+        L.o3.frequency.setTargetAtTime(f * 9, t, tau); // turbine whine
+        L.f.frequency.setTargetAtTime(700 + rpm * 2600, t, tau);
+      }
       const burning = v.cond === 'burning';
-      L.g.gain.setTargetAtTime((0.07 + 0.08 * r) * (burning ? 0.7 : 1), t, 0.08);
+      const vol = P.vol * (0.6 + 0.6 * r) * (burning ? 0.7 : 1);
+      L.g.gain.setTargetAtTime(vol, t, 0.08);
+      L.lfoG.gain.setTargetAtTime(vol * P.lfoDepth, t, 0.08);
     } else if (engineLoop) stopEngine();
 
     // tyre screech: loudest skidding vehicle nearby
     let skid = 0;
+    let skidKind: VehicleKind = 'coupe';
     let fire = 0;
     for (const q of rs.vehicles) {
       if (q.skid) {
         const sp = Math.hypot(q.vx, q.vy);
         if (sp > 40) {
           const s = me && q.id === me.vehicle ? ME : spot(q.x, q.y, 400);
-          if (s) skid = Math.max(skid, s.g * Math.min(1, sp / 160));
+          const sg = s ? s.g * Math.min(1, sp / 160) : 0;
+          if (sg > skid) {
+            skid = sg;
+            skidKind = q.kind;
+          }
         }
       }
       if (q.cond === 'burning') {
@@ -803,7 +872,8 @@ export const createSfx: CreateSfx = () => {
     if (skid > 0.01 && !skidLoop) skidLoop = noiseLoop('bandpass', 1400, 6);
     if (skidLoop) {
       skidLoop.g.gain.setTargetAtTime(skid * 0.18, t, 0.04);
-      skidLoop.f.frequency.setTargetAtTime(1200 + Math.random() * 500, t, 0.05);
+      const sb = skidKind === 'truck' ? 650 : skidKind === 'bike' ? 2100 : 1200;
+      skidLoop.f.frequency.setTargetAtTime(sb + Math.random() * sb * 0.4, t, 0.05);
     }
     if (fire > 0.01 && !fireLoop) fireLoop = noiseLoop('lowpass', 900, 0.5);
     if (fireLoop) fireLoop.g.gain.setTargetAtTime(fire * 0.12 * (0.6 + Math.random() * 0.8), t, 0.03);
