@@ -78,6 +78,16 @@ async function installEventLog(page) {
   });
 }
 
+/** waitForFunction with a readable failure message. */
+async function waitFn(page, fn, timeout, what) {
+  try {
+    await page.waitForFunction(fn, null, { timeout, polling: 50 });
+  } catch {
+    const dbgInfo = await page.evaluate(() => ({ aim: window.__cw.aim(), prompts: [...document.querySelectorAll('.coach-prompt.on')].map((e) => e.textContent) })).catch(() => null);
+    throw new Error(`timeout ${timeout}ms: ${what} | ${JSON.stringify(dbgInfo)}`);
+  }
+}
+
 const mark = (page) => page.evaluate(() => window.__ev.length);
 
 /** Wait until `count` events matching every key of `pat` arrived on `page` since index `since`. */
@@ -323,7 +333,16 @@ async function main() {
     await shot(p6, '02-room-full');
     assert(!(await p6.evaluate(() => !!window.__cw)), '6th player got into the game');
     await ctx6.close();
-    return `code ${code}, ids ${ids.join(',')}, 6th: "${err}"`;
+    // first-join onboarding: walkthrough card, key hint bar and the try list are on screen for everyone
+    for (const pg of pages) {
+      await pg.waitForSelector('.coach-walk.on', { state: 'visible', timeout: 5000 });
+      await pg.waitForSelector('.coach-hint.on', { state: 'visible', timeout: 5000 });
+      await pg.waitForSelector('.coach-tries .ct-row', { state: 'visible', timeout: 5000 });
+    }
+    const walk0 = await pages[1].textContent('.coach-walk .cw-text');
+    assert(/이동/.test(walk0), 'walkthrough step 1 is not about moving: ' + walk0);
+    await shot(pages[1], '18-onboarding');
+    return `code ${code}, ids ${ids.join(',')}, 6th: "${err}", walkthrough + hint bar + try list shown`;
   });
   if (ids.length !== 5) throw new Error('cannot continue without 5 players');
 
@@ -398,8 +417,13 @@ async function main() {
       await waitEv(pages[i], marks[i], { t: 'hit', target: ids[vic], cause: 'blaster' });
       hps.push((await waitPlayer(pages[i], ids[vic], 'p.hp<95', 4000)).hp);
     }
-    await sleep(300);
-    const afterBlaster = await Promise.all(pages.map((pg) => pstate(pg, ids[vic]).then((p) => p.hp)));
+    // the victim's own page shows server hp at once, the others ~110 ms later (interpolation): wait to settle
+    let afterBlaster = [];
+    for (let t = 0; t < 30; t++) {
+      await sleep(100);
+      afterBlaster = await Promise.all(pages.map((pg) => pstate(pg, ids[vic]).then((p) => p.hp)));
+      if (Math.max(...afterBlaster) - Math.min(...afterBlaster) < 1) break;
+    }
     assert(Math.max(...afterBlaster) - Math.min(...afterBlaster) < 1, 'hp differs between pages ' + afterBlaster);
     // blade: step in close, swing
     const pv2 = await waitPlayer(pages[atk], ids[vic], 'Math.hypot(p.vx,p.vy)<1', 4000, 'victim at rest');
@@ -689,6 +713,118 @@ async function main() {
     await shot(pages[W], '14-walking-through-rubble');
     void x; void y;
     return `${bld.kind}#${bld.id} ${bld.w}x${bld.h} hp${bld.maxHp}: stage 2 → ${hits} real bolt hits → collapsed; walk x ${blockedAt.toFixed(0)} (blocked) vs ${reached.toFixed(0)} (through)`;
+  });
+
+  // 11. keyboard-only player ---------------------------------------------------
+  // BLITZ plays with real key presses only (no intent override, no mouse): move, J attack with aim
+  // assist, 3 + J heal, K grenade, E enter/drive/exit, E hold revive; walkthrough and prompts follow.
+  await scenario('11 keyboard-only: move, attack, heal, grenade, vehicle, revive + prompts', async () => {
+    const K = 1; // BLITZ
+    const T = 3; // GHOST is the target / friend
+    const pk = pages[K];
+    const kid = ids[K];
+    const tid = ids[T];
+    await Promise.all(pages.map((pg) => pg.evaluate(() => window.__cw.setIntentOverride(null))));
+    const cands = await pages[0].evaluate(FIND_ARENA);
+    assert(cands.length > 0, 'no clear road for the keyboard arena');
+    const { x, y } = cands[Math.floor(cands.length / 3)];
+    await fresh(K, T);
+    await Promise.all([0, 2, 4].map((i) => teleport(pages[i], ids[i], x - 60 - i * 20, y)));
+    // aim mode follows the last input: mouse movement -> mouse, J -> keyboard
+    await pk.mouse.move(300, 300);
+    await pk.mouse.move(700, 420, { steps: 6 });
+    await waitFn(pk, () => window.__cw.aim().mode === 'mouse', 3000, "() => window.__cw.aim().mode === 'mouse'");
+    await teleport(pk, kid, x, y, [pages[0]]);
+    // move: hold D (also makes the player face east)
+    const before = await pstate(pages[0], kid);
+    await pk.keyboard.down('KeyD');
+    await sleep(500);
+    await pk.keyboard.up('KeyD');
+    await waitPlayer(pages[0], kid, 'Math.hypot(p.vx,p.vy)<1', 4000, 'stopped');
+    const moved = (await pstate(pages[0], kid)).x - before.x;
+    assert(moved > 25, `keyboard walk moved only ${moved.toFixed(1)}`);
+    const me = await pstate(pages[0], kid);
+    // attack: target is east but 18 units off the facing line; only aim assist can hit it
+    await teleport(pages[T], tid, me.x + 70, me.y + 18, [pages[0]]);
+    await waitPlayer(pages[T], tid, 'p.protectT<=0', 6000);
+    await pk.keyboard.press('Digit1');
+    let m = await Promise.all(pages.map(mark));
+    await pk.keyboard.down('KeyJ');
+    await waitFn(pk, () => window.__cw.aim().mode === 'keyboard', 2000, "() => window.__cw.aim().mode === 'keyboard'");
+    const lock = await pk.evaluate(() => window.__cw.aim().target);
+    await sleep(350);
+    await pk.keyboard.up('KeyJ');
+    assert(lock && lock.id === tid, 'aim assist did not lock the target: ' + JSON.stringify(lock));
+    for (let i = 0; i < 5; i++) await waitEv(pages[i], m[i], { t: 'hit', target: tid, by: kid, cause: 'blaster' });
+    const hurt = await waitPlayer(pages[0], tid, 'p.hp<95', 3000);
+    // heal: switch to 3, the friend stands BEHIND the player; the beam finds them anyway
+    await teleport(pages[T], tid, me.x - 40, me.y, [pages[0]]);
+    await pk.keyboard.press('Digit3');
+    m = await Promise.all(pages.map(mark));
+    await pk.keyboard.down('KeyJ');
+    await sleep(1000);
+    await shot(pk, '19-keyboard-heal');
+    await pk.keyboard.up('KeyJ');
+    for (let i = 0; i < 5; i++) await waitEv(pages[i], m[i], { t: 'heal', by: kid, target: tid });
+    const healed = await waitPlayer(pages[0], tid, `p.hp > ${hurt.hp + 10}`, 3000);
+    // downed friend: prompt appears, holding E revives
+    m = await Promise.all(pages.map(mark));
+    await dbg(pages[T], { op: 'setHp', hp: 0 });
+    await waitEv(pk, m[K], { t: 'down', victim: tid });
+    await waitFn(pk, () => [...document.querySelectorAll('.coach-prompt.on')].some((e) => /구조/.test(e.textContent)), 3000, "() => [...document.querySelectorAll('.coach-prompt.on')].som");
+    // step next to them: the prompt turns into "E 길게 눌러 구조"
+    const down = await pstate(pages[0], tid);
+    await teleport(pk, kid, down.x + 12, down.y);
+    await waitFn(pk, () => [...document.querySelectorAll('.coach-prompt.on')].some((e) => /길게/.test(e.textContent)), 3000, 'revive prompt (E hold)');
+    await shot(pk, '20-prompt-revive');
+    await pk.keyboard.down('KeyE');
+    await waitEv(pk, m[K], { t: 'revive', target: tid, by: kid }, { timeout: 6000 });
+    await pk.keyboard.up('KeyE');
+    // grenade: K throws toward the facing direction (east, away from the friend)
+    await teleport(pages[T], tid, me.x - 120, me.y, [pages[0]]);
+    await pk.keyboard.press('Digit1');
+    m = await Promise.all(pages.map(mark));
+    await pk.keyboard.press('KeyK');
+    for (let i = 0; i < 5; i++) await waitEv(pages[i], m[i], { t: 'throw', by: kid });
+    await waitEv(pk, m[K], { t: 'explosion', by: kid, source: 'grenade' }, { timeout: 4000 });
+    // vehicle: prompt, E enter, W drive, E exit
+    await sleep(600);
+    const at = await pstate(pages[0], kid);
+    await dbg(pk, { op: 'spawnVehicle', kind: 'coupe', x: at.x + 22, y: at.y, angle: 0 });
+    await waitFn(pk, () => [...document.querySelectorAll('.coach-prompt.on')].some((e) => /탑승/.test(e.textContent)), 4000, "() => [...document.querySelectorAll('.coach-prompt.on')].som");
+    await shot(pk, '21-prompt-vehicle');
+    m = await Promise.all(pages.map(mark));
+    await pk.keyboard.press('KeyE');
+    const [ent] = await waitEv(pk, m[K], { t: 'enter', pid: kid }, { timeout: 4000 });
+    const v0 = await pages[0].evaluate((id) => window.__cw.state().vehicles.find((v) => v.id === id), ent.vid);
+    await pk.keyboard.down('KeyW');
+    await sleep(1100);
+    await pk.keyboard.up('KeyW');
+    await pk.keyboard.down('Space'); // handbrake
+    await sleep(900);
+    await pk.keyboard.up('Space');
+    const v1 = await pages[0].evaluate((id) => window.__cw.state().vehicles.find((v) => v.id === id), ent.vid);
+    const drove = Math.hypot(v1.x - v0.x, v1.y - v0.y);
+    assert(drove > 60, `keyboard driving moved the car only ${drove.toFixed(1)}`);
+    await shot(pk, '22-keyboard-drive-hint');
+    m = await Promise.all(pages.map(mark));
+    await pk.keyboard.press('KeyE');
+    for (let i = 0; i < 5; i++) await waitEv(pages[i], m[i], { t: 'exit', pid: kid }, { timeout: 4000 });
+    // walkthrough advanced through the steps the player did with keys, try list ticked
+    const walkState = await pk.evaluate(() => ({ on: !!document.querySelector('.coach-walk.on'), text: document.querySelector('.coach-walk .cw-text')?.textContent ?? '', done: document.querySelectorAll('.coach-tries .ct-row.done').length }));
+    assert(!walkState.on || /끝/.test(walkState.text), 'walkthrough did not finish: ' + JSON.stringify(walkState));
+    assert(walkState.done >= 2, 'try list not ticked: ' + JSON.stringify(walkState));
+    // explosive prop prompt
+    const prop = await pages[0].evaluate(() => {
+      const net = window.__cw.net;
+      return net.map.props.find((p) => (p.kind === 'barrel' || p.kind === 'tank') && (net.destr.get(p.id) ?? 0) > 0);
+    });
+    if (prop) {
+      await teleport(pk, kid, prop.x - 45, prop.y);
+      await waitFn(pk, () => [...document.querySelectorAll('.coach-prompt.on')].some((e) => /폭발물/.test(e.textContent)), 4000, "() => [...document.querySelectorAll('.coach-prompt.on')].som");
+      await shot(pk, '23-prompt-explosive');
+    }
+    return `moved ${moved.toFixed(0)}, assist locked ${lock.id}, hp ${hurt.hp.toFixed(0)}→heal ${healed.hp.toFixed(0)}, revive, grenade, drove ${drove.toFixed(0)}, ${walkState.done} tries ticked, prompts: 구조/탑승${prop ? '/폭발물' : ''}`;
   });
 
   // 9. map reset ---------------------------------------------------------------

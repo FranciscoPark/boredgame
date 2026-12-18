@@ -23,6 +23,8 @@ export function launchGame(parent: HTMLElement, d: LaunchDeps): Phaser.Game {
     rs: { serverTime: 0, me: null, players: [], vehicles: [], npcs: [], projectiles: [] },
     events: [],
     override: null,
+    aimMode: 'keyboard',
+    aimTarget: null,
   };
   const deps: GameDeps = { ...d, hook };
   const game = new Phaser.Game({
@@ -50,6 +52,7 @@ export function launchGame(parent: HTMLElement, d: LaunchDeps): Phaser.Game {
     setIntentOverride: (i: Partial<InputIntent> | null) => {
       hook.override = i;
     },
+    aim: () => ({ mode: hook.aimMode, target: hook.aimTarget }),
   };
   return game;
 }

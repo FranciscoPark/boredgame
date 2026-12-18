@@ -140,6 +140,8 @@ export interface TestHook {
   events: GameEvent[]; // every event received (capped at 2000)
   fps(): number;
   setIntentOverride(intent: Partial<InputIntent> | null): void; // when set, merged over keyboard/mouse
+  /** Current aiming mode and the keyboard aim-assist target (null in mouse mode or with no target). */
+  aim(): { mode: 'mouse' | 'keyboard'; target: { kind: 'player' | 'npc'; id: string | number; x: number; y: number } | null };
 }
 
 export type { VehicleKind };

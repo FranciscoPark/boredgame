@@ -6,6 +6,9 @@ import type { CityMap } from '../../../shared/map.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { CreateFx, EventCtx, Fx, Hud, InputIntent, NetClient, RenderState, Sfx } from '../contracts.ts';
 import { createInput, type InputController } from '../input.ts';
+import { keyboardAim, useForSlot, type AimTarget } from '../aimAssist.ts';
+import { CityCollider } from '../../../shared/physics.ts';
+import { createCoach, type Coach } from '../ui/Coach.ts';
 import { Atmosphere } from '../render/Atmosphere.ts';
 import { CityView } from '../render/CityView.ts';
 import { EntityViews } from '../render/EntityViews.ts';
@@ -14,6 +17,8 @@ export interface HookState {
   rs: RenderState;
   events: GameEvent[];
   override: Partial<InputIntent> | null;
+  aimMode: 'mouse' | 'keyboard';
+  aimTarget: AimTarget | null;
 }
 
 export interface GameDeps {
@@ -73,6 +78,9 @@ export class GameScene extends Phaser.Scene {
   private seenAmmo = -1;
   private names = new Map<number, string>();
   private ctx!: EventCtx;
+  private collider!: CityCollider;
+  private reticle!: Phaser.GameObjects.Graphics;
+  private coach!: Coach;
 
   constructor() {
     super('game');
@@ -98,12 +106,68 @@ export class GameScene extends Phaser.Scene {
     this.ctrl = createInput(this, () => this.anchor);
     this.city.build(net.map, net.destr);
     this.hud.setMapReset(net.map);
+    this.makeCollider();
+    this.reticle = this.add.graphics().setDepth(3900);
+    const uiRoot = document.getElementById('ui') ?? document.body;
+    this.coach = guard('coach', createCoach(uiRoot, net));
     net.onMapReset((map) => {
       this.pendingReset = map;
     });
     net.onDisconnect((reason) => this.hud.showDisconnected(reason));
     this.ctx = this.makeCtx();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.ctrl.destroy());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.ctrl.destroy();
+      this.coach.destroy();
+    });
+  }
+
+  private project = (x: number, y: number) => {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const sx = (x - v.x) * cam.zoom;
+    const sy = (y - v.y) * cam.zoom;
+    if (sx < -40 || sy < -40 || sx > cam.width + 40 || sy > cam.height + 40) return null;
+    return { x: sx, y: sy };
+  };
+
+  private makeCollider() {
+    this.collider = new CityCollider(this.net.map);
+    this.collider.hpOf = (id) => this.net.destr.get(id) ?? 1;
+  }
+
+  /** Keyboard aiming: face the movement direction, lean onto the best target for what is being used. */
+  private applyKeyboardAim(intent: InputIntent, rs: RenderState): AimTarget | null {
+    const me = rs.me;
+    if (!me || me.life === 'dead') return null;
+    const use = intent.grenade ? 'grenade' : intent.melee ? 'blade' : useForSlot(intent.slot);
+    const res = keyboardAim(me, this.ctrl.facing, use, rs.players, rs.npcs, this.collider);
+    const acting = intent.fire || intent.grenade || intent.melee;
+    intent.aim = acting ? res.aim : this.ctrl.facing;
+    return res.target;
+  }
+
+  private drawReticle(me: RenderState['me'], target: AimTarget | null, slot: number, time: number) {
+    const g = this.reticle;
+    g.clear();
+    if (!me || me.life !== 'alive' || this.ctrl.aimMode !== 'keyboard') return;
+    const heal = slot === 3;
+    const col = heal ? 0x7dff6a : 0xff3cac;
+    if (me.vehicle === 0 || me.seat > 0) {
+      // facing pointer: a small chevron in front of the player
+      const a = this.ctrl.facing;
+      const fx = me.x + Math.cos(a) * 15;
+      const fy = me.y + Math.sin(a) * 15;
+      g.fillStyle(0x22e6ff, 0.75);
+      g.fillTriangle(fx + Math.cos(a) * 4, fy + Math.sin(a) * 4, fx + Math.cos(a + 2.4) * 3, fy + Math.sin(a + 2.4) * 3, fx + Math.cos(a - 2.4) * 3, fy + Math.sin(a - 2.4) * 3);
+    }
+    if (!target) return;
+    const r = 9 + Math.sin(time / 120) * 1.5;
+    g.lineStyle(1.5, col, 0.95);
+    g.strokeCircle(target.x, target.y, r);
+    for (let k = 0; k < 4; k++) {
+      const a = k * (Math.PI / 2) + time / 600;
+      g.lineBetween(target.x + Math.cos(a) * (r - 3), target.y + Math.sin(a) * (r - 3), target.x + Math.cos(a) * (r + 3), target.y + Math.sin(a) * (r + 3));
+    }
   }
 
   private makeCtx(): EventCtx {
@@ -145,6 +209,7 @@ export class GameScene extends Phaser.Scene {
     this.views.clear();
     this.city.build(map, this.net.destr);
     this.hud.setMapReset(map);
+    this.makeCollider();
     this.camInit = false;
   }
 
@@ -157,13 +222,18 @@ export class GameScene extends Phaser.Scene {
       this.rebuild(m);
     }
 
-    // 1. input
+    // 1. input (aim needs the latest render state for keyboard aim assist)
+    const now = performance.now();
+    const rsPrev = hook.rs;
     let intent = this.ctrl.read();
+    let target: AimTarget | null = null;
+    if (this.ctrl.aimMode === 'keyboard') target = this.applyKeyboardAim(intent, rsPrev);
+    hook.aimMode = this.ctrl.aimMode;
+    hook.aimTarget = target;
     if (hook.override) intent = { ...intent, ...hook.override };
     net.setIntent(intent);
 
     // 2. render state
-    const now = performance.now();
     const rs = net.getRenderState(now) ?? EMPTY_RS;
     hook.rs = rs;
     const me = rs.me;
@@ -197,6 +267,7 @@ export class GameScene extends Phaser.Scene {
       this.fx.onEvent(ev, this.ctx);
       this.sfx.onEvent(ev, this.ctx);
       this.hud.onEvent(ev, this.ctx);
+      this.coach.onEvent(ev);
     }
     if (hook.events.length > 2000) hook.events.splice(0, hook.events.length - 2000);
 
@@ -211,6 +282,8 @@ export class GameScene extends Phaser.Scene {
     this.fx.update(delta, rs);
     this.sfx.update(rs, this.ctx);
     this.hud.update(rs, this.ctx);
+    this.drawReticle(me, target, intent.slot, time);
+    this.coach.update(rs, intent, this.ctrl.aimMode, now, this.project);
     this.atmo.update(this.cameras.main, delta, time);
   }
 
@@ -252,6 +325,11 @@ export class GameScene extends Phaser.Scene {
     const ptr = this.input.activePointer;
     let lx = (ptr.x - cam.width / 2) / this.zoom;
     let ly = (ptr.y - cam.height / 2) / this.zoom;
+    if (this.ctrl.aimMode === 'keyboard') {
+      // no pointer to look toward: look a little ahead of where the player faces
+      lx = Math.cos(this.ctrl.facing) * 120;
+      ly = Math.sin(this.ctrl.facing) * 120;
+    }
     const ll = Math.hypot(lx, ly);
     const maxLook = 260;
     if (ll > maxLook) {

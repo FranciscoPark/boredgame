@@ -1,10 +1,17 @@
 // Keyboard + mouse -> InputIntent. Edge flags ("pressed this frame") latch until read() consumes them.
-// Keys owned by the HUD (Tab, M, N, Esc, F1) are deliberately not used here.
+// Keys owned by the HUD (Tab, M, N, Esc, F1, Enter for the walkthrough) are deliberately not used here.
+// Keyboard-only layout: WASD move, J attack/use, K grenade, L quick melee, Space dodge, Shift sprint, E interact.
 import type Phaser from 'phaser';
 import type { InputIntent } from './contracts.ts';
 
+export type AimMode = 'mouse' | 'keyboard';
+
 export interface InputController {
   read(): InputIntent;
+  /** Which aiming the player used last: the mouse (move/click) or the keyboard (J/K/L). */
+  readonly aimMode: AimMode;
+  /** Angle of the last non-zero movement input (keyboard facing). */
+  readonly facing: number;
   /** true while the pointer is over the game canvas (used for aim lookahead) */
   readonly pointerWorld: { x: number; y: number } | null;
   destroy(): void;
@@ -20,7 +27,10 @@ function typingInDom(): boolean {
 const GAME_CODES = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyH', 'KeyQ', 'Digit1', 'Digit2', 'Digit3',
+  'KeyJ', 'KeyK', 'KeyL',
 ]);
+// Keys that mean "I am aiming with the keyboard": attack, grenade, melee on the right hand.
+const KEYBOARD_AIM_CODES = new Set(['KeyJ', 'KeyK', 'KeyL']);
 
 /**
  * @param anchor world position of the local player (aim origin), or null when not spawned
@@ -33,6 +43,11 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
   let aim = 0;
   let lastWheel = 0;
   let pointerWorld: { x: number; y: number } | null = null;
+  // Start in keyboard aiming: a trackpad player may never touch the pointer.
+  let aimMode: AimMode = 'keyboard';
+  let facing = 0;
+  let mouseTravel = 0;
+  let lastMouse = { x: -1, y: -1 };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (typingInDom()) return;
@@ -40,6 +55,7 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     held.add(e.code);
+    if (KEYBOARD_AIM_CODES.has(e.code)) aimMode = 'keyboard';
     switch (e.code) {
       case 'Space':
         edges.dodge = true;
@@ -50,7 +66,11 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
       case 'KeyF':
         edges.melee = true;
         break;
+      case 'KeyL':
+        edges.melee = true;
+        break;
       case 'KeyG':
+      case 'KeyK':
         edges.grenade = true;
         break;
       case 'KeyR':
@@ -90,6 +110,7 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
   scene.input.mouse?.disableContextMenu();
 
   const onDown = (p: Phaser.Input.Pointer) => {
+    aimMode = 'mouse';
     if (p.rightButtonDown()) edges.grenade = true;
     if (p.leftButtonDown()) fire = true;
   };
@@ -102,6 +123,17 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
     lastWheel = now;
     slot = dy > 0 ? (slot % 3) + 1 : ((slot + 1) % 3) + 1;
   };
+  // A deliberate mouse movement (not a brushed trackpad) switches to mouse aiming.
+  const onMove = (p: Phaser.Input.Pointer) => {
+    if (lastMouse.x >= 0) mouseTravel += Math.hypot(p.x - lastMouse.x, p.y - lastMouse.y);
+    lastMouse = { x: p.x, y: p.y };
+    if (mouseTravel > 40) {
+      aimMode = 'mouse';
+      mouseTravel = 0;
+    }
+  };
+  const decay = window.setInterval(() => (mouseTravel = Math.max(0, mouseTravel - 25)), 250);
+  scene.input.on('pointermove', onMove);
   scene.input.on('pointerdown', onDown);
   scene.input.on('pointerup', onUp);
   scene.input.on('pointerupoutside', onUp);
@@ -112,6 +144,12 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
   return {
     get pointerWorld() {
       return pointerWorld;
+    },
+    get aimMode() {
+      return aimMode;
+    },
+    get facing() {
+      return facing;
     },
     read(): InputIntent {
       const cam = scene.cameras.main;
@@ -125,11 +163,14 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
         if (dx * dx + dy * dy > 0.5) aim = Math.atan2(dy, dx);
       }
       const typing = typingInDom();
+      const mx = typing ? 0 : axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
+      const my = typing ? 0 : axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']);
+      if (mx || my) facing = Math.atan2(my, mx);
       const intent: InputIntent = {
-        mx: typing ? 0 : axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']),
-        my: typing ? 0 : axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
+        mx,
+        my,
         aim,
-        fire: fire && !typing,
+        fire: (fire || held.has('KeyJ')) && !typing,
         sprint: !typing && (held.has('ShiftLeft') || held.has('ShiftRight')),
         dodge: edges.dodge,
         handbrake: !typing && held.has('Space'),
@@ -149,6 +190,8 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       canvas.removeEventListener('contextmenu', onContext);
+      window.clearInterval(decay);
+      scene.input.off('pointermove', onMove);
       scene.input.off('pointerdown', onDown);
       scene.input.off('pointerup', onUp);
       scene.input.off('pointerupoutside', onUp);

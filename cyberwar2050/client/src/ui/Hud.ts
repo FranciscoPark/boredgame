@@ -13,7 +13,6 @@ import {
   SPAWN_PROTECTION,
   STAMINA_MAX,
   VEHICLES,
-  VEHICLE_ENTER_RANGE,
   WEAPONS,
 } from '../../../shared/constants.ts';
 import { esc, h, hex, setHtml, setStyle, setText, toggle } from './dom.ts';
@@ -28,18 +27,18 @@ const HELP_KEY = 'cw2050.helpSeen';
 const VEHICLE_KO = { coupe: '쿠페', truck: '트럭', bike: '바이크' } as const;
 
 const CONTROLS: [string, string][] = [
-  ['W A S D', '이동'],
-  ['마우스', '조준'],
-  ['좌클릭', '공격 / 사용'],
-  ['우클릭 · G', '수류탄'],
+  ['W A S D', '이동 (보는 방향 = 이동 방향)'],
+  ['J · 좌클릭', '공격 / 사용 (키보드는 자동 조준)'],
+  ['K · 우클릭 · G', '수류탄'],
+  ['L · F', '빠른 근접 베기'],
   ['Shift', '달리기'],
-  ['Space', '회피 구르기 · 차에서는 핸드브레이크'],
+  ['Space', '회피 구르기 · 차에서는 드리프트'],
   ['E', '차량 탑승 / 하차'],
   ['E 길게', '쓰러진 친구 구조'],
-  ['F', '빠른 근접 베기'],
+  ['Q · 1 2 3 · 휠', '무기: 블래스터 · 블레이드 · 나노 치유 빔'],
   ['R', '재장전'],
   ['H', '경적'],
-  ['1 2 3 · Q · 휠', '무기: 블래스터 · 블레이드 · 나노 치유 빔'],
+  ['마우스', '조준 (마우스를 움직이면 자동 전환)'],
   ['Tab', '점수판'],
   ['M', '전체 지도'],
   ['N', '소리 켜기/끄기'],
@@ -643,7 +642,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       } else {
         const tgt = me.healing ? rs.players.find((p) => p.id === me.healing) : undefined;
         setHtml(ammoMain, tgt ? `<span class="heal">+ ${esc(tgt.name)}</span>` : '<span class="inf">NANO</span>');
-        setText(ammoSub, tgt ? '치유 중' : '친구에게 대고 클릭');
+        setText(ammoSub, tgt ? '치유 중' : '다친 친구 옆에서 사용');
       }
     }
     for (let i = 0; i < pips.length; i++) {
@@ -677,19 +676,10 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
           if (p.id === me.id || p.life !== 'downed') continue;
           const d = Math.hypot(p.x - me.x, p.y - me.y);
           if (d < REVIVE_RANGE + 6) {
-            promptText = p.reviveT > 0 ? `구조 중… ${Math.round(p.reviveT * 100)}%` : `<span class="kcap">E</span> 길게 — ${esc(p.name)} 구조`;
+            // the "E 길게 눌러 구조" prompt sits over the friend (Coach); here only the progress
+            promptText = p.reviveT > 0 ? `구조 중… ${Math.round(p.reviveT * 100)}%` : '';
             reviving = Math.max(reviving, p.reviveT);
             break;
-          }
-        }
-        if (!promptText) {
-          for (const q of rs.vehicles) {
-            if (q.cond !== 'ok') continue;
-            const d = Math.hypot(q.x - me.x, q.y - me.y);
-            if (d < VEHICLE_ENTER_RANGE && q.seats.some((s) => s === '')) {
-              promptText = `<span class="kcap">E</span> ${VEHICLE_KO[q.kind]} 탑승`;
-              break;
-            }
           }
         }
       } else {
@@ -732,10 +722,8 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
   // ------------------------------------------------------------ public
   renderMute();
   try {
-    if (!localStorage.getItem(HELP_KEY)) {
-      localStorage.setItem(HELP_KEY, '1');
-      setTimeout(() => !destroyed && setHelp(true), 600);
-    }
+    // The in-game walkthrough (Coach) teaches first-timers; the full key list stays on F1 / '?'.
+    localStorage.setItem(HELP_KEY, '1');
   } catch {
     /* ignore */
   }
