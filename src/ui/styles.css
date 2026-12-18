@@ -1767,6 +1767,115 @@ input[type='checkbox'] {
   }
 }
 
+/* A phone or a short window (any width): a slim bar, and the results keep their buttons at the foot of the window while the standings scroll behind them. */
+@media (max-width: 30rem), (max-height: 30rem) {
+  .table-page > .topbar {
+    min-height: 44px;
+    padding-block: var(--space-3xs);
+  }
+
+  /* The results: a tighter panel; the buttons stay at the foot of the window while the standings scroll behind. */
+  .results {
+    padding: var(--space-md);
+    gap: var(--space-xs);
+  }
+  .results h2 {
+    font-size: var(--text-xl);
+  }
+  .standings td {
+    padding-block: var(--space-2xs);
+  }
+  .results-actions {
+    position: sticky;
+    bottom: var(--space-sm);
+    z-index: 1;
+    padding-block: var(--space-xs);
+    background-color: var(--color-card);
+    border-top: var(--rule-hair) solid var(--color-rule);
+  }
+  .results-actions .big {
+    flex: 1 1 auto;
+  }
+}
+/* Above the messenger's bar when it runs along the bottom edge (a wide window keeps it under the rail). */
+@media (max-width: 30rem), (max-height: 30rem) and (max-width: 52rem) {
+  :root:has(.dm-dock) .results-actions {
+    bottom: calc(var(--dock-room) + var(--space-sm));
+  }
+}
+
+/*
+ * A phone, upright (30rem) or a short one held sideways (30rem tall) in the one-column table: the seats are one
+ * slim scrolling row, and the open chat has room for its input.
+ */
+@media (max-width: 30rem), (max-height: 30rem) and (max-width: 52rem) {
+  .table-side {
+    padding: var(--space-2xs) var(--space-sm);
+    gap: var(--space-2xs);
+  }
+  /* The seats: one row that scrolls sideways, the seat the game waits for scrolled into view (Online.tsx). */
+  .seat-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .seat {
+    position: relative;
+    flex: none;
+    flex-wrap: nowrap;
+    padding-block: 0;
+  }
+  .seat .seat-name {
+    max-width: 10ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .seat .seat-tags {
+    margin-left: 0;
+    display: flex;
+    gap: var(--space-3xs);
+  }
+  /* The computer's chip is the avatar's mark here; a screen reader still reads it. */
+  .seat .seat-tags .chip:not(.turn, .warn, .host, .good) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .spectators {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-width: 0;
+    font-size: var(--text-xs);
+  }
+  .spectators-head {
+    flex: none;
+    font-size: var(--text-xs);
+  }
+  .spectator-list {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: var(--text-xs);
+  }
+  .watch-bar,
+  .reclaim {
+    padding: var(--space-xs);
+  }
+  /* The open chat: more room than the seats get, and a short list so the input is in the window. */
+  .table-side:has(.side-chat.open) {
+    max-height: 60dvh;
+  }
+  .side-chat.open .chat-lines {
+    min-height: 56px;
+    max-height: 18dvh;
+  }
+}
+
 /* ================================================================ rulebook */
 .rulebook {
   display: grid;
