@@ -42,6 +42,7 @@ const CONTROLS: [string, string][] = [
   ['줍기', '무기 · 강화 · 회복 키트 · 코인은 걸어가면 자동으로 줍는다'],
   ['R', '재장전'],
   ['H', '경적'],
+  ['V · B', '감정 표현: V 도발 (내가 잡은 상대 시체 옆이면 도발 깃발) · B 손 흔들기 → 춤 → 근육 자랑 · 공격하거나 맞으면 끊긴다'],
   ['Tab', '점수판 (누르고 있기)'],
   ['M', '전체 지도'],
   ['N', '소리 켜기/끄기'],
@@ -208,6 +209,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     return `<span class="nm${meCls}" style="--c:${colorOf(id)}">${esc(name)}</span>`;
   };
 
+  const tauntFeedAt = new Map<string, number>(); // throttle V spam in the feed
   const pushFeed = (html: string, cls = '') => {
     const el = h('div', 'feed-line ' + cls, null, html);
     feed.prepend(el);
@@ -575,6 +577,17 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       case 'capsuleIncoming':
         pushFeed(`<span class="cause yellow">▼</span><span class="tag orange">보급 캡슐 낙하 ${ev.in}초 전</span>`, 'sys');
         toast(`<span class="en">SUPPLY DROP</span>보급 캡슐 낙하! ${ev.in}초 · 지도의 빨간 표시로`, 'big orange', 2600);
+        return;
+      case 'emote': {
+        if (ev.kind !== 'taunt') return;
+        const nowMs = performance.now();
+        if (nowMs - (tauntFeedAt.get(ev.id) ?? -1e9) < 1500) return;
+        tauntFeedAt.set(ev.id, nowMs);
+        pushFeed(`${actor(ctx, ev.id)}<span class="tag orange">도발!</span>`, ev.id === myId ? 'mine' : 'dim');
+        return;
+      }
+      case 'tauntMark':
+        pushFeed(`${actor(ctx, ev.id)}<span class="cause">▶</span>${actor(ctx, ev.victim)}<span class="tag kill">시체 앞에서 도발</span>`, ev.id === myId || ev.victim === myId ? 'mine' : '');
         return;
       case 'capsuleLanded':
         pushFeed(`<span class="cause yellow">▼</span><span class="tag">보급 캡슐 착지 · 먼저 가서 열어라</span>`, 'sys');

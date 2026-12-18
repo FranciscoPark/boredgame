@@ -126,3 +126,19 @@ export const DISASTERS = {
   rampage: { name: '로봇 폭주', warn: 5, duration: 20 }, // every hostile robot hunts the leader
 } as const;
 export const ROUND_DISASTERS = { min: 1, max: 2, earliest: 50, lastMinute: 60 } as const;
+
+// ---- explosion physics (thrown bodies and cars) ----
+export const THROW = {
+  playerBase: 180, // impulse (units/s) = (base + damage * perDamage) * falloff, capped
+  playerPerDamage: 3.2,
+  playerMax: 560,
+  playerAirMax: 0.75, // seconds airborne at most
+  vehicleBase: 120,
+  vehiclePerDamage: 2.6,
+  vehicleMax: 420,
+  vehicleAirMax: 0.7,
+  airDrag: 1.4, // velocity decay per second while airborne
+  wallBounce: 0.35, // speed kept off a wall
+  smashSpeed: 140, // airborne bodies faster than this smash props they hit
+  smashDamage: 60,
+} as const;

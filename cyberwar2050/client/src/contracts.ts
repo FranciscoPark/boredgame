@@ -30,7 +30,8 @@ export interface InputIntent {
   grenade: boolean; // G or RMB pressed this frame
   reload: boolean; // R pressed this frame
   horn: boolean; // H pressed this frame
-  slot: number; // 1 blaster, 2 blade, 3 nano (keys 1-3, Q cycles, wheel cycles)
+  slot: number; // 1 blaster, 2 blade, 3 found weapon (keys 1-3, Q cycles)
+  emote?: number; // pressed this frame: 1 wave, 2 dance, 3 taunt, 4 flex (0/undefined = none)
 }
 
 export interface RenderState {

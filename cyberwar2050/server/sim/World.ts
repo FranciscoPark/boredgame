@@ -25,6 +25,7 @@ import * as vehicles from './vehicles.ts';
 import { RoundSystem } from './round.ts';
 import * as pickups from './pickups.ts';
 import * as disasters from './disasters.ts';
+import * as emotes from './emotes.ts';
 import { ROUND } from './round.ts';
 import type {
   CombatModule,
@@ -43,7 +44,7 @@ import type {
 const _sig: [CombatModule, VehiclesModule, DestructionModule, NpcModule] = [combat, vehicles, destruction, npc];
 void _sig;
 
-const EDGE_BITS = BTN.DODGE | BTN.MELEE | BTN.GRENADE | BTN.RELOAD | BTN.INTERACT_PRESSED | BTN.HORN;
+const EDGE_BITS = BTN.DODGE | BTN.MELEE | BTN.GRENADE | BTN.RELOAD | BTN.INTERACT_PRESSED | BTN.HORN | BTN.EMOTE;
 export const MAX_QUEUE = 6;
 const TAU = Math.PI * 2;
 
@@ -75,13 +76,13 @@ function pickPlayer(p: ServerPlayer) {
     dodgeT: p.dodgeT, weapon: p.weapon, ammo: p.ammo, reloadT: p.reloadT, grenades: p.grenades, grenadeT: p.grenadeT,
     vehicle: p.vehicle, seat: p.seat, reviveT: p.reviveT, healing: p.healing, kills: p.kills, deaths: p.deaths,
     revives: p.revives, chaos: p.chaos, score: p.score, host: p.host,
-    special: p.special, specialAmmo: p.specialAmmo, dmgUp: p.dmgUp, speedUp: p.speedUp, armor: p.armor, streak: p.streak,
+    special: p.special, specialAmmo: p.specialAmmo, dmgUp: p.dmgUp, speedUp: p.speedUp, armor: p.armor, streak: p.streak, air: p.air ?? 0,
   };
 }
 function pickVehicle(v: ServerVehicle) {
   return {
     id: v.id, kind: v.kind, x: v.x, y: v.y, angle: v.angle, vx: v.vx, vy: v.vy, steer: v.steer, hp: v.hp, cond: v.cond,
-    burnT: v.burnT, seats: v.seats, skid: v.skid, color: v.color,
+    burnT: v.burnT, seats: v.seats, skid: v.skid, color: v.color, air: v.air ?? 0, spin: v.spin ?? 0,
   };
 }
 function pickNpc(n: ServerNpc) {
@@ -356,6 +357,7 @@ export class World implements WorldApi {
     this.safe('combat.updateLife', () => combat.updateLife(this, dt));
 
     this.safe('pickups.updatePickups', () => pickups.updatePickups(this, dt));
+    this.safe('emotes.updateEmotes', () => emotes.updateEmotes(this, dt));
 
     // 9b. round clock, bounty, results, automatic reset request
     this.safe('disasters.update', () => disasters.updateDisasters(this, dt, ROUND.seconds - this.rounds.left, this.rounds.phase === 'play', this.rounds.leader));

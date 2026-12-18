@@ -7,6 +7,7 @@ import type {
   NpcState,
   PlayerId,
   DisasterKind,
+  EmoteKind,
   PickupKind,
   PickupState,
   PlayerState,
@@ -153,6 +154,10 @@ export type GameEvent =
   | { t: 'lastMinute' } // final minute: points doubled
   | { t: 'capsuleIncoming'; x: number; y: number; in: number } // a supply capsule lands here in `in` seconds
   | { t: 'capsuleLanded'; x: number; y: number }
+  | { t: 'emote'; id: PlayerId; kind: EmoteKind; x: number; y: number } // started an emote
+  | { t: 'emoteEnd'; id: PlayerId } // finished or cancelled (attack, hit)
+  | { t: 'tauntMark'; id: PlayerId; victim: PlayerId; x: number; y: number } // taunted next to a fresh kill
+  | { t: 'thrown'; target: PlayerId | EntityId; kind: 'player' | 'vehicle'; by: Actor; dist: number; x: number; y: number } // blasted away; dist = flight distance when it lands
   | { t: 'disaster'; kind: DisasterKind; phase: 'warn' | 'start' | 'end'; x: number; y: number; r: number; left: number }
 
 export type { WeaponId };

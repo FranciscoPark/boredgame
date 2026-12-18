@@ -1,6 +1,6 @@
 // Destructible buildings and props, explosions and chain reactions.
 // Owner: agent "gameplay". Signatures follow DestructionModule in ./types.ts.
-import { CHAIN_DELAY, NPC, PLAYER_RADIUS, VEHICLES } from '../../shared/constants.ts';
+import { CHAIN_DELAY, NPC, PLAYER_RADIUS, THROW, VEHICLES } from '../../shared/constants.ts';
 import {
   BUILDING_ID_MIN,
   PROP_ID_MIN,
@@ -107,7 +107,47 @@ export function initDestructibles(world: World): void {
   for (const id of allDestructibleIds(world.map)) world.setDestructibleHp(id, destructibleMaxHp(world.map, id));
 }
 
+/** Who blasted each airborne body (player id or vehicle id) – credit for what it smashes. */
+const throwBy = new Map<string | number, Actor>();
+
+/** Airborne bodies smash props they fly into; on landing emit 'thrown' with the flight distance. */
+function updateThrown(world: World): void {
+  const smash = (x: number, y: number, r: number, by: Actor) => {
+    for (const id of queryAll(world.map, x - r - 10, y - r - 10, x + r + 10, y + r + 10)) {
+      if (id < PROP_ID_MIN || !((world.destr.get(id) ?? 0) > 0)) continue;
+      const pr = world.map.props[id - PROP_ID_MIN];
+      if (Math.hypot(pr.x - x, pr.y - y) > r + PROP_SPECS[pr.kind].radius + 2) continue;
+      damageDestructible(world, id, THROW.smashDamage, { by, cause: 'explosion', x, y });
+    }
+  };
+  for (const p of world.players.values()) {
+    if (p.scratch.throwX === undefined) continue;
+    const by = throwBy.get(p.id) ?? '';
+    if ((p.air ?? 0) > 0 && Math.hypot(p.vx, p.vy) > THROW.smashSpeed) smash(p.x, p.y, PLAYER_RADIUS, by);
+    if ((p.air ?? 0) <= 0) {
+      const dist = Math.round(Math.hypot(p.x - p.scratch.throwX, p.y - (p.scratch.throwY ?? p.y)));
+      delete p.scratch.throwX;
+      delete p.scratch.throwY;
+      throwBy.delete(p.id);
+      if (dist > 8) world.emit({ t: 'thrown', target: p.id, kind: 'player', by, dist, x: Math.round(p.x), y: Math.round(p.y) });
+    }
+  }
+  for (const v of world.vehicles.values()) {
+    if (v.scratch.throwX === undefined) continue;
+    const by = throwBy.get(v.id) ?? '';
+    if ((v.air ?? 0) > 0 && Math.hypot(v.vx, v.vy) > THROW.smashSpeed) smash(v.x, v.y, VEHICLES[v.kind].radius, by);
+    if ((v.air ?? 0) <= 0) {
+      const dist = Math.round(Math.hypot(v.x - v.scratch.throwX, v.y - (v.scratch.throwY ?? v.y)));
+      delete v.scratch.throwX;
+      delete v.scratch.throwY;
+      throwBy.delete(v.id);
+      if (dist > 8) world.emit({ t: 'thrown', target: v.id, kind: 'vehicle', by, dist, x: Math.round(v.x), y: Math.round(v.y) });
+    }
+  }
+}
+
 export function updateDestruction(world: World, dt: number): void {
+  updateThrown(world);
   const s = st(world);
   if (s.queue.length) {
     const due = s.queue.filter((q) => q.at <= world.time);
@@ -189,7 +229,26 @@ export function explode(world: World, x: number, y: number, radius: number, dama
       const f = falloff(d);
       if (f <= 0) continue;
       const shield = p.vehicle !== 0 ? 0.6 : 1;
-      damagePlayer(world, p, damage * f * shield, { by, cause, x, y, knockback: KNOCKBACK * f });
+      if (p.vehicle === 0) {
+        // thrown: impulse scaled by blast strength and distance, airborne for a moment
+        const imp = Math.min(THROW.playerMax, (THROW.playerBase + damage * THROW.playerPerDamage) * f);
+        let dx = p.x - x;
+        let dy = p.y - y;
+        const dd = Math.hypot(dx, dy);
+        if (dd > 0.01) { dx /= dd; dy /= dd; } else { const a = world.rng() * Math.PI * 2; dx = Math.cos(a); dy = Math.sin(a); }
+        p.vx += dx * imp;
+        p.vy += dy * imp;
+        const air = Math.min(THROW.playerAirMax, 0.2 + (imp / THROW.playerMax) * 0.6);
+        if (imp > 120 && air > (p.air ?? 0)) {
+          if (!(p.air && p.air > 0)) {
+            p.scratch.throwX = p.x;
+            p.scratch.throwY = p.y;
+          }
+          p.air = air;
+          throwBy.set(p.id, by);
+        }
+        damagePlayer(world, p, damage * f * shield, { by, cause, x, y, knockback: 0 });
+      } else damagePlayer(world, p, damage * f * shield, { by, cause, x, y, knockback: KNOCKBACK * f });
     }
     for (const n of [...world.npcs.values()]) {
       if (n.mode === 'dead') continue;
@@ -205,8 +264,19 @@ export function explode(world: World, x: number, y: number, radius: number, dama
       const dist = Math.hypot(dx, dy);
       const f = falloff(dist - spec.radius);
       if (f <= 0) continue;
-      const k = (KNOCKBACK * 0.6 * f) / spec.mass;
+      const k = Math.min(THROW.vehicleMax, ((THROW.vehicleBase + damage * THROW.vehiclePerDamage) * f) / spec.mass);
       if (dist > 0.01) { v.vx += (dx / dist) * k; v.vy += (dy / dist) * k; }
+      if (k > 120) {
+        // the car is blasted into the air and tumbles; whatever it lands on is on the thrower
+        if (!(v.air && v.air > 0)) {
+          v.scratch.throwX = v.x;
+          v.scratch.throwY = v.y;
+        }
+        v.air = Math.min(THROW.vehicleAirMax, 0.2 + (k / THROW.vehicleMax) * 0.5);
+        v.spin = (world.rng() < 0.5 ? -1 : 1) * (3 + 6 * f);
+        if (typeof by === 'string' && by !== '' && !v.seats[0]) v.lastDriver = by;
+        throwBy.set(v.id, by);
+      }
       damageVehicle(world, v, damage * f * VEHICLE_MULT, { by, cause, x, y });
     }
     for (const id of queryAll(world.map, x - radius, y - radius, x + radius, y + radius)) {

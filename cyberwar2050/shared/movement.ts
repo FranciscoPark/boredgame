@@ -1,6 +1,7 @@
 // On-foot character movement. Pure and deterministic: the server runs it for authority and the
 // client runs the very same code to predict the local player. Owner: agent "engine-net".
 import {
+  THROW,
   DODGE_COOLDOWN,
   DODGE_COST,
   DODGE_SPEED,
@@ -24,6 +25,8 @@ export interface CharacterMotion {
   stamina: number;
   /** Speed power-up multiplier (1 = none). */
   speedMul?: number;
+  /** Seconds left airborne after an explosion: no control, the body flies and bounces off walls. */
+  air?: number;
   sprinting: boolean;
   dodgeT: number;
   dodgeCd: number;
@@ -53,6 +56,24 @@ export function normalizeMove(mx: number, my: number): { mx: number; my: number 
 
 /** Advance one tick. `downed` = crawling (DOWNED_SPEED, no sprint/dodge). Mutates m. */
 export function stepCharacter(m: CharacterMotion, input: InputFrame, dt: number, collider: CityCollider, downed: boolean): void {
+  if (m.air !== undefined && m.air > 0) {
+    // thrown by a blast: ballistic flight with drag, bouncing off walls; no player control
+    m.air = Math.max(0, m.air - dt);
+    const k = Math.exp(-THROW.airDrag * dt);
+    m.vx *= k;
+    m.vy *= k;
+    const res = collider.moveCircle(m.x, m.y, PLAYER_RADIUS, m.vx * dt, m.vy * dt);
+    m.x = res.x;
+    m.y = res.y;
+    if (res.hit) {
+      const vn = m.vx * res.hit.nx + m.vy * res.hit.ny;
+      if (vn < 0) {
+        m.vx = (m.vx - 2 * vn * res.hit.nx) * THROW.wallBounce;
+        m.vy = (m.vy - 2 * vn * res.hit.ny) * THROW.wallBounce;
+      }
+    }
+    return;
+  }
   const { mx, my } = normalizeMove(input.mx, input.my);
   const moveLen = Math.hypot(mx, my);
   const moving = moveLen > 0.05;

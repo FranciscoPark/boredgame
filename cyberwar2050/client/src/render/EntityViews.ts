@@ -297,8 +297,11 @@ export class EntityViews {
 
     const speed = moved / Math.max(0.001, dt);
     const flash = this.flashes.has(`p:${p.id}`);
-    v.body.setPosition(p.x, p.y).setDepth(p.y).setRotation(p.aim);
-    v.shadow.setPosition(p.x + 1, p.y + 3);
+    // blasted by an explosion: lift along an arc and tumble while airborne (shadow stays on the ground)
+    const air = p.air ?? 0;
+    const lift = air > 0 ? Math.sin(Math.min(1, air / 0.75) * Math.PI) * 16 : 0;
+    v.body.setPosition(p.x, p.y - lift).setDepth(p.y).setRotation(air > 0 ? p.aim + timeMs / 55 : p.aim);
+    v.shadow.setPosition(p.x + 1, p.y + 3).setScale(air > 0 ? 1 - lift / 40 : 1);
     v.name.setPosition(Math.round(p.x), Math.round(p.y - 12));
     let alpha = 1;
     if (p.life === 'alive') {
@@ -480,7 +483,9 @@ export class EntityViews {
     const cond = wreck ? 'wreck' : v.cond === 'burning' || v.hp < spec.maxHp * 0.5 ? 'dmg' : 'ok';
     vv.body.setFrame(F.vehicle(v.kind, v.color % PAINTS.length, cond));
     const lean = v.steer * 0.07 * sf;
-    vv.body.setPosition(v.x, v.y).setRotation(v.angle + lean).setDepth(v.y);
+    const vair = v.air ?? 0;
+    const vlift = vair > 0 ? Math.sin(Math.min(1, vair / 0.7) * Math.PI) * 14 : 0;
+    vv.body.setPosition(v.x, v.y - vlift).setRotation(v.angle + lean).setDepth(v.y).setScale(1 + vlift / 60);
     if (v.kind === 'bike') vv.body.setScale(1, 1 - Math.abs(v.steer) * 0.22 * sf);
     vv.shadow.setPosition(v.x + 2, v.y + 3).setRotation(v.angle);
     const flash = this.flashes.has(`e:${v.id}`);

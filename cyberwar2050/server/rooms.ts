@@ -9,7 +9,7 @@ import { log, logError } from './log.ts';
 import { World, wrapAngle } from './sim/World.ts';
 
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const KNOWN_BTN_MASK = 1023; // all BTN bits
+const KNOWN_BTN_MASK = 2047; // all BTN bits (incl. EMOTE)
 const MAX_FRAMES_PER_MSG = 8;
 const EMPTY_ROOM_TTL_MS = 30_000;
 const MAX_CATCHUP_STEPS = 5;
@@ -59,7 +59,8 @@ export function sanitizeFrame(raw: unknown, lastSeq: number): InputFrame | null 
   const b = fin(raw.b) ? (Math.trunc(raw.b) & KNOWN_BTN_MASK) : 0;
   let slot = fin(raw.slot) ? Math.round(raw.slot) : 1;
   if (slot < 1 || slot > 3) slot = 1;
-  return { seq, mx, my, aim, b, slot };
+  const emote = fin(raw.emote) && raw.emote >= 1 && raw.emote <= 4 ? Math.round(raw.emote) : 0;
+  return { seq, mx, my, aim, b, slot, ...(emote ? { emote } : {}) };
 }
 
 interface Client {

@@ -1,6 +1,7 @@
 // Keyboard + mouse -> InputIntent. Edge flags ("pressed this frame") latch until read() consumes them.
 // Keys owned by the HUD (Tab, M, N, Esc, F1, Enter for the walkthrough) are deliberately not used here.
 // Keyboard-only layout: arrows (or WASD) move, Z attack/use, X grenade, C quick melee (J K L also work), Space dodge, Shift sprint, E interact.
+// Emotes on the left hand: V taunt, B cycles wave -> dance -> flex (one per press).
 import type Phaser from 'phaser';
 import type { InputIntent } from './contracts.ts';
 import { getAimSetting, onAimSetting } from './settings.ts';
@@ -30,12 +31,13 @@ function typingInDom(): boolean {
 const GAME_CODES = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyH', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4',
-  'KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'KeyX', 'KeyC',
+  'KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB',
 ]);
 // Keys that mean "I am aiming with the keyboard": attack, grenade, melee on the right hand.
 const KEYBOARD_AIM_CODES = new Set(['KeyZ', 'KeyX', 'KeyC', 'KeyJ', 'KeyK', 'KeyL']);
 
 // Slots sent to the server: 1 blaster, 2 blade, 4 found weapon (keys 3 and 4). The heal beam is gone.
+const B_CYCLE = [1, 2, 4]; // wave, dance, flex (EMOTES index + 1)
 const SPECIAL_SLOT = 3; // server and net client accept slots 1..3; 3 = the found weapon
 /** Cycle 1 -> 2 -> found weapon, skipping the found weapon while the player has none. */
 function nextSlot(cur: number, dir: 1 | -1): number {
@@ -52,6 +54,8 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
   const held = new Set<string>();
   const edges = { dodge: false, interact: false, melee: false, grenade: false, reload: false, horn: false };
   let fire = false;
+  let emote = 0; // edge: InputFrame.emote for this frame
+  let nextCycle = 0; // B cycles through B_CYCLE
   let slot = 1;
   let aim = 0;
   let lastWheel = 0;
@@ -100,6 +104,13 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
       case 'KeyX':
       case 'KeyK':
         edges.grenade = true;
+        break;
+      case 'KeyV':
+        emote = 3; // taunt
+        break;
+      case 'KeyB':
+        emote = B_CYCLE[nextCycle];
+        nextCycle = (nextCycle + 1) % B_CYCLE.length;
         break;
       case 'KeyR':
         edges.reload = true;
@@ -214,7 +225,9 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
         reload: edges.reload,
         horn: edges.horn,
         slot,
+        ...(emote && !typing ? { emote } : {}),
       };
+      emote = 0;
       edges.dodge = edges.interact = edges.melee = edges.grenade = edges.reload = edges.horn = false;
       return intent;
     },

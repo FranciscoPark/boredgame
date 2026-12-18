@@ -49,6 +49,7 @@ export interface PlayerState {
   speedUp: number;
   armor: number; // absorbs damage before hp
   streak: number; // kills since last death (score multiplier)
+  air?: number; // seconds left airborne after being blasted (0 or absent = on the ground)
 }
 
 // capsuleDrop = marker of a supply capsule about to land (not collectable); capsule = the landed capsule
@@ -101,7 +102,7 @@ export interface RoundResult {
 }
 
 export interface RoundAward {
-  key: 'winner' | 'wrecker' | 'hunter' | 'angel' | 'bountyHunter' | 'stuntman';
+  key: 'winner' | 'wrecker' | 'hunter' | 'angel' | 'bountyHunter' | 'stuntman' | 'flyer' | 'selfKill' | 'coinLoser' | 'taunter' | 'survivor';
   title: string; // Korean
   id: PlayerId;
   value: number;
@@ -125,6 +126,8 @@ export interface VehicleState {
   seats: (PlayerId | '')[];
   skid: boolean; // drifting / handbraking (tire marks + screech)
   color: number; // paint variant index 0..5
+  air?: number; // seconds left airborne after being blasted
+  spin?: number; // rad/s while airborne
 }
 
 export type NpcKind = 'civ' | 'drone' | 'enforcer';
@@ -165,7 +168,11 @@ export interface InputFrame {
   aim: number; // radians
   b: number; // button bitmask, see BTN
   slot: number; // selected weapon slot 1..3
+  emote?: number; // with BTN.EMOTE: 1 wave, 2 dance, 3 taunt, 4 flex
 }
+
+export type EmoteKind = 'wave' | 'dance' | 'taunt' | 'flex';
+export const EMOTES: EmoteKind[] = ['wave', 'dance', 'taunt', 'flex']; // index + 1 = InputFrame.emote
 
 export const BTN = {
   FIRE: 1, // held: use current weapon (blaster fire / blade swing / nano beam)
@@ -178,4 +185,5 @@ export const BTN = {
   INTERACT_PRESSED: 128, // pressed this frame (edge of INTERACT)
   HORN: 256, // pressed this frame in vehicle (fun)
   HANDBRAKE: 512, // held: Space while driving
+  EMOTE: 1024, // pressed this frame: play the emote in InputFrame.emote (V / B keys)
 } as const;

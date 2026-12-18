@@ -12,7 +12,7 @@ import * as destruction from '../../../server/sim/destruction.ts';
 import * as npc from '../../../server/sim/npc.ts';
 import * as pickups from '../../../server/sim/pickups.ts';
 
-const EDGE_BITS = 4 | 16 | 32 | 64 | 128 | 256;
+const EDGE_BITS = 4 | 16 | 32 | 64 | 128 | 256 | 1024;
 
 export interface TestWorldOptions {
   seed?: number;

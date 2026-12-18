@@ -5,7 +5,7 @@ import type { CreateSfx, EventCtx, RenderState, Sfx } from '../contracts.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import { getProp } from '../../../shared/map.ts';
 import { VEHICLES } from '../../../shared/constants.ts';
-import type { VehicleKind } from '../../../shared/types.ts';
+import type { EmoteKind, VehicleKind } from '../../../shared/types.ts';
 import { engine } from './engine.ts';
 
 const RANGE = 500;
@@ -423,6 +423,34 @@ export const createSfx: CreateSfx = () => {
       tone(ME, 'sawtooth', base * 2, base * 4, 0.5, amp * 0.8, { at: 0.28, lp: 4000 });
       noise(ME, 'highpass', 4000, 9000, 0.7, 0.5, amp * 0.6, { at: 0.28, attack: 0.2 });
     },
+    emote(s: Spot, kind: EmoteKind) {
+      if (!engine.claim(0.6)) return;
+      if (kind === 'wave') {
+        // friendly two-note "hi!"
+        tone(s, 'triangle', 660, 660, 0.12, 0.08);
+        tone(s, 'triangle', 990, 990, 0.18, 0.08, { at: 0.1 });
+      } else if (kind === 'dance') {
+        // bouncy arpeggio over a bass thump
+        [523, 659, 784, 659, 1047].forEach((f, i) => tone(s, 'square', f, f, 0.1, 0.045, { at: i * 0.09, lp: 3500 }));
+        tone(s, 'sine', 110, 55, 0.18, 0.12);
+        tone(s, 'sine', 110, 55, 0.18, 0.12, { at: 0.36 });
+      } else if (kind === 'taunt') {
+        // nasal "nyah-nyah" laugh
+        [0, 0.14, 0.28].forEach((at, i) => tone(s, 'sawtooth', i === 1 ? 520 : 620, i === 1 ? 420 : 500, 0.11, 0.06, { at, lp: 1800 }));
+      } else {
+        // flex: low power chord swelling up
+        tone(s, 'sawtooth', 98, 196, 0.35, 0.08, { lp: 900, attack: 0.05 });
+        tone(s, 'sawtooth', 147, 294, 0.35, 0.05, { lp: 900, attack: 0.05 });
+        noise(s, 'bandpass', 600, 2000, 2, 0.25, 0.04, { at: 0.05 });
+      }
+    },
+    tauntMark(s: Spot) {
+      if (!engine.claim(0.6)) return;
+      // trombone "wah-wah"
+      tone(s, 'sawtooth', 311, 294, 0.22, 0.07, { lp: 1400 });
+      tone(s, 'sawtooth', 294, 277, 0.22, 0.07, { at: 0.24, lp: 1400 });
+      tone(s, 'sawtooth', 277, 220, 0.5, 0.07, { at: 0.48, lp: 1200 });
+    },
     alarm() {
       if (!engine.claim(2.2, 3)) return;
       for (let i = 0; i < 4; i++) {
@@ -696,6 +724,16 @@ export const createSfx: CreateSfx = () => {
       case 'capsuleIncoming':
         S.alarm();
         return;
+      case 'emote': {
+        const s = ev.id === me ? ME : spot(ev.x, ev.y);
+        if (s && throttle('emote' + ev.id, 250)) S.emote(s, ev.kind);
+        return;
+      }
+      case 'tauntMark': {
+        const s = ev.id === me || ev.victim === me ? ME : spot(ev.x, ev.y);
+        if (s) S.tauntMark(s);
+        return;
+      }
       case 'disaster':
         if (ev.phase !== 'end') S.alarm();
         return;

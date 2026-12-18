@@ -86,6 +86,7 @@ class Client implements NetClient {
   private collider: CityCollider;
   private intent: InputIntent | null = null;
   private latchedEdges = 0;
+  private latchedEmote = 0;
   private seq = 0;
   private pending: InputFrame[] = [];
   /** Predicted motion right after applying frame `seq` (for dodgeCd etc. on replay). */
@@ -244,7 +245,7 @@ class Client implements NetClient {
     } else if (me.vehicle !== 0) {
       const v = s.vehicles.find((x) => x.id === me.vehicle);
       if (me.seat === 0 && v && v.cond !== 'wreck') {
-        const vm: VehicleMotion = { kind: v.kind, x: v.x, y: v.y, angle: v.angle, vx: v.vx, vy: v.vy, steer: v.steer, skid: v.skid };
+        const vm: VehicleMotion = { kind: v.kind, x: v.x, y: v.y, angle: v.angle, vx: v.vx, vy: v.vy, steer: v.steer, skid: v.skid, air: v.air ?? 0, spin: v.spin ?? 0 };
         for (const f of this.pending) stepVehicleMotion(vm, controlsFromInput(f), TICK_DT, this.collider);
         this.pred = { mode: 'vehicle', v: vm, vid: v.id };
       } else {
@@ -260,6 +261,7 @@ class Client implements NetClient {
         dodgeDy: h?.dodgeDy ?? prevM?.dodgeDy ?? 0,
         regenWait: h?.regenWait ?? 0,
         speedMul: 1 + (me.speedUp ?? 0) * 0.12,
+        air: me.air ?? 0,
       };
       const downed = me.life === 'downed';
       for (const f of this.pending) stepCharacter(m, f, TICK_DT, this.collider, downed);
@@ -299,8 +301,11 @@ class Client implements NetClient {
       aim,
       b: (i ? intentButtons(i) : 0) | this.latchedEdges,
       slot: i && i.slot >= 1 && i.slot <= 3 ? Math.round(i.slot) : 1,
+      ...(this.latchedEmote ? { emote: this.latchedEmote } : {}),
     };
+    if (this.latchedEmote) f.b |= BTN.EMOTE;
     this.latchedEdges = 0;
+    this.latchedEmote = 0;
     this.send({ type: 'input', frames: [f] });
     this.pending.push(f);
     if (this.pending.length > MAX_PENDING) this.pending.shift();
@@ -327,6 +332,7 @@ class Client implements NetClient {
   setIntent(intent: InputIntent): void {
     this.intent = intent;
     this.latchedEdges |= intentEdges(intent);
+    if (intent.emote) this.latchedEmote = intent.emote;
   }
 
   drainEvents(): GameEvent[] {

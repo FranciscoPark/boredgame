@@ -1,6 +1,6 @@
 // Arcade top-down car physics. Pure and deterministic: server authority + client prediction of
 // the local driver. Owner: agent "gameplay".
-import { VEHICLES } from './constants.ts';
+import { THROW, VEHICLES } from './constants.ts';
 import type { Hit, CityCollider } from './physics.ts';
 import { BTN } from './types.ts';
 import type { InputFrame, VehicleKind } from './types.ts';
@@ -14,6 +14,8 @@ export interface VehicleMotion {
   vy: number;
   steer: number;
   skid: boolean;
+  air?: number; // seconds airborne after a blast
+  spin?: number; // rad/s while airborne
 }
 
 export interface DriveControls {
@@ -86,6 +88,31 @@ function easyDrive(v: VehicleMotion, c: DriveControls, dt: number): DriveControl
 /** Advance one tick against static obstacles only. Mutates v. impactSpeed = speed lost into a wall this tick. */
 export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number, collider: CityCollider): { impactSpeed: number; hit: Hit | null } {
   const spec = VEHICLES[v.kind];
+  if (v.air !== undefined && v.air > 0) {
+    // blasted into the air: tumble and fly, no driving; walls bounce it back
+    v.air = Math.max(0, v.air - dt);
+    v.angle += (v.spin ?? 0) * dt;
+    if (v.angle > Math.PI) v.angle -= Math.PI * 2;
+    else if (v.angle < -Math.PI) v.angle += Math.PI * 2;
+    const k = Math.exp(-THROW.airDrag * 0.6 * dt);
+    v.vx *= k;
+    v.vy *= k;
+    v.skid = true;
+    const res = collider.moveCircle(v.x, v.y, spec.radius, v.vx * dt, v.vy * dt);
+    v.x = res.x;
+    v.y = res.y;
+    let impactSpeed = 0;
+    if (res.hit) {
+      const vn = v.vx * res.hit.nx + v.vy * res.hit.ny;
+      if (vn < 0) {
+        impactSpeed = -vn;
+        v.vx = (v.vx - 2 * vn * res.hit.nx) * THROW.wallBounce;
+        v.vy = (v.vy - 2 * vn * res.hit.ny) * THROW.wallBounce;
+      }
+    }
+    if (v.air <= 0) v.spin = 0;
+    return { impactSpeed, hit: res.hit };
+  }
   const easy = c.dirX !== undefined || c.dirY !== undefined;
   if (easy) c = easyDrive(v, c, dt);
   const throttle = clamp1(c.throttle);
