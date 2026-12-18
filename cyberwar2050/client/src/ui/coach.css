@@ -1,0 +1,259 @@
+/* Coach: walkthrough card, world prompts, key hint bar, "해볼 것" list. Neon pixel style like the HUD. */
+.coach {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--ko);
+  color: var(--ink);
+  z-index: 5;
+}
+.coach .clickable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- walkthrough */
+.coach-walk {
+  position: absolute;
+  left: 50%;
+  top: 60px;
+  transform: translateX(-50%);
+  min-width: 360px;
+  max-width: 560px;
+  padding: 7px 12px 9px;
+  background: linear-gradient(180deg, rgba(18, 10, 40, 0.92), rgba(8, 6, 20, 0.92));
+  border: 1px solid rgba(34, 230, 255, 0.6);
+  box-shadow: 0 0 18px rgba(34, 230, 255, 0.28), inset 0 0 0 1px rgba(255, 60, 172, 0.15);
+  display: none;
+}
+.coach-walk.on {
+  display: block;
+  animation: coachIn 0.25s ease-out;
+}
+.coach-walk.bump {
+  animation: coachBump 0.35s ease-out;
+}
+.coach-walk.final {
+  border-color: rgba(125, 255, 106, 0.7);
+  box-shadow: 0 0 18px rgba(125, 255, 106, 0.3);
+}
+.cw-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: var(--dim);
+}
+.cw-tag {
+  font-family: var(--en);
+  color: var(--cy);
+  letter-spacing: 1px;
+}
+.cw-count {
+  color: var(--yl);
+  font-family: var(--num);
+  font-size: 15px;
+}
+.cw-skip {
+  margin-left: auto;
+  font: inherit;
+  font-size: 10px;
+  color: var(--dim);
+  background: none;
+  border: none;
+  padding: 0;
+}
+.cw-skip:hover {
+  color: var(--ink);
+}
+.cw-goal {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--yl);
+}
+.cw-text {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  text-shadow: 0 0 6px rgba(34, 230, 255, 0.35);
+}
+.cw-dots {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+.cw-dots i {
+  width: 16px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.cw-dots i.d {
+  background: var(--gr);
+}
+.cw-dots i.c {
+  background: var(--cy);
+  box-shadow: 0 0 6px var(--cy);
+}
+
+/* ---------------------------------------------------------------- hint bar */
+.coach-hint {
+  position: absolute;
+  /* between the weapon panel (bottom-left) and the minimap (bottom-right) */
+  left: 450px;
+  right: 210px;
+  bottom: 14px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 5px 10px 6px;
+  font-size: 11px;
+  line-height: 1.9;
+  text-align: center;
+  background: rgba(8, 6, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: none;
+}
+.coach-hint.on {
+  display: block;
+}
+.coach-hint .kcap {
+  font-size: 10px;
+}
+.ch-mode {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 5px;
+  font-size: 9px;
+  color: var(--bg);
+  background: var(--dim);
+}
+.coach.kbd .ch-mode {
+  background: var(--cy);
+}
+.coach .warn {
+  color: var(--rd);
+}
+
+/* ---------------------------------------------------------------- tries */
+.coach-tries {
+  position: absolute;
+  left: 16px;
+  top: 196px;
+  width: 150px;
+  font-size: 11px;
+  background: rgba(8, 6, 20, 0.72);
+  border: 1px solid rgba(255, 210, 63, 0.35);
+}
+.coach-tries.all {
+  border-color: rgba(125, 255, 106, 0.5);
+}
+.ct-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--yl);
+  background: none;
+  border: none;
+  text-align: left;
+}
+.ct-n {
+  font-family: var(--num);
+  font-size: 14px;
+  color: var(--ink);
+}
+.ct-arrow {
+  margin-left: auto;
+  color: var(--dim);
+}
+.ct-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px 3px;
+  color: var(--ink);
+}
+.ct-row.done {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+.ct-row.flash {
+  animation: coachFlash 1.2s ease-out;
+}
+.ct-box {
+  width: 10px;
+  height: 10px;
+  line-height: 10px;
+  font-size: 9px;
+  text-align: center;
+  color: var(--gr);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.ct-row.done .ct-box {
+  border-color: var(--gr);
+}
+
+/* ---------------------------------------------------------------- world prompts */
+.coach-prompt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  white-space: nowrap;
+  padding: 2px 6px 3px;
+  font-size: 11px;
+  background: rgba(8, 6, 20, 0.85);
+  border: 1px solid rgba(34, 230, 255, 0.7);
+  box-shadow: 0 0 8px rgba(34, 230, 255, 0.35);
+}
+.coach-prompt.on {
+  display: block;
+}
+.coach-prompt.good {
+  border-color: rgba(125, 255, 106, 0.8);
+  box-shadow: 0 0 8px rgba(125, 255, 106, 0.35);
+}
+.coach-prompt.warn {
+  color: #ffd2b0;
+  border-color: rgba(255, 122, 26, 0.85);
+  box-shadow: 0 0 8px rgba(255, 122, 26, 0.4);
+  animation: coachPulse 0.9s ease-in-out infinite;
+}
+.coach-prompt .kcap {
+  font-size: 10px;
+}
+
+@keyframes coachIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+@keyframes coachBump {
+  0% {
+    box-shadow: 0 0 30px rgba(125, 255, 106, 0.8);
+  }
+}
+@keyframes coachFlash {
+  0% {
+    background: rgba(125, 255, 106, 0.45);
+  }
+}
+@keyframes coachPulse {
+  50% {
+    opacity: 0.7;
+  }
+}
+@media (max-width: 1100px) {
+  .coach-hint {
+    left: 20px;
+    right: 20px;
+    bottom: 190px;
+  }
+}
+/* keyboard aiming: the reticle is drawn in the world, the mouse crosshair would only mislead */
+body.aim-kbd .crosshair {
+  display: none;
+}
