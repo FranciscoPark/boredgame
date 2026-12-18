@@ -113,3 +113,16 @@
   font-size: 13px;
   color: #ffb0b0;
 }
+
+/* results card / ceremony on screen: no banners or toasts on top of it (disaster, last minute, zone) */
+body.cw-results .rh-banner,
+body.cw-results .rh-standing,
+body.cw-results .rh-zoneout,
+body.cw-results .rh-toast,
+body.cw-results .rh-pops,
+body.cw-results .toast {
+  display: none !important;
+}
+body.cw-results.cw-zoneout::after {
+  display: none;
+}

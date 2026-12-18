@@ -341,6 +341,8 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
     if (showRes !== resultsShown) {
       resultsShown = showRes;
       results.classList.toggle('on', showRes);
+      // round results / match ceremony own the screen: banners and toasts step aside
+      document.body.classList.toggle('cw-results', showRes);
     }
     if (showRes) {
       const c = results.querySelector('.rr-count');
@@ -354,6 +356,7 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
     update,
     destroy() {
       wrap.remove();
+      document.body.classList.remove('cw-results', 'cw-zoneout');
     },
   };
 }
