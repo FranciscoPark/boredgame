@@ -1,0 +1,146 @@
+// Shared tuning numbers. World units: 1 unit = 1 art pixel. The camera renders at zoom 2.
+// Owner: orchestrator. Agents keep system-local tuning in their own files.
+
+export const TILE = 16;
+export const MAP_COLS = 128;
+export const MAP_ROWS = 128;
+export const MAP_W = MAP_COLS * TILE; // 2048
+export const MAP_H = MAP_ROWS * TILE;
+
+export const TICK_RATE = 30; // server simulation Hz; one client input frame per tick
+export const TICK_DT = 1 / TICK_RATE;
+export const SNAPSHOT_EVERY = 2; // snapshot every N ticks (15 Hz)
+export const INTERP_DELAY_MS = 110;
+
+export const MAX_PLAYERS = 5;
+export const SERVER_PORT = 2050;
+export const WS_PATH = '/ws';
+export const NAME_MAX = 12;
+
+// ---- player ----
+export const PLAYER_RADIUS = 6;
+export const PLAYER_MAX_HP = 100;
+export const WALK_SPEED = 82;
+export const SPRINT_SPEED = 132;
+export const DOWNED_SPEED = 18;
+export const STAMINA_MAX = 100;
+export const SPRINT_DRAIN = 26; // per second
+export const STAMINA_REGEN = 22;
+export const DODGE_SPEED = 300;
+export const DODGE_TIME = 0.18;
+export const DODGE_COST = 30;
+export const DODGE_COOLDOWN = 0.55;
+
+export const DOWNED_BLEED_TIME = 5; // seconds downed (crawling) before death; was 12 with friend revives
+export const DOWNED_HP = 40; // "downed health": damage while downed reduces this; at 0 -> dead
+export const REVIVE_TIME = 2.2; // hold interact next to a downed player
+export const REVIVE_RANGE = 22;
+export const REVIVE_HP = 40; // hp after revive
+export const RESPAWN_DELAY = 4;
+export const SPAWN_PROTECTION = 3; // seconds invulnerable after respawn (ends early when attacking)
+
+// ---- weapons ----
+export const WEAPONS = {
+  blaster: { slot: 1, damage: 11, fireInterval: 0.13, mag: 16, reload: 1.1, speed: 430, range: 330, spread: 0.05 },
+  blade: { slot: 2, damage: 28, cooldown: 0.42, range: 22, arc: 1.9, knockback: 240 },
+  nano: { slot: 3, healPerSec: 30, range: 70, reviveMultiplier: 2 }, // heal beam; also speeds up revive
+} as const;
+export const GRENADE = { maxCharges: 2, rechargeTime: 7, speed: 230, fuse: 1.4, radius: 56, damage: 75 } as const;
+export const MELEE_QUICK = WEAPONS.blade; // F key always swings the blade
+
+// ---- vehicles ----
+export const VEHICLES = {
+  coupe: { seats: 2, maxHp: 170, radius: 11, length: 26, width: 13, accel: 260, maxSpeed: 250, reverse: 90, turn: 2.9, grip: 6.5, drag: 0.6, mass: 1 },
+  truck: { seats: 3, maxHp: 380, radius: 14, length: 34, width: 17, accel: 150, maxSpeed: 165, reverse: 60, turn: 1.9, grip: 8, drag: 0.7, mass: 2.4 },
+  bike: { seats: 1, maxHp: 80, radius: 7, length: 18, width: 7, accel: 340, maxSpeed: 300, reverse: 60, turn: 3.6, grip: 5, drag: 0.5, mass: 0.6 },
+} as const;
+export const VEHICLE_ENTER_RANGE = 24;
+export const VEHICLE_BURN_TIME = 3.2; // hp 0 -> burning -> explode
+export const VEHICLE_EXPLOSION = { radius: 64, damage: 70 } as const;
+export const WRECK_TIME = 25; // wreck stays then despawns
+export const VEHICLE_TARGET_COUNT = 14; // server tops vehicles back up to this
+export const VEHICLE_RESPAWN_INTERVAL = 8;
+
+// ---- explosions / destruction ----
+export const CHAIN_DELAY = 0.18; // seconds between an explosive prop being destroyed and its blast
+export const BUILDING_STAGES = 4; // 0 intact, 1 cracked, 2 burning, 3 rubble
+
+// ---- npc ----
+export const NPC = {
+  civ: { maxHp: 30, radius: 5, speed: 34, fleeSpeed: 78, count: 22 },
+  // nerfed twice after play tests: dmg 7 -> 4 -> 3, every 0.9 -> 1.7 s, bolt 240 -> 165, hp 45 -> 30, 5 -> 4 drones,
+  // aggro 150 -> 130 -> 110; plus (npc.ts) one drone attacking a player at a time and an 8 s chase limit
+  drone: { maxHp: 30, radius: 6, speed: 60, aggroRange: 110, fireInterval: 1.7, damage: 3, boltSpeed: 165, count: 4 },
+  enforcer: { maxHp: 140, radius: 8, speed: 52, aggroRange: 130, meleeRange: 16, damage: 18, cooldown: 1.1, count: 3 },
+} as const;
+
+export const PLAYER_COLORS = [0x22e6ff, 0xff3cac, 0xffd23f, 0x7dff6a, 0xb18cff] as const;
+
+// ---- pickups (found in the city, reset every round) ----
+export const SPECIALS = {
+  // 7 pellets in a fan: brutal up close
+  shotgun: { name: 'SCATTER', ammo: 8, pellets: 7, damage: 9, fireInterval: 0.75, spread: 0.32, speed: 380, range: 170 },
+  // bullet hose
+  smg: { name: 'BUZZSAW', ammo: 60, pellets: 1, damage: 6, fireInterval: 0.065, spread: 0.12, speed: 460, range: 250 },
+  // slow rocket that explodes on impact
+  rocket: { name: 'RPG-9', ammo: 4, pellets: 1, damage: 70, fireInterval: 1.1, spread: 0.0, speed: 250, range: 420, radius: 58 },
+} as const;
+export const POWERUP = {
+  maxStacks: 3,
+  dmgPerStack: 0.25, // +25% weapon damage per stack
+  speedPerStack: 0.12, // +12% move speed per stack
+  armorPerPickup: 25, // armour absorbs damage before hp
+  armorMax: 75,
+} as const;
+export const MED_HEAL = 40;
+export const PICKUP = {
+  radius: 16, // walk within this to pick up (was 12: dropped med kits felt unreachable)
+  weaponSpots: 6,
+  powerSpots: 6,
+  medSpots: 8,
+  weaponRespawn: 25, // seconds after taken
+  powerRespawn: 30,
+  medRespawn: 15,
+  droppedLife: 30, // dropped weapons / crate / robot drops vanish after this
+  crateDropChance: 0.5,
+  robotMedChance: 0.35,
+  coinLife: 45, // a coin pile stays this long
+} as const;
+export const MED_REVIVE_HP = 35; // a downed player who crawls onto a med kit gets up with this
+
+// ---- supply capsule: drops from the sky, everyone converges ----
+export const CAPSULE = {
+  first: 45, // seconds into a round for the first drop
+  interval: 60, // seconds between drops
+  warn: 6, // announced this long before it lands (beacon + growing shadow)
+  impactRadius: 44,
+  impactDamage: 45, // hurts whatever it lands on
+  rocketAmmo: 8, // contents: an RPG-9 loaded with 8 rockets (regular pickup: 4)
+  armor: 50, // + armour
+  dmgUp: 1, // + one damage stack
+  points: 25, // for opening it
+} as const;
+
+// ---- city disaster events (1-2 per round, never in the last minute) ----
+export const DISASTERS = {
+  blackout: { name: '정전', warn: 5, duration: 25 }, // screen dark, only nearby light, minimap off
+  strike: { name: '궤도 폭격', warn: 5, duration: 10, radius: 110 }, // zone on the leader, levelled at zero
+  rampage: { name: '로봇 폭주', warn: 5, duration: 20 }, // every hostile robot hunts the leader
+} as const;
+export const ROUND_DISASTERS = { min: 1, max: 2, earliest: 50, lastMinute: 60 } as const;
+
+// ---- explosion physics (thrown bodies and cars) ----
+export const THROW = {
+  playerBase: 180, // impulse (units/s) = (base + damage * perDamage) * falloff, capped
+  playerPerDamage: 3.2,
+  playerMax: 560,
+  playerAirMax: 0.75, // seconds airborne at most
+  vehicleBase: 120,
+  vehiclePerDamage: 2.6,
+  vehicleMax: 420,
+  vehicleAirMax: 0.7,
+  airDrag: 1.4, // velocity decay per second while airborne
+  wallBounce: 0.35, // speed kept off a wall
+  smashSpeed: 140, // airborne bodies faster than this smash props they hit
+  smashDamage: 60,
+} as const;

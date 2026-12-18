@@ -1,0 +1,521 @@
+// The one gameplay scene. Per frame (see contracts.ts): input -> net.setIntent; render state;
+// events -> views/fx/sfx/hud; destructible changes -> city; sync views; camera; fx/sfx/hud update.
+import Phaser from 'phaser';
+import { VEHICLES, WEAPONS } from '../../../shared/constants.ts';
+import type { CityMap } from '../../../shared/map.ts';
+import type { GameEvent } from '../../../shared/protocol.ts';
+import type { CreateFx, EventCtx, Fx, Hud, InputIntent, NetClient, RenderState, Sfx } from '../contracts.ts';
+import { createInput, type InputController } from '../input.ts';
+import { keyboardAim, useForSlot, type AimTarget } from '../aimAssist.ts';
+import { CityCollider } from '../../../shared/physics.ts';
+import { createCoach, type Coach } from '../ui/Coach.ts';
+import { createRoundHud, type RoundHud } from '../ui/RoundHud.ts';
+import { createKillCard, type KillCard } from '../ui/KillCard.ts';
+import { installGestureGuard, type GestureGuard } from '../gestureGuard.ts';
+import { Atmosphere } from '../render/Atmosphere.ts';
+import { CityView } from '../render/CityView.ts';
+import { EntityViews } from '../render/EntityViews.ts';
+import { PickupViews } from '../render/PickupViews.ts';
+import { EmoteViews } from '../render/EmoteViews.ts';
+
+export interface HookState {
+  rs: RenderState;
+  events: GameEvent[];
+  override: Partial<InputIntent> | null;
+  aimMode: 'mouse' | 'keyboard';
+  aimTarget: AimTarget | null;
+}
+
+export interface GameDeps {
+  net: NetClient;
+  createFx: CreateFx;
+  sfx: Sfx;
+  hud: Hud;
+  hook: HookState;
+}
+
+const EMPTY_RS: RenderState = { serverTime: 0, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [] };
+const SLOT_WEAPON = ['blaster', 'blaster', 'blade', 'nano'] as const;
+
+/** Wrap a module so one throwing method logs once instead of killing the render loop. */
+function guard<T extends object>(name: string, obj: T): T {
+  const reported = new Set<string>();
+  return new Proxy(obj, {
+    get(target, prop, recv) {
+      const v = Reflect.get(target, prop, recv);
+      if (typeof v !== 'function') return v;
+      return (...args: unknown[]) => {
+        try {
+          return (v as (...a: unknown[]) => unknown).apply(target, args);
+        } catch (err) {
+          const key = String(prop);
+          if (!reported.has(key)) {
+            reported.add(key);
+            console.error(`[${name}.${key}]`, err);
+          }
+          return undefined;
+        }
+      };
+    },
+  });
+}
+
+export class GameScene extends Phaser.Scene {
+  private deps!: GameDeps;
+  private net!: NetClient;
+  private fx!: Fx;
+  private sfx!: Sfx;
+  private hud!: Hud;
+  private city!: CityView;
+  private views!: EntityViews;
+  private pickupViews!: PickupViews;
+  private emoteViews!: EmoteViews;
+  private atmo!: Atmosphere;
+  private ctrl!: InputController;
+  private pendingReset: CityMap | null = null;
+  private anchor: { x: number; y: number } | null = null;
+  private camX = 0;
+  private camY = 0;
+  private zoom = 2;
+  private camInit = false;
+  private lastShot = 0;
+  private lastSwing = 0;
+  private prevFire = false;
+  private localAmmo = 0;
+  private seenAmmo = -1;
+  private names = new Map<number, string>();
+  private ctx!: EventCtx;
+  private collider!: CityCollider;
+  private reticle!: Phaser.GameObjects.Graphics;
+  private coach!: Coach;
+  private roundHud!: RoundHud;
+  private killCard!: KillCard;
+  private slowMo = false;
+  private guardG!: GestureGuard;
+  private bountyG!: Phaser.GameObjects.Graphics;
+  private blackout!: Phaser.GameObjects.Image;
+  private zoneG!: Phaser.GameObjects.Graphics;
+  private zoneText!: Phaser.GameObjects.Text;
+  private bountyTag!: Phaser.GameObjects.Text;
+
+  constructor() {
+    super('game');
+  }
+
+  init(data: GameDeps) {
+    this.deps = data;
+  }
+
+  create() {
+    const { net, createFx, sfx, hud } = this.deps;
+    this.net = net;
+    this.sfx = guard('sfx', sfx);
+    this.hud = guard('hud', hud);
+    this.cameras.main.setBackgroundColor('#07060d');
+    this.city = new CityView(this, null);
+    this.fx = guard('fx', createFx(this));
+    this.city.setFx(this.fx);
+    this.views = new EntityViews(this, this.city);
+    this.views.myId = net.myId;
+    this.pickupViews = new PickupViews(this);
+    this.emoteViews = new EmoteViews(this);
+    this.views.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
+    this.atmo = new Atmosphere(this);
+    this.ctrl = createInput(this, () => this.anchor);
+    this.city.build(net.map, net.destr);
+    this.hud.setMapReset(net.map);
+    this.makeCollider();
+    this.reticle = this.add.graphics().setDepth(3900);
+    const uiRoot = document.getElementById('ui') ?? document.body;
+    this.coach = guard('coach', createCoach(uiRoot, net));
+    this.roundHud = guard('roundHud', createRoundHud(uiRoot, net));
+    this.killCard = guard('killCard', createKillCard(uiRoot));
+    this.guardG = installGestureGuard(() => {
+      const t = document.createElement('div');
+      t.className = 'rh-toast warn';
+      t.textContent = '뒤로 가기를 막았다 — 나가려면 Esc → 나가기';
+      (document.querySelector('.rhud') ?? uiRoot).appendChild(t);
+      setTimeout(() => t.remove(), 2600);
+    });
+    (window as unknown as { __cwAllowLeave?: () => void }).__cwAllowLeave = () => this.guardG.allowLeave();
+    this.bountyG = this.add.graphics().setDepth(3950);
+    // blackout: darkness with a small light around the player; above the world (depth = y), below fx
+    if (!this.textures.exists('cw_blackout')) {
+      const S = 1800;
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      const c2 = cv.getContext('2d')!;
+      const grad = c2.createRadialGradient(S / 2, S / 2, 22, S / 2, S / 2, 105);
+      grad.addColorStop(0, 'rgba(2,2,8,0)');
+      grad.addColorStop(1, 'rgba(2,2,8,0.97)');
+      c2.fillStyle = grad;
+      c2.fillRect(0, 0, S, S);
+      this.textures.addCanvas('cw_blackout', cv);
+    }
+    this.blackout = this.add.image(0, 0, 'cw_blackout').setDepth(3000).setAlpha(0).setVisible(false);
+    this.zoneG = this.add.graphics().setDepth(3940);
+    this.zoneText = this.add
+      .text(0, 0, '', { fontFamily: 'Galmuri11, monospace', fontSize: '16px', color: '#ffffff', stroke: '#ff3b4e', strokeThickness: 3 })
+      .setOrigin(0.5)
+      .setResolution(4)
+      .setDepth(3941)
+      .setVisible(false);
+    this.bountyTag = this.add
+      .text(0, 0, '현상금', { fontFamily: 'Galmuri9, monospace', fontSize: '10px', color: '#ffffff', backgroundColor: '#ff3b4e', padding: { x: 3, y: 1 } })
+      .setOrigin(0.5, 1)
+      .setResolution(4)
+      .setDepth(3951)
+      .setVisible(false);
+    net.onMapReset((map) => {
+      this.pendingReset = map;
+    });
+    net.onDisconnect((reason) => this.hud.showDisconnected(reason));
+    this.ctx = this.makeCtx();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.ctrl.destroy();
+      this.coach.destroy();
+      this.roundHud.destroy();
+      this.killCard.destroy();
+      this.guardG.destroy();
+    });
+  }
+
+  private project = (x: number, y: number) => {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const sx = (x - v.x) * cam.zoom;
+    const sy = (y - v.y) * cam.zoom;
+    if (sx < -40 || sy < -40 || sx > cam.width + 40 || sy > cam.height + 40) return null;
+    return { x: sx, y: sy };
+  };
+
+  /** World -> screen without culling (for edge arrows). */
+  private projectRaw = (x: number, y: number) => {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    return { x: (x - v.x) * cam.zoom, y: (y - v.y) * cam.zoom, w: cam.width, h: cam.height };
+  };
+
+  /** City disasters: blackout darkness around the player, orbital strike zone with its countdown. */
+  private drawDisaster(rs: RenderState, time: number, delta: number) {
+    const d = this.net.roundInfo?.disaster ?? null;
+    const dark = d?.kind === 'blackout' && d.phase === 'active';
+    const a = this.blackout.alpha + ((dark ? 1 : 0) - this.blackout.alpha) * Math.min(1, delta / 400);
+    this.blackout.setAlpha(a).setVisible(a > 0.01);
+    const me = rs.me;
+    if (me) this.blackout.setPosition(me.x, me.y);
+    const g = this.zoneG;
+    g.clear();
+    if (!d || d.kind !== 'strike' || d.r <= 0) {
+      this.zoneText.setVisible(false);
+      return;
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(time / 120);
+    g.fillStyle(0xff3b4e, 0.1 + pulse * 0.1);
+    g.fillCircle(d.x, d.y, d.r);
+    g.lineStyle(2, 0xff3b4e, 0.9);
+    g.strokeCircle(d.x, d.y, d.r);
+    g.lineStyle(1, 0xffffff, 0.5);
+    g.strokeCircle(d.x, d.y, d.r * (1 - ((time / 1000) % 1)));
+    const left = d.phase === 'warn' ? d.left + 10 : d.left;
+    this.zoneText.setPosition(d.x, d.y).setText(`궤도 폭격 ${Math.ceil(left)}`).setVisible(true);
+  }
+
+  /** Red target ring + tag on the bounty holder, visible to everyone. */
+  private drawBounty(rs: RenderState, time: number) {
+    const g = this.bountyG;
+    g.clear();
+    const info = this.net.roundInfo;
+    const p = info && info.phase === 'play' && info.leader ? rs.players.find((q) => q.id === info.leader) : undefined;
+    if (!p || p.life === 'dead') {
+      this.bountyTag.setVisible(false);
+      return;
+    }
+    let x = p.x;
+    let y = p.y;
+    if (p.vehicle) {
+      const v = rs.vehicles.find((q) => q.id === p.vehicle);
+      if (v) {
+        x = v.x;
+        y = v.y;
+      }
+    }
+    const r = 13 + Math.sin(time / 160) * 1.5;
+    g.lineStyle(1.5, 0xff3b4e, 0.95);
+    for (let k = 0; k < 4; k++) {
+      const a0 = time / 500 + k * (Math.PI / 2);
+      g.beginPath();
+      g.arc(x, y, r, a0, a0 + 0.9);
+      g.strokePath();
+    }
+    g.lineStyle(1, 0xff3b4e, 0.35);
+    g.strokeCircle(x, y, r + 4);
+    this.bountyTag.setPosition(Math.round(x), Math.round(y - 22)).setVisible(true);
+  }
+
+  /** Recent velocity of players / robots (from rendered positions) for aim-assist lead. */
+  private lastPos = new Map<string | number, { x: number; y: number; t: number; vx: number; vy: number }>();
+  private trackVelocities(rs: RenderState, now: number) {
+    const upd = (id: string | number, x: number, y: number) => {
+      const o = this.lastPos.get(id);
+      if (o && now - o.t > 30) {
+        const dt = (now - o.t) / 1000;
+        const k = 0.5; // smooth
+        o.vx = o.vx * (1 - k) + ((x - o.x) / dt) * k;
+        o.vy = o.vy * (1 - k) + ((y - o.y) / dt) * k;
+        o.x = x;
+        o.y = y;
+        o.t = now;
+      } else if (!o) this.lastPos.set(id, { x, y, t: now, vx: 0, vy: 0 });
+    };
+    for (const p of rs.players) upd(p.id, p.x, p.y);
+    for (const n of rs.npcs) upd(n.id, n.x, n.y);
+    if (this.lastPos.size > 200) this.lastPos.clear();
+  }
+  private velOf = (id: string | number) => {
+    const o = this.lastPos.get(id);
+    return o ? { vx: o.vx, vy: o.vy } : null;
+  };
+
+  private makeCollider() {
+    this.collider = new CityCollider(this.net.map);
+    this.collider.hpOf = (id) => this.net.destr.get(id) ?? 1;
+  }
+
+  /** Keyboard aiming: face the movement direction, lean onto the best target for what is being used. */
+  private applyKeyboardAim(intent: InputIntent, rs: RenderState): AimTarget | null {
+    const me = rs.me;
+    if (!me || me.life === 'dead') return null;
+    const use = intent.grenade ? 'grenade' : intent.melee ? 'blade' : useForSlot(intent.slot);
+    // a passenger is a gunner: auto-aim all around the car
+    const gunner = me.vehicle !== 0 && me.seat > 0;
+    const res = keyboardAim(me, this.ctrl.facing, use, rs.players, rs.npcs, this.collider, gunner, this.velOf);
+    const acting = intent.fire || intent.grenade || intent.melee;
+    intent.aim = acting ? res.aim : this.ctrl.facing;
+    return res.target;
+  }
+
+  private drawReticle(me: RenderState['me'], target: AimTarget | null, slot: number, time: number) {
+    const g = this.reticle;
+    g.clear();
+    if (!me || me.life !== 'alive' || this.ctrl.aimMode !== 'keyboard') return;
+    const heal = slot === 3;
+    const col = heal ? 0x7dff6a : 0xff3cac;
+    if (me.vehicle === 0 || me.seat > 0) {
+      // facing pointer: a small chevron in front of the player
+      const a = this.ctrl.facing;
+      const fx = me.x + Math.cos(a) * 15;
+      const fy = me.y + Math.sin(a) * 15;
+      g.fillStyle(0x22e6ff, 0.75);
+      g.fillTriangle(fx + Math.cos(a) * 4, fy + Math.sin(a) * 4, fx + Math.cos(a + 2.4) * 3, fy + Math.sin(a + 2.4) * 3, fx + Math.cos(a - 2.4) * 3, fy + Math.sin(a - 2.4) * 3);
+    }
+    if (!target) return;
+    const r = 9 + Math.sin(time / 120) * 1.5;
+    g.lineStyle(1.5, col, 0.95);
+    g.strokeCircle(target.x, target.y, r);
+    for (let k = 0; k < 4; k++) {
+      const a = k * (Math.PI / 2) + time / 600;
+      g.lineBetween(target.x + Math.cos(a) * (r - 3), target.y + Math.sin(a) * (r - 3), target.x + Math.cos(a) * (r + 3), target.y + Math.sin(a) * (r + 3));
+    }
+  }
+
+  private makeCtx(): EventCtx {
+    const self = this;
+    return {
+      get myId() {
+        return self.net.myId;
+      },
+      get map() {
+        return self.net.map;
+      },
+      get rs() {
+        return self.deps.hook.rs;
+      },
+      camera: this.cameras.main,
+      posOf(actor) {
+        const rs = self.deps.hook.rs;
+        if (typeof actor === 'string') {
+          if (!actor) return null;
+          const p = rs.players.find((q) => q.id === actor);
+          return p ? { x: p.x, y: p.y } : null;
+        }
+        const v = rs.vehicles.find((q) => q.id === actor) ?? rs.npcs.find((q) => q.id === actor);
+        return v ? { x: v.x, y: v.y } : null;
+      },
+      nameOf(actor) {
+        const rs = self.deps.hook.rs;
+        if (typeof actor === 'string') {
+          if (!actor) return '도시';
+          return rs.players.find((q) => q.id === actor)?.name ?? actor;
+        }
+        return self.names.get(actor) ?? '도시';
+      },
+    };
+  }
+
+  private rebuild(map: CityMap) {
+    this.fx.clearAll();
+    this.views.clear();
+    this.pickupViews.clear();
+    this.emoteViews.clear();
+    this.city.build(map, this.net.destr);
+    this.hud.setMapReset(map);
+    this.makeCollider();
+    this.camInit = false;
+  }
+
+  update(time: number, delta: number) {
+    const net = this.net;
+    const hook = this.deps.hook;
+    if (this.pendingReset) {
+      const m = this.pendingReset;
+      this.pendingReset = null;
+      this.rebuild(m);
+    }
+
+    // 1. input (aim needs the latest render state for keyboard aim assist)
+    const now = performance.now();
+    const rsPrev = hook.rs;
+    let intent = this.ctrl.read();
+    let target: AimTarget | null = null;
+    if (this.ctrl.aimMode === 'keyboard') target = this.applyKeyboardAim(intent, rsPrev);
+    hook.aimMode = this.ctrl.aimMode;
+    hook.aimTarget = target;
+    if (hook.override) intent = { ...intent, ...hook.override };
+    net.setIntent(intent);
+
+    // 2. render state
+    const rs = net.getRenderState(now) ?? EMPTY_RS;
+    hook.rs = rs;
+    this.trackVelocities(rs, now);
+    const me = rs.me;
+    let focus: { x: number; y: number } | null = null;
+    let speedF = 0;
+    let vel = { x: 0, y: 0 };
+    if (me) {
+      focus = { x: me.x, y: me.y };
+      if (me.vehicle) {
+        const v = rs.vehicles.find((q) => q.id === me.vehicle);
+        if (v) {
+          focus = { x: v.x, y: v.y };
+          vel = { x: v.vx, y: v.vy };
+          speedF = Math.min(1, Math.hypot(v.vx, v.vy) / VEHICLES[v.kind].maxSpeed);
+        }
+      }
+    }
+    this.anchor = me ? { x: me.x, y: me.y } : null;
+    for (const v of rs.vehicles) this.names.set(v.id, v.kind);
+    for (const n of rs.npcs) this.names.set(n.id, n.kind === 'civ' ? '시민봇' : n.kind === 'drone' ? 'DRONE' : 'ENFORCER');
+
+    // instant local feedback
+    if (me && me.life === 'alive' && me.vehicle === 0) this.localFeedback(intent, me.x, me.y, me.aim, me.ammo, me.reloadT, now);
+    this.prevFire = intent.fire;
+
+    // 3. events
+    const evs = net.drainEvents();
+    for (const ev of evs) {
+      hook.events.push(ev);
+      if (ev.t !== 'mapReset') this.views.onEvent(ev);
+      this.fx.onEvent(ev, this.ctx);
+      this.sfx.onEvent(ev, this.ctx);
+      this.hud.onEvent(ev, this.ctx);
+      this.coach.onEvent(ev);
+      this.roundHud.onEvent(ev);
+      this.emoteViews.onEvent(ev);
+      this.killCard.onEvent(ev, this.ctx);
+    }
+    if (hook.events.length > 2000) hook.events.splice(0, hook.events.length - 2000);
+
+    // 4. destructibles
+    for (const [id, hp] of net.drainDestrChanges()) this.city.applyDestr(id, hp);
+
+    // kill card: pan + zoom toward my killer and slow the visuals for a moment (cosmetic only)
+    const slow = this.killCard.active(now);
+    if (slow !== this.slowMo) {
+      this.slowMo = slow;
+      this.tweens.timeScale = slow ? 0.35 : 1;
+      this.time.timeScale = slow ? 0.35 : 1;
+    }
+    focus = this.killCard.focus(now) ?? focus;
+    if (slow) vel = { x: 0, y: 0 };
+
+    // 5. views + camera
+    this.views.sync(rs, delta, time);
+    this.pickupViews.sync(rs.pickups ?? [], time);
+    this.emoteViews.sync(rs, time);
+    this.updateCamera(focus, vel, speedF, delta);
+    this.city.update(time, delta, this.cameras.main, focus);
+
+    this.fx.update(slow ? delta * 0.35 : delta, rs);
+    this.sfx.update(rs, this.ctx);
+    this.hud.update(rs, this.ctx);
+    this.drawReticle(me, target, intent.slot, time);
+    this.coach.update(rs, intent, this.ctrl.aimMode, now, this.project);
+    this.roundHud.update(rs, now, this.projectRaw);
+    this.drawBounty(rs, time);
+    this.drawDisaster(rs, time, delta);
+    this.atmo.update(this.cameras.main, delta, time);
+  }
+
+  private localFeedback(intent: InputIntent, x: number, y: number, aim: number, ammo: number, reloadT: number, now: number) {
+    if (ammo !== this.seenAmmo) {
+      this.seenAmmo = ammo;
+      this.localAmmo = ammo;
+    }
+    const weapon = SLOT_WEAPON[intent.slot] ?? 'blaster';
+    const cos = Math.cos(aim);
+    const sin = Math.sin(aim);
+    if (intent.fire && weapon === 'blaster' && this.localAmmo > 0 && reloadT <= 0 && now - this.lastShot >= WEAPONS.blaster.fireInterval * 1000) {
+      this.lastShot = now;
+      this.localAmmo--;
+      this.fx.localMuzzle(x + cos * 13, y + sin * 13, aim);
+      this.sfx.localShot();
+    }
+    const swing = intent.melee || (intent.fire && !this.prevFire && weapon === 'blade') || (intent.fire && weapon === 'blade');
+    if (swing && now - this.lastSwing >= WEAPONS.blade.cooldown * 1000) {
+      this.lastSwing = now;
+      this.fx.localSwing(x + cos * 8, y + sin * 8, aim);
+      this.sfx.localSwing();
+      this.views.localSwing();
+    }
+  }
+
+  private updateCamera(focus: { x: number; y: number } | null, vel: { x: number; y: number }, speedF: number, dtMs: number) {
+    const cam = this.cameras.main;
+    const map = this.net.map;
+    const dt = Math.min(0.1, dtMs / 1000);
+    const base = Math.max(1, Math.sqrt((cam.width * cam.height) / (640 * 360)));
+    const targetZoom = base * (1 - 0.22 * speedF) * (this.slowMo ? 1.35 : 1);
+    if (!this.camInit) this.zoom = targetZoom;
+    this.zoom += (targetZoom - this.zoom) * Math.min(1, dt * 2.5);
+    cam.setZoom(this.zoom);
+    cam.setBounds(-40, -110, map.width + 80, map.height + 150);
+
+    const f = focus ?? { x: map.width / 2, y: map.height / 2 };
+    const ptr = this.input.activePointer;
+    let lx = (ptr.x - cam.width / 2) / this.zoom;
+    let ly = (ptr.y - cam.height / 2) / this.zoom;
+    if (this.ctrl.aimMode === 'keyboard') {
+      // no pointer to look toward: look a little ahead of where the player faces
+      lx = Math.cos(this.ctrl.facing) * 120;
+      ly = Math.sin(this.ctrl.facing) * 120;
+    }
+    const ll = Math.hypot(lx, ly);
+    const maxLook = 260;
+    if (ll > maxLook) {
+      lx = (lx / ll) * maxLook;
+      ly = (ly / ll) * maxLook;
+    }
+    const tx = f.x + lx * 0.22 + vel.x * 0.32;
+    const ty = f.y + ly * 0.22 + vel.y * 0.32;
+    if (!this.camInit) {
+      this.camX = tx;
+      this.camY = ty;
+      this.camInit = true;
+    }
+    const k = Math.min(1, dt * 7);
+    this.camX += (tx - this.camX) * k;
+    this.camY += (ty - this.camY) * k;
+    cam.centerOn(this.camX, this.camY);
+  }
+}
