@@ -915,8 +915,17 @@ function SeatStrip({ room, send, receivedAt, order }: { room: RoomView; send: (m
   const now = useNow(ticking);
   // Listed in play order: the order the room drew for this game, or the game's own (Dalmuti's ranks).
   const seats = order.map((i) => room.seats[i]).filter((s): s is SeatView => !!s);
+  // On a phone the strip is one scrolling row: keep the seat the game waits for in view (nothing scrolls on a rail).
+  const strip = useRef<HTMLOListElement>(null);
+  const waitingOn = seats.find((s) => s.pending)?.seat;
+  useEffect(() => {
+    const row = strip.current;
+    const li = row?.querySelector<HTMLElement>('.seat.pending');
+    if (!row || !li || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft += li.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - li.offsetWidth) / 2;
+  }, [waitingOn]);
   return (
-    <ol className="seat-strip" data-testid="seat-strip" aria-label={t('order.title')}>
+    <ol className="seat-strip" data-testid="seat-strip" aria-label={t('order.title')} ref={strip}>
       {seats.map((s) => {
         const left = s.msLeft === null ? null : Math.max(0, Math.ceil((s.msLeft - (now - receivedAt)) / 1000));
         const away = s.kind === 'human' && !s.connected;
