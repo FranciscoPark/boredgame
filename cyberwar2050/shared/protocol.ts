@@ -23,6 +23,7 @@ import type {
   VehicleKind,
   VehicleState,
   WeaponId,
+  WeatherKind,
 } from './types.ts';
 
 // ---------------- client -> server ----------------
@@ -61,6 +62,8 @@ export type DebugMsg = { type: 'debug' } & (
   | { op: 'roundTime'; seconds: number } // set the seconds left in the current round phase
   | { op: 'disaster'; kind: DisasterKind } // start a city event's warning now
   | { op: 'spawnHeli'; x?: number; y?: number } // a fresh claw helicopter (replaces the current one)
+  | { op: 'weather'; kind: WeatherKind } // force this round's weather (tests)
+  | { op: 'lightning'; x: number; y: number } // strike at a spot now (after the usual telegraph)
 );
 
 export type ClientMsg = HelloMsg | InputMsg | CmdMsg | PingMsg | DebugMsg;
@@ -122,7 +125,7 @@ export type ServerMsg = WelcomeMsg | MapResetMsg | SnapshotMsg | ErrorMsg | Pong
 // `by` is who caused it (player id, npc/vehicle entity id, or '' for the world).
 
 export type Actor = PlayerId | EntityId | '';
-export type DamageCause = 'blaster' | 'blade' | 'grenade' | 'explosion' | 'vehicle' | 'npc' | 'bleed' | 'debug' | 'shotgun' | 'smg' | 'rocket' | 'zone' | 'drop';
+export type DamageCause = 'blaster' | 'blade' | 'grenade' | 'explosion' | 'vehicle' | 'npc' | 'bleed' | 'debug' | 'shotgun' | 'smg' | 'rocket' | 'zone' | 'lightning' | 'slip' | 'drop';
 export type TargetKind = 'player' | 'npc' | 'vehicle' | 'prop' | 'building';
 
 export type GameEvent =
@@ -155,6 +158,8 @@ export type GameEvent =
   | { t: 'score'; id: PlayerId; pts: number; reason: ScoreReason; x: number; y: number }
   | { t: 'bounty'; id: PlayerId | ''; prev: PlayerId | '' } // new bounty holder ('' = nobody)
   | { t: 'zone'; phase: 'warn' | 'start'; x: number; y: number; r: number; final: number; in: number } // shrinking safe zone (in = s until it starts)
+  | { t: 'misfire'; by: PlayerId; x: number; y: number; a: number } // a wet gun clicked instead of firing
+  | { t: 'lightning'; phase: 'warn' | 'strike'; x: number; y: number; target: 'lamp' | 'vehicle' | 'player' | 'ground' | 'heli' }
   | { t: 'leadChange'; id: PlayerId; prev: PlayerId } // the crown changed hands (announced; quiet window against ping-pong)
   | { t: 'roundEnd'; no: number; results: RoundResult[]; awards: RoundAward[]; next: number; match?: MatchInfo } // next = seconds to the next round
   | { t: 'matchEnd'; standings: MatchStanding[]; rounds: { round: number; id: PlayerId; name: string; score: number }[]; awards: RoundAward[]; winner: PlayerId; last: PlayerId; next: number }

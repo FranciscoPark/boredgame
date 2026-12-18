@@ -238,3 +238,33 @@ export const HELI = {
 
 /** Speed factor while carrying (1 = empty). */
 export const HELI_LOAD: Record<string, number> = { truck: 0.5, coupe: 0.7, bike: 0.85, player: 0.85, civ: 0.9, drone: 0.9, enforcer: 0.75, prop: 0.9 };
+
+// ---- weather (server/sim/weather.ts): one condition per round, clear most common ----
+export const WEATHER = {
+  odds: { clear: 40, rain: 20, snow: 15, fog: 15, storm: 10 }, // % per round
+  label: { clear: '맑음', rain: '비', snow: '눈', fog: '안개', storm: '뇌우' },
+  icon: { clear: '☾', rain: '☂', snow: '❄', fog: '≋', storm: '⚡' },
+  // rain: guns (blaster, shotgun, SMG) misfire with a click; rockets, blades, grenades unaffected.
+  // A misfire costs the shot's time but no ammo, so wet guns keep ~75% of their damage per second.
+  rain: { misfire: 0.25, footGrip: 1, vehicleGrip: 0.72 },
+  storm: {
+    misfire: 0.3,
+    footGrip: 1,
+    vehicleGrip: 0.68,
+    every: [6, 11] as const, // s between lightning strikes
+    warn: 1.3, // s of telegraph at the spot before the bolt
+    radius: 40, // strike radius (players / props)
+    damage: 45, // to a player at the spot (stunned: knocked off their feet briefly)
+    stun: 0.45, // s airborne
+    vehicleDamage: 140, // usually sets a car burning
+    heliWeight: 10, // the claw helicopter is the tallest metal thing around (a lamp is 1, a car 3)
+    heliDamage: 60, // of its 90 hp: a second strike (or a few bolts) brings it down
+    lightsOut: 20, // s nearby street lights stay dark
+    lightsRadius: 170,
+    nearPlayers: 520, // strikes happen within this distance of some living player
+  },
+  // snow: slippery ground that gets worse as it piles up over the round
+  snow: { footGripStart: 0.42, footGripEnd: 0.2, vehicleGripStart: 0.5, vehicleGripEnd: 0.28, fullAfter: 200, impactSpeed: 120, impactDamage: 0.3 },
+  // fog: other players and robots further than `visible` are not drawn, not on the minimap, no edge arrows
+  fog: { visible: 175 },
+} as const;

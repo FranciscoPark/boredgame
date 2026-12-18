@@ -72,6 +72,27 @@ export class CityView {
   private gen = 0;
   /** Vault building ids with a player inside (set by GameScene every frame). */
   occupiedVaults = new Set<number>();
+  /** Thunderstorm: street lights knocked out by lightning, prop id -> time (ms) they come back. */
+  private outUntil = new Map<number, number>();
+
+  /** Lightning: lamps / neon props within r go dark for `ms`. */
+  lightsOut(x: number, y: number, r: number, ms: number, nowMs: number) {
+    for (const v of this.props.values()) {
+      if (!v.lights.length || Math.hypot(v.p.x - x, v.p.y - y) > r) continue;
+      if (!this.outUntil.has(v.p.id)) for (const l of v.lights) l.setData('a0', l.alpha).setAlpha(0.03);
+      this.outUntil.set(v.p.id, nowMs + ms);
+    }
+  }
+
+  /** True once a prop is destroyed. */
+  destroyedProp(id: number): boolean {
+    return this.props.get(id)?.destroyed ?? false;
+  }
+
+  /** True while a prop's lights are knocked out. */
+  isLightOut(id: number): boolean {
+    return this.outUntil.has(id);
+  }
   /** Buildings not drawn yet: drawing ~140 building textures at once froze a frame for ~2 s on every
    * map reset, so they are drawn nearest-first within a small time budget per frame. */
   private pending: Building[] = [];
@@ -140,6 +161,7 @@ export class CityView {
 
   clear() {
     this.stageQ.clear();
+    this.outUntil.clear();
     this.pending = [];
     this.pendingDestr = null;
     for (const v of this.buildings.values()) this.destroyBuildingObjs(v);
@@ -483,6 +505,12 @@ export class CityView {
       }
     }
 
+    for (const [id, until] of this.outUntil) {
+      if (timeMs < until) continue;
+      this.outUntil.delete(id);
+      const v = this.props.get(id);
+      if (v) for (const l of v.lights) l.setAlpha((l.getData('a0') as number | undefined) ?? 0.5);
+    }
     for (const v of this.props.values()) {
       const p = v.p;
       const vis = p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1;
@@ -490,7 +518,7 @@ export class CityView {
         v.img.setVisible(vis);
         if (!v.destroyed) v.lights.forEach((l) => l.setVisible(vis));
       }
-      if (vis && v.flicker && !v.destroyed) {
+      if (vis && v.flicker && !v.destroyed && !this.outUntil.has(p.id)) {
         const on = Math.sin(t * 13 + p.id) + Math.sin(t * 3.7 + p.id * 2) > -1.2;
         v.lights.forEach((l, i) => l.setAlpha(on ? (i === 0 ? 0.42 : 0.85) : 0.05));
       }

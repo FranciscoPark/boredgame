@@ -1,10 +1,20 @@
 // Round UI (DOM): timer + live ranking, score popups, bounty banner / edge arrow, results screen.
-import { PLAYER_COLORS } from '../../../shared/constants.ts';
+import { PLAYER_COLORS, WEATHER } from '../../../shared/constants.ts';
+import type { WeatherKind } from '../../../shared/types.ts';
+
+const WX_TIP: Record<WeatherKind, string> = {
+  clear: '맑음: 특별한 효과 없음',
+  rain: `비: 총(블래스터·산탄·기관단총)이 ${Math.round(WEATHER.rain.misfire * 100)}% 확률로 불발 · 칼, 차, 수류탄, RPG가 유리 · 차가 조금 미끄럽다`,
+  snow: '눈: 땅이 미끄럽다(쌓일수록 더) · 빨리 달리다 벽에 부딪히면 아프다 · 차는 크게 미끄러지고 잘 안 선다',
+  fog: '안개: 가까이 와야 보인다 · 먼 적은 지도와 화살표에도 안 나온다 · 매복의 기회',
+  storm: `뇌우: 번개가 가로등, 차, 탁 트인 곳의 사람을 노린다 · 번쩍이는 곳에서 피하라 · 금고 건물 안은 안전 · 총 ${Math.round(WEATHER.storm.misfire * 100)}% 불발`,
+};
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { MatchInfo, RoundAward, RoundResult, ScoreReason } from '../../../shared/types.ts';
 import type { NetClient, RenderState } from '../contracts.ts';
 import './round.css';
 import './match.css';
+import './weather.css';
 
 export type ProjectRaw = (x: number, y: number) => { x: number; y: number; w: number; h: number };
 
@@ -74,7 +84,11 @@ function el(tag: string, cls: string, parent: HTMLElement, html = ''): HTMLEleme
 export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
   const wrap = el('div', 'rhud', root);
   const panel = el('div', 'rh-panel', wrap);
-  panel.innerHTML = `<div class="rh-clock"><span class="rh-no"></span><span class="rh-time"></span></div><div class="rh-rank"></div>`;
+  panel.innerHTML = `<div class="rh-clock"><span class="rh-no"></span><span class="rh-time"></span><span class="rh-wx"></span></div><div class="rh-rank"></div>`;
+  const rhWx = panel.querySelector('.rh-wx') as HTMLElement;
+  let lastWx = '';
+  let lastWxKind = '';
+  let lastWxRound = -1;
   panel.title = '라운드 동안 점수 1등이 우승. 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수 · 마지막 1분은 2배. 1등은 현상금 표적.';
   const rhNo = panel.querySelector('.rh-no') as HTMLElement;
   const rhTime = panel.querySelector('.rh-time') as HTMLElement;
@@ -256,6 +270,23 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
       rhTime.textContent = info.phase === 'results' ? '결과 발표' : mmss(info.left);
       panel.classList.toggle('hurry', info.phase === 'play' && info.left <= 30);
       panel.classList.toggle('double', info.phase === 'play' && !!info.double);
+    }
+    // weather: an icon by the clock, a banner when a round brings new weather
+    {
+      const w = info.weather;
+      const kind = w?.kind ?? 'clear';
+      const chip = `${WEATHER.icon[kind]} ${WEATHER.label[kind]}${w && w.misfire > 0 ? ` · 총 불발 ${Math.round(w.misfire * 100)}%` : ''}${kind === 'snow' && w ? ` · 눈 ${Math.round(w.snow * 100)}%` : ''}`;
+      if (chip !== lastWx) {
+        lastWx = chip;
+        rhWx.textContent = chip;
+        rhWx.className = `rh-wx wx-${kind}`;
+        rhWx.title = WX_TIP[kind];
+      }
+      if ((kind !== lastWxKind || info.no !== lastWxRound) && info.phase === 'play') {
+        if (kind !== 'clear') toast(`<b>${WEATHER.icon[kind]} ${WEATHER.label[kind]}</b> · ${WX_TIP[kind]}`, `wx wx-${kind}`);
+        lastWxKind = kind;
+        lastWxRound = info.no;
+      }
     }
     // ranking
     const sorted = [...rs.players].sort((a, b) => b.score - a.score);

@@ -297,7 +297,8 @@ class Client implements NetClient {
     } else if (me.vehicle !== 0) {
       const v = s.vehicles.find((x) => x.id === me.vehicle);
       if (me.seat === 0 && v && v.cond !== 'wreck') {
-        const vm: VehicleMotion = { kind: v.kind, x: v.x, y: v.y, angle: v.angle, vx: v.vx, vy: v.vy, steer: v.steer, skid: v.skid, air: v.air ?? 0, spin: v.spin ?? 0 };
+        // weather grip: the exact value the server steps with (RoundInfo.weather)
+        const vm: VehicleMotion = { kind: v.kind, x: v.x, y: v.y, angle: v.angle, vx: v.vx, vy: v.vy, steer: v.steer, skid: v.skid, air: v.air ?? 0, spin: v.spin ?? 0, grip: this.roundInfo?.weather?.vgrip ?? 1 };
         for (const f of this.pending) stepVehicleMotion(vm, controlsFromInput(f), TICK_DT, this.collider);
         this.pred = { mode: 'vehicle', v: vm, vid: v.id };
       } else {
@@ -314,6 +315,7 @@ class Client implements NetClient {
         regenWait: h?.regenWait ?? 0,
         speedMul: speedMulOf(me.speedUp ?? 0, me.rampage ?? 0),
         air: me.air ?? 0,
+        grip: this.roundInfo?.weather?.grip ?? 1,
       };
       const downed = me.life === 'downed';
       for (const f of this.pending) stepCharacter(m, f, TICK_DT, this.collider, downed);
@@ -374,6 +376,7 @@ class Client implements NetClient {
     if (pose) this.prevPos = pose;
     const p = this.pred;
     if (p.mode === 'foot') {
+      p.m.grip = this.roundInfo?.weather?.grip ?? 1;
       stepCharacter(p.m, f, TICK_DT, this.collider, p.downed);
       this.history.set(f.seq, { ...p.m });
       if (this.history.size > MAX_PENDING * 2) {
@@ -381,6 +384,7 @@ class Client implements NetClient {
         if (first !== undefined) this.history.delete(first);
       }
     } else if (p.mode === 'vehicle') {
+      p.v.grip = this.roundInfo?.weather?.vgrip ?? 1;
       stepVehicleMotion(p.v, controlsFromInput(f), TICK_DT, this.collider);
     } else if (p.mode === 'heli') {
       stepHeliMotion(p.h, f, TICK_DT, this.map.width, this.map.height);

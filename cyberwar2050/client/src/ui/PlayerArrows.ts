@@ -5,6 +5,7 @@ import { PLAYER_COLORS } from '../../../shared/constants.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { NetClient, RenderState } from '../contracts.ts';
 import './arrows.css';
+import { fogHidden } from '../weatherState.ts';
 
 export type ProjectRaw = (x: number, y: number) => { x: number; y: number; w: number; h: number };
 
@@ -40,7 +41,7 @@ export function createPlayerArrows(root: HTMLElement, net: NetClient): PlayerArr
       current = [];
       if (me && !blackout) {
         for (const p of rs.players) {
-          if (p.id === me.id || p.life === 'dead') continue;
+          if (p.id === me.id || p.life === 'dead' || fogHidden(p.x, p.y)) continue;
           const s = project(p.x, p.y);
           const margin = 20;
           if (s.x > margin && s.y > margin && s.x < s.w - margin && s.y < s.h - margin) continue; // on screen

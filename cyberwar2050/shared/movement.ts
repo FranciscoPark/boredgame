@@ -36,6 +36,10 @@ export interface CharacterMotion {
   dodgeDy: number;
   /** Seconds until stamina starts regenerating again (optional; undefined = 0). */
   regenWait?: number;
+  /** Ground grip from the weather (1 = dry, snow < 1: slow to speed up, turn and stop). */
+  grip?: number;
+  /** Output: speed lost into a wall this tick (snow: sliding into things hurts). */
+  impact?: number;
 }
 
 /** Time to reach the target velocity from rest / to stop from full speed. */
@@ -81,6 +85,7 @@ export function stepCharacter(m: CharacterMotion, input: InputFrame, dt: number,
     }
     return;
   }
+  m.impact = 0;
   const { mx, my } = normalizeMove(input.mx, input.my);
   const moveLen = Math.hypot(mx, my);
   const moving = moveLen > 0.05;
@@ -133,6 +138,9 @@ export function stepCharacter(m: CharacterMotion, input: InputFrame, dt: number,
     if (dv > 0) {
       const cur = Math.hypot(m.vx, m.vy);
       let accel = moving ? speed / ACCEL_TIME : WALK_SPEED / STOP_TIME;
+      // slippery ground: the same inputs take longer to bite, so momentum carries the body on
+      const grip = m.grip ?? 1;
+      if (grip < 1) accel *= Math.max(0.05, grip);
       // above the cap (knockback / post-dash): bleed speed off more gently so impulses read
       if (cur > speed * 1.05 + 1) accel = Math.min(accel, OVERSPEED_DECEL);
       const maxDv = accel * dt;
@@ -168,6 +176,7 @@ export function stepCharacter(m: CharacterMotion, input: InputFrame, dt: number,
     // remove the velocity component pointing into the obstacle (slide along walls)
     const dot = m.vx * res.hit.nx + m.vy * res.hit.ny;
     if (dot < 0) {
+      m.impact = -dot;
       m.vx -= dot * res.hit.nx;
       m.vy -= dot * res.hit.ny;
       if (m.dodgeT > 0) { m.dodgeDx = m.vx / DODGE_SPEED; m.dodgeDy = m.vy / DODGE_SPEED; }

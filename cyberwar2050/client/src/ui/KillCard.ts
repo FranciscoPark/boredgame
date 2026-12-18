@@ -23,6 +23,8 @@ const CAUSE: Record<DamageCause, string> = {
   debug: '디버그',
   zone: '구역 밖',
   drop: '헬기 낙하',
+  lightning: '번개',
+  slip: '미끄러짐',
 };
 
 export interface KillCard {

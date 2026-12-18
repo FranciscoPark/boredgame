@@ -1,5 +1,6 @@
 // Player actions (blaster, blade, nano beam, grenades, revive), projectiles, damage and life cycle.
 // Owner: agent "gameplay". Signatures follow CombatModule in ./types.ts.
+import { misfireChance } from './weather.ts';
 import {
   DOWNED_BLEED_TIME,
   DOWNED_HP,
@@ -220,7 +221,8 @@ export function respawnPlayer(world: World, p: ServerPlayer): void {
 
 export function updateLife(world: World, dt: number): void {
   for (const p of world.players.values()) {
-    if (p.protectT > 0) p.protectT = Math.max(0, p.protectT - dt);
+    // snap to 0: 3 s counted down in 1/30 s steps leaves ~1e-16, an invisible extra tick of protection
+    if (p.protectT > 0) p.protectT = p.protectT - dt > 1e-6 ? p.protectT - dt : 0;
     if (p.life === 'alive') {
       const last = p.scratch.combat_lastDmgAt ?? -999;
       if (p.hp < PLAYER_MAX_HP && world.time - last >= REGEN_DELAY) p.hp = Math.min(PLAYER_MAX_HP, p.hp + REGEN_RATE * dt);
@@ -298,10 +300,24 @@ function muzzleOffset(world: World, p: ServerPlayer): number {
   return v ? VEHICLES[v.kind].radius + 4 : MUZZLE;
 }
 
+/**
+ * Rain / thunderstorm: a gun may misfire — a click and a fizzle instead of a shot. It costs the
+ * shot's time but no ammo (wet guns keep ~75% of their damage per second). Rockets never misfire.
+ */
+function misfired(world: World, p: ServerPlayer, interval: number): boolean {
+  const ch = misfireChance(world);
+  if (ch <= 0 || world.rng() >= ch) return false;
+  p.fireCd = Math.max(0, p.fireCd) + interval;
+  const off = muzzleOffset(world, p);
+  world.emit({ t: 'misfire', by: p.id, x: round1(p.x + Math.cos(p.aim) * off), y: round1(p.y + Math.sin(p.aim) * off), a: Math.round(p.aim * 1000) / 1000 });
+  return true;
+}
+
 function fireBlaster(world: World, p: ServerPlayer): void {
   const w = WEAPONS.blaster;
   if (p.fireCd > 0 || p.reloadT > 0 || p.ammo <= 0) return;
   endProtection(p);
+  if (misfired(world, p, w.fireInterval)) return;
   p.ammo--;
   p.fireCd = Math.max(0, p.fireCd) + w.fireInterval;
   const off = muzzleOffset(world, p);
@@ -320,6 +336,7 @@ function fireSpecial(world: World, p: ServerPlayer): void {
   const w = SPECIALS[kind];
   if (p.fireCd > 0 || p.specialAmmo <= 0 || p.special !== kind) return;
   endProtection(p);
+  if (kind !== 'rocket' && misfired(world, p, w.fireInterval)) return;
   p.specialAmmo--;
   p.fireCd = Math.max(0, p.fireCd) + w.fireInterval;
   const off = muzzleOffset(world, p);

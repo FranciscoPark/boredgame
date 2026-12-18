@@ -5,6 +5,9 @@ import type { CreateSfx, EventCtx, RenderState, Sfx } from '../contracts.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import { getProp } from '../../../shared/map.ts';
 import { VEHICLES } from '../../../shared/constants.ts';
+import { vaultBuildings } from '../../../shared/map.ts';
+import { wetGuns, wx } from '../weatherState.ts';
+import { updateWeatherAudio } from './weatherAudio.ts';
 import type { EmoteKind, VehicleKind } from '../../../shared/types.ts';
 import { engine } from './engine.ts';
 
@@ -495,6 +498,25 @@ export const createSfx: CreateSfx = () => {
       clank(s, 1400, 0.2, 0.18);
       clank(s, 900, 0.16, 0.12);
     },
+    /** Wet gun: a dry click and a hiss of steam. */
+    misfire(s: Spot) {
+      if (!engine.claim(0.15)) return;
+      tone(s, 'square', 2600, 1800, 0.03, 0.09, { lp: 6000 });
+      tone(s, 'square', 900, 700, 0.025, 0.05, { at: 0.035 });
+      noise(s, 'highpass', 5000, 3000, 0.7, 0.35, 0.05, { at: 0.04, attack: 0.02 });
+    },
+    /** Lightning telegraph: static crackle at the spot. */
+    crackle(s: Spot) {
+      if (!engine.claim(0.4)) return;
+      for (let i = 0; i < 7; i++) noise(s, 'bandpass', 3000 + Math.random() * 3000, 2000, 4, 0.04, 0.08, { at: i * 0.15 + Math.random() * 0.08 });
+    },
+    /** The bolt: a sharp crack now; thunder rolls in later the further away it is. */
+    thunder(s: Spot, delay: number) {
+      if (!engine.claim(1.5, 3)) return;
+      noise(s, 'highpass', 6000, 1500, 0.7, 0.18, 0.35, {});
+      noise(ME, 'lowpass', 900, 60, 0.8, 2.6, 0.32 * Math.max(0.35, s.g), { at: delay, attack: 0.05 });
+      noise(ME, 'lowpass', 300, 40, 0.8, 3.2, 0.28 * Math.max(0.35, s.g), { at: delay + 0.25, attack: 0.3 });
+    },
     alarm() {
       if (!engine.claim(2.2, 3)) return;
       for (let i = 0; i < 4; i++) {
@@ -583,7 +605,7 @@ export const createSfx: CreateSfx = () => {
     switch (ev.t) {
       case 'shot': {
         const special = ev.weapon === 'shotgun' || ev.weapon === 'smg' || ev.weapon === 'rocket';
-        if (ev.by === me && !special) return; // blaster plays instantly via localShot
+        if (ev.by === me && !special && !wetGuns()) return; // blaster plays instantly via localShot (not in the rain: it may misfire)
         const s = ev.by === me ? ME : spot(ev.x, ev.y, ev.weapon === 'smg' ? RANGE : BIG_RANGE);
         if (!s) return;
         if (ev.weapon === 'shotgun') {
@@ -793,6 +815,21 @@ export const createSfx: CreateSfx = () => {
         if (ev.phase === 'warn') S.alarm();
         else S.rumble(ME, true);
         return;
+      case 'misfire': {
+        const s = ev.by === me ? ME : spot(ev.x, ev.y);
+        if (s) S.misfire(s);
+        return;
+      }
+      case 'lightning': {
+        if (ev.phase === 'warn') {
+          const s = spot(ev.x, ev.y, 700);
+          if (s) S.crackle(s);
+        } else {
+          const d = Math.hypot(ev.x - lx, ev.y - ly);
+          S.thunder(spot(ev.x, ev.y, 2400) ?? { g: 0.08, pan: 0 }, Math.min(2.5, d / 420));
+        }
+        return;
+      }
       case 'leadChange':
         S.leadChange(ev.id === me, ev.prev === me);
         return;
@@ -906,6 +943,11 @@ export const createSfx: CreateSfx = () => {
       return;
     }
     const t = now();
+    // weather ambience: rain dulls under cover (in a car, inside a vault building)
+    {
+      const inVault = !!me && me.vehicle === 0 && !!ctx.map && vaultBuildings(ctx.map).some((b) => me.x > b.x && me.x < b.x + b.w && me.y > b.y && me.y < b.y + b.h);
+      updateWeatherAudio(wx.info.kind, !!me && (me.vehicle !== 0 || inVault));
+    }
 
     // my vehicle engine
     const v = me && me.vehicle ? rs.vehicles.find((q) => q.id === me.vehicle) : undefined;

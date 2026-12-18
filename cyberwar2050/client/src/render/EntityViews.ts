@@ -96,6 +96,8 @@ export class EntityViews {
   private npcs = new Map<number, NpcView>();
   private projs = new Map<number, ProjView>();
   private flashes = new Map<string, number>();
+  /** Fog: headlight cones are drawn above the fog so they cut visible beams through it. */
+  conesOverFog = false;
   private overlay: Phaser.GameObjects.Graphics;
   private beams: Phaser.GameObjects.Graphics;
   private ghosts: Img[] = [];
@@ -555,6 +557,7 @@ export class EntityViews {
     const occupied = v.seats.some((s) => s !== '');
     const lightsOn = !wreck && (occupied || speed > 5);
     const half = spec.length / 2;
+    vv.cone.setDepth(this.conesOverFog ? 3001 : DEPTH.groundLight + 2);
     vv.cone.setVisible(lightsOn).setPosition(v.x + cos * (half - 1), v.y + sin * (half - 1)).setRotation(v.angle);
     vv.glow.setVisible(!wreck && v.kind !== 'truck').setPosition(v.x, v.y).setRotation(v.angle);
     // brake lights glow when slowing down or reversing

@@ -5,6 +5,7 @@ import type { RenderState } from '../contracts.ts';
 import type { DisasterInfo, PlayerState, ZoneInfo } from '../../../shared/types.ts';
 import { PLAYER_COLORS } from '../../../shared/constants.ts';
 import { hex } from './dom.ts';
+import { fogHidden } from '../weatherState.ts';
 
 const PX = 2; // base layer pixels per tile
 const MINI_VIEW = 720; // world units shown across the small minimap (centred on me)
@@ -154,6 +155,7 @@ export class Minimap {
     // hostile robots
     for (const n of rs.npcs) {
       if (n.mode === 'dead' || n.kind === 'civ') continue;
+      if (fogHidden(n.x, n.y)) continue; // lost in the fog
       if (n.x < vx || n.y < vy || n.x > vx + vw || n.y > vy + vh) continue;
       g.fillStyle = '#ff2a3a';
       g.fillRect(X(n.x) - 1.5, Y(n.y) - 1.5, 3, 3);
@@ -292,6 +294,7 @@ export class Minimap {
     for (const p of order) {
       const col = hex(PLAYER_COLORS[p.color % PLAYER_COLORS.length]);
       const isMe = p.id === myId;
+      if (!isMe && fogHidden(p.x, p.y)) continue; // lost in the fog: no marker, no edge arrow
       const w = posOf(p);
       let x = X(w.x);
       let y = Y(w.y);

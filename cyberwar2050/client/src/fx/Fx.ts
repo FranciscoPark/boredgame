@@ -9,6 +9,7 @@ import { PLAYER_COLORS } from '../../../shared/constants.ts';
 import { ensureFxAtlas, FX_ATLAS } from './textures.ts';
 import type { FxFrame } from './textures.ts';
 import { getGore } from '../settings.ts';
+import { wetGuns } from '../weatherState.ts';
 import { pickupColor } from '../render/PickupViews.ts';
 import type { DamageCause } from '../../../shared/protocol.ts';
 
@@ -687,7 +688,7 @@ export const createFx: CreateFx = (scene) => {
     switch (ev.t) {
       case 'shot': {
         const special = ev.weapon === 'shotgun' || ev.weapon === 'smg' || ev.weapon === 'rocket';
-        if ((mine(ev.by) && !special) || !near(ev.x, ev.y)) return;
+        if ((mine(ev.by) && !special && !wetGuns()) || !near(ev.x, ev.y)) return;
         const col = ev.weapon === 'npcBolt' ? C.red : colorOfActor(ctx, ev.by) ?? C.cyan;
         muzzle(ev.x, ev.y, ev.a, special ? C.orange : col);
         if (ev.weapon === 'shotgun') {

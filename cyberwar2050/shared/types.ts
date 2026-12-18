@@ -100,6 +100,7 @@ export interface RoundInfo {
   double: boolean; // last minute: all points doubled
   disaster?: DisasterInfo | null; // city event in progress
   zone?: ZoneInfo | null; // last-minute shrinking safe zone
+  weather?: WeatherInfo; // this round's weather
   match?: MatchInfo; // best of three
   champion?: string; // winner of the previous match (shown on a billboard during this match)
 }
@@ -255,4 +256,17 @@ export interface ZoneInfo {
   r: number; // current radius
   final: number; // final radius
   left: number; // warn: s until shrinking starts
+}
+
+export type WeatherKind = 'clear' | 'rain' | 'snow' | 'fog' | 'storm';
+
+/** The round's weather as clients see it. Values that affect movement are the exact ones the server uses. */
+export interface WeatherInfo {
+  kind: WeatherKind;
+  wx: number; // wind, -1..1 (direction * strength), shared by rain, snow and fog drift
+  wy: number;
+  grip: number; // on-foot ground grip (1 = dry)
+  vgrip: number; // vehicle tyre grip (1 = dry)
+  snow: number; // 0..1 snow cover
+  misfire: number; // chance a gun misfires
 }

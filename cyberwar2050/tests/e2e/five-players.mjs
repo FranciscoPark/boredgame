@@ -34,7 +34,7 @@ async function startServer() {
   }
   const proc = spawn(process.execPath, ['server/main.ts'], {
     cwd: ROOT,
-    env: { ...process.env, CW_DEBUG: '1', PORT: String(PORT) },
+    env: { CW_WEATHER: 'clear', ...process.env, CW_DEBUG: '1', PORT: String(PORT) }, // weather has its own checks
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const take = (src) => (buf) => {
@@ -127,7 +127,8 @@ async function waitPlayer(page, id, predSrc, timeout = 8000, what = predSrc) {
       { timeout, polling: 50 },
     );
   } catch {
-    throw new Error(`timeout: player ${id} on page never satisfied ${what}; state ${JSON.stringify(await pstate(page, id))}`);
+    const dbgInfo = await page.evaluate((id) => { const n = window.__cw.net; const lp = n.latest?.players.find((q) => q.id === id); return { latestTick: n.latest?.tick, nSnaps: n.snaps?.length, latestP: lp && { life: lp.life, hp: lp.hp, x: lp.x, y: lp.y }, rsTime: window.__cw.state().serverTime, fps: window.__cw.fps() }; }, id).catch((e) => String(e));
+    throw new Error(`timeout: player ${id} on page never satisfied ${what}; dbg ${JSON.stringify(dbgInfo)}; state ${JSON.stringify(await pstate(page, id))}`);
   }
   return pstate(page, id);
 }

@@ -97,13 +97,18 @@ test('server applies the speed and damage multipliers while rampaging', () => {
   const p = P(a);
   p.protectT = 0;
   p.vehicle = 0;
+  // start on an open stretch (random spawns can face a wall)
+  const open = w.map.spawns.find((s0) => !w.collider.moveCircle(s0.x, s0.y, 6, 220, 0).hit);
+  assert.ok(open, 'an open spawn');
+  p.x = open.x;
+  p.y = open.y;
   const x0 = p.x;
   for (let i = 0; i < 30; i++) {
     w.queueInputs(a, [{ seq: i + 1, mx: 1, my: 0, aim: 0, b: 0, slot: 1 }]);
     w.step(1 / 30);
   }
   const v = Math.hypot(p.vx, p.vy);
-  assert.ok(Math.abs(v - WALK_SPEED * RAMPAGE.speed) < 1 || p.x - x0 < 10, `speed ${v.toFixed(1)} (blocked? moved ${(p.x - x0).toFixed(1)})`);
+  assert.ok(Math.abs(v - WALK_SPEED * RAMPAGE.speed) < 1, `speed ${v.toFixed(1)} (blocked? moved ${(p.x - x0).toFixed(1)})`);
 });
 
 test('a new round clears every rampage', () => {

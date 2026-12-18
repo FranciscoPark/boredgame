@@ -27,6 +27,8 @@ import * as pickups from './pickups.ts';
 import * as disasters from './disasters.ts';
 import * as zone from './zone.ts';
 import * as heli from './heli.ts';
+import * as weather from './weather.ts';
+import type { WeatherKind } from '../../shared/types.ts';
 import * as emotes from './emotes.ts';
 import * as vaults from './vaults.ts';
 import * as rampage from './rampage.ts';
@@ -122,9 +124,19 @@ export interface WorldOptions {
   debug: boolean;
   seed?: number;
   label?: string; // for logs (room code)
+  /** Force every round's weather (tests). Default: env CW_WEATHER if set, else random per round. */
+  weather?: WeatherKind;
+}
+
+const WEATHER_KINDS: readonly WeatherKind[] = ['clear', 'rain', 'snow', 'fog', 'storm'];
+function forcedWeather(opt?: WeatherKind): WeatherKind | undefined {
+  const k = opt ?? (process.env.CW_WEATHER as WeatherKind | undefined);
+  return k && WEATHER_KINDS.includes(k) ? k : undefined;
 }
 
 export class World implements WorldApi {
+  /** Weather forced for every round (tests / CW_WEATHER), else random. */
+  private forcedWeather: WeatherKind | undefined;
   map: CityMap;
   collider: CityCollider;
   time = 0;
@@ -156,6 +168,7 @@ export class World implements WorldApi {
     this.debug = opts.debug;
     this.label = opts.label ?? '';
     this.seed = opts.seed ?? World.randomSeed();
+    this.forcedWeather = forcedWeather(opts.weather);
     this.map = generateCity(this.seed);
     this.collider = this.makeCollider(this.map);
     this.rounds = new RoundSystem(this);
@@ -198,6 +211,7 @@ export class World implements WorldApi {
     this.safe('disasters.reset', () => disasters.resetDisasters(this, ROUND.seconds));
     this.safe('zone.reset', () => zone.resetZone(this));
     this.safe('heli.reset', () => heli.resetHelis(this));
+    this.safe('weather.reset', () => weather.resetWeather(this, this.forcedWeather));
     this.dirty.clear(); // clients get the full list in welcome / mapReset
   }
 
@@ -387,7 +401,11 @@ export class World implements WorldApi {
     // 3. on-foot movement
     for (const p of this.players.values()) {
       if (p.vehicle !== 0 || p.life === 'dead' || heli.playerHeld(p)) continue;
-      this.safe('movement', () => stepCharacter(p, p.input, dt, this.collider, p.life === 'downed'));
+      this.safe('movement', () => {
+        p.grip = weather.footGrip(this); // the same rounded value the clients predict with
+        stepCharacter(p, p.input, dt, this.collider, p.life === 'downed');
+        if ((p.impact ?? 0) > 0 && p.dodgeT <= 0) weather.slipImpact(this, p, p.impact ?? 0);
+      });
     }
 
     // 4. player actions
@@ -409,6 +427,7 @@ export class World implements WorldApi {
     // no new disaster once the last-minute zone is about to be announced
     this.safe('disasters.update', () => disasters.updateDisasters(this, dt, ROUND.seconds - this.rounds.left, this.rounds.phase === 'play' && this.rounds.left > zone.ZONE_WINDOW + 2, this.rounds.leader));
     this.safe('zone.update', () => zone.updateZone(this, dt, this.rounds.left, this.rounds.phase === 'play', this.rounds.leader));
+    this.safe('weather.update', () => weather.updateWeather(this, dt, this.rounds.phase === 'play'));
     this.safe('rounds.update', () => {
       if (this.rounds.update(dt)) this.autoResetPending = true;
     });
@@ -483,7 +502,7 @@ export class World implements WorldApi {
       projectiles: [...this.projectiles.values()].map(pickProjectile),
       destr,
       events: this.events,
-      round: { ...this.rounds.info(this.round), disaster: disasters.disasterInfo(this), zone: zone.zoneInfo(this, this.rounds.left) },
+      round: { ...this.rounds.info(this.round), disaster: disasters.disasterInfo(this), zone: zone.zoneInfo(this, this.rounds.left), weather: weather.weatherInfo(this) },
       vaults: vaults.vaultInfo(this),
       helis: heli.heliInfo(this),
       pickups: [...this.pickups.values()].map((k) => (k.kind === 'coin' || k.kind === 'capsuleDrop' ? { id: k.id, kind: k.kind, x: k.x, y: k.y, value: k.value } : { id: k.id, kind: k.kind, x: k.x, y: k.y })),
@@ -607,6 +626,12 @@ export class World implements WorldApi {
       }
       case 'disaster':
         disasters.triggerDisaster(this, String(m.kind) as never, this.rounds.leader);
+        break;
+      case 'weather':
+        if (['clear', 'rain', 'snow', 'fog', 'storm'].includes(String(m.kind))) weather.resetWeather(this, String(m.kind) as never);
+        break;
+      case 'lightning':
+        if (fin(m.x) && fin(m.y)) weather.queueStrike(this, m.x, m.y, 'ground');
         break;
       case 'roundTime':
         this.rounds.setLeft(Number(m.seconds));

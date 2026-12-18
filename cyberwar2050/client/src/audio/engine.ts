@@ -9,6 +9,13 @@ export class AudioEngine {
   ctx: AudioContext | null = null;
   master!: GainNode;
   sfx!: GainNode;
+  wfilter: BiquadFilterNode | null = null;
+
+  /** Weather: low-pass every sound effect (20000 = off). */
+  setMuffle(hz: number): void {
+    if (!this.ctx || !this.wfilter) return;
+    this.wfilter.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.4);
+  }
   music!: GainNode;
   noise!: AudioBuffer;
   bed: CityBed | null = null;
@@ -42,7 +49,11 @@ export class AudioEngine {
       this.master.connect(comp).connect(ctx.destination);
       this.sfx = ctx.createGain();
       this.sfx.gain.value = 0.9;
-      this.sfx.connect(this.master);
+      // weather muffle (fog / snow) sits between the sound effects and the master
+      this.wfilter = ctx.createBiquadFilter();
+      this.wfilter.type = 'lowpass';
+      this.wfilter.frequency.value = 20000;
+      this.sfx.connect(this.wfilter).connect(this.master);
       this.music = ctx.createGain();
       this.music.gain.value = 0.22;
       this.music.connect(this.master);

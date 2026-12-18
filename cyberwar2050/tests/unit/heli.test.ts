@@ -256,3 +256,19 @@ test('the zone still hurts the pilot; bullets and blasts do not', () => {
   damagePlayer(w, pilot, 10, { by: '', cause: 'blaster', x: 0, y: 0 });
   assert.equal(pilot.hp, before - 10, 'bullets do not reach the pilot');
 });
+
+test('thunderstorm: lightning prefers the helicopter and a strike costs it 60 of 90 hp', async () => {
+  const { WEATHER } = await import('../../shared/constants.ts');
+  const { chooseStrike, strike } = await import('../../server/sim/weather.ts');
+  const w = new World({ debug: true, seed: 3, label: 'heli-storm' });
+  const p = w.addPlayer('A');
+  const h = spawnHeli(w, p.x + 80, p.y);
+  let hits = 0;
+  let r = 1;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 400; i++) if (chooseStrike(w, rnd)?.target === 'heli') hits++;
+  assert.ok(hits > 400 * 0.12, `helicopter chosen ${hits}/400`);
+  const hp0 = h.hp;
+  strike(w, h.x, h.y, 'heli');
+  assert.equal(hp0 - h.hp, WEATHER.storm.heliDamage);
+});

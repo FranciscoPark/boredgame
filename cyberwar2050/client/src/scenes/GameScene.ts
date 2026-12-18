@@ -15,6 +15,8 @@ import { createPlayerArrows, type PlayerArrows } from '../ui/PlayerArrows.ts';
 import { createKillCard, type KillCard } from '../ui/KillCard.ts';
 import { installGestureGuard, type GestureGuard } from '../gestureGuard.ts';
 import { Atmosphere } from '../render/Atmosphere.ts';
+import { WeatherViews, ensureWeatherTextures } from '../render/WeatherViews.ts';
+import { CLEAR_WEATHER, fogFilter, fogHidden, wetGuns, wx } from '../weatherState.ts';
 import { CityView } from '../render/CityView.ts';
 import { EntityViews } from '../render/EntityViews.ts';
 import { PickupViews } from '../render/PickupViews.ts';
@@ -79,6 +81,7 @@ export class GameScene extends Phaser.Scene {
   private heliViews!: HeliViews;
   private emoteViews!: EmoteViews;
   private atmo!: Atmosphere;
+  private weatherViews!: WeatherViews;
   private ctrl!: InputController;
   private pendingReset: CityMap | null = null;
   private anchor: { x: number; y: number } | null = null;
@@ -137,10 +140,13 @@ export class GameScene extends Phaser.Scene {
     this.emoteViews = new EmoteViews(this);
     this.views.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
     this.views.onCluck = (x, y) => this.sfx.cluck(x, y);
+    ensureWeatherTextures(this);
     this.atmo = new Atmosphere(this);
+    this.weatherViews = new WeatherViews(this);
     this.ctrl = createInput(this, () => this.anchor);
     this.city.build(net.map, net.destr);
     this.heliViews.setMap(net.map);
+    this.weatherViews.setMap(net.map);
     this.hud.setMapReset(net.map);
     this.makeCollider();
     this.reticle = this.add.graphics().setDepth(3900);
@@ -376,7 +382,7 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     const info = this.net.roundInfo;
     const p = info && info.phase === 'play' && info.leader ? rs.players.find((q) => q.id === info.leader) : undefined;
-    if (!p || p.life === 'dead') {
+    if (!p || p.life === 'dead' || (p.id !== rs.me?.id && fogHidden(p.x, p.y))) {
       this.bountyTag.setVisible(false);
       this.crown.setVisible(false);
       return;
@@ -519,6 +525,7 @@ export class GameScene extends Phaser.Scene {
     this.heliViews.clear();
     this.city.build(map, this.net.destr);
     this.heliViews.setMap(map);
+    this.weatherViews.setMap(map);
     this.hud.setMapReset(map);
     this.makeCollider();
     this.camInit = false;
@@ -538,7 +545,9 @@ export class GameScene extends Phaser.Scene {
     const rsPrev = hook.rs;
     let intent = this.ctrl.read();
     let target: AimTarget | null = null;
-    if (this.ctrl.aimMode === 'keyboard') target = this.applyKeyboardAim(intent, rsPrev);
+    // weather this frame (fog hides far players from aim assist, the renderer, maps and arrows)
+    wx.info = net.roundInfo?.weather ?? CLEAR_WEATHER;
+    if (this.ctrl.aimMode === 'keyboard') target = this.applyKeyboardAim(intent, fogFilter(rsPrev));
     hook.aimMode = this.ctrl.aimMode;
     hook.aimTarget = target;
     if (hook.override) intent = { ...intent, ...hook.override };
@@ -547,6 +556,8 @@ export class GameScene extends Phaser.Scene {
     // 2. render state
     const rs = net.getRenderState(now) ?? EMPTY_RS;
     hook.rs = rs;
+    wx.me = rs.me ? { x: rs.me.x, y: rs.me.y } : null;
+    const vrs = fogFilter(rs);
     this.trackVelocities(rs, now);
     const me = rs.me;
     let focus: { x: number; y: number } | null = null;
@@ -576,6 +587,7 @@ export class GameScene extends Phaser.Scene {
     for (const ev of evs) {
       hook.events.push(ev);
       if (ev.t !== 'mapReset') this.views.onEvent(ev);
+      this.weatherViews.onEvent(ev, this.city, time);
       this.fx.onEvent(ev, this.ctx);
       this.sfx.onEvent(ev, this.ctx);
       this.hud.onEvent(ev, this.ctx);
@@ -603,10 +615,10 @@ export class GameScene extends Phaser.Scene {
     if (slow) vel = { x: 0, y: 0 };
 
     // 5. views + camera
-    this.views.sync(rs, delta, time);
+    this.views.sync(vrs, delta, time);
     {
       const d = this.net.roundInfo?.disaster;
-      this.heliViews.sync(rs.helis ?? [], rs.players, delta, time, !!d && d.kind === 'blackout' && d.phase === 'active');
+      this.heliViews.sync(rs.helis ?? [], vrs.players, delta, time, !!d && d.kind === 'blackout' && d.phase === 'active');
     }
     this.pickupViews.sync(rs.pickups ?? [], time);
     this.vaultViews.sync(rs.vaults ?? [], rs.players, time);
@@ -616,7 +628,7 @@ export class GameScene extends Phaser.Scene {
       if (!b.vault) continue;
       if (rs.players.some((p) => p.life !== 'dead' && p.vehicle === 0 && p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h)) this.city.occupiedVaults.add(b.id);
     }
-    this.emoteViews.sync(rs, time);
+    this.emoteViews.sync(vrs, time);
     this.updateCamera(focus, vel, speedF, delta);
     this.city.update(time, delta, this.cameras.main, focus);
 
@@ -626,14 +638,15 @@ export class GameScene extends Phaser.Scene {
     this.drawReticle(me, target, intent.slot, time);
     this.coach.update(rs, intent, this.ctrl.aimMode, now, this.project);
     this.roundHud.update(rs, now, this.projectRaw);
-    this.arrows.update(rs, this.projectRaw);
+    this.arrows.update(vrs, this.projectRaw);
     this.sprintDust(rs, delta);
     this.drawBounty(rs, time);
-    this.rampageViews.update(rs, time, this.fx);
+    this.rampageViews.update(vrs, time, this.fx);
     this.syncBillboard(time);
     this.drawDisaster(rs, time, delta);
     this.drawSafeZone(time);
-    this.atmo.update(this.cameras.main, delta, time);
+    this.atmo.update(this.cameras.main, delta, time, wx.info, vrs.vehicles);
+    this.weatherViews.update(vrs, wx.info, this.cameras.main, delta, time, this.collider ?? null, this.city, this.views);
   }
 
   private localFeedback(intent: InputIntent, x: number, y: number, aim: number, ammo: number, reloadT: number, now: number) {
@@ -644,7 +657,8 @@ export class GameScene extends Phaser.Scene {
     const weapon = SLOT_WEAPON[intent.slot] ?? 'blaster';
     const cos = Math.cos(aim);
     const sin = Math.sin(aim);
-    if (intent.fire && weapon === 'blaster' && this.localAmmo > 0 && reloadT <= 0 && now - this.lastShot >= WEAPONS.blaster.fireInterval * 1000) {
+    // wet guns can misfire (server decides): no predicted muzzle flash, the server's shot shows it
+    if (intent.fire && weapon === 'blaster' && !wetGuns() && this.localAmmo > 0 && reloadT <= 0 && now - this.lastShot >= WEAPONS.blaster.fireInterval * 1000) {
       this.lastShot = now;
       this.localAmmo--;
       this.fx.localMuzzle(x + cos * 13, y + sin * 13, aim);

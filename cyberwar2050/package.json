@@ -15,8 +15,9 @@
     "start": "node server/main.ts",
     "host": "vite build && node server/main.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test 'tests/unit/*.test.ts'",
-    "e2e": "node tests/e2e/five-players.mjs"
+    "test": "CW_WEATHER=clear node --test 'tests/unit/*.test.ts'",
+    "e2e": "node tests/e2e/five-players.mjs",
+    "e2e:weather": "node tests/e2e/weather.mjs - 12 1"
   },
   "dependencies": {
     "@fontsource/silkscreen": "^5.3.1",

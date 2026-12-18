@@ -16,6 +16,7 @@ export interface VehicleMotion {
   skid: boolean;
   air?: number; // seconds airborne after a blast
   spin?: number; // rad/s while airborne
+  grip?: number; // tyre grip from the weather (1 = dry; rain ~0.7, snow 0.5 -> 0.28)
 }
 
 export interface DriveControls {
@@ -61,8 +62,8 @@ function easyDrive(v: VehicleMotion, c: DriveControls, dt: number): DriveControl
   const len = Math.hypot(dx, dy);
   const fwd = v.vx * Math.cos(v.angle) + v.vy * Math.sin(v.angle);
   if (len < 0.1) {
-    // nothing held: brake to a stop quickly
-    const r = EASY_BRAKE * dt;
+    // nothing held: brake to a stop quickly (slowly on snow)
+    const r = EASY_BRAKE * Math.max(0.15, v.grip ?? 1) * dt;
     const k = Math.abs(fwd) <= r ? 0 : (Math.abs(fwd) - r) / Math.abs(fwd);
     v.vx *= k;
     v.vy *= k;
@@ -115,6 +116,7 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
   }
   const easy = c.dirX !== undefined || c.dirY !== undefined;
   if (easy) c = easyDrive(v, c, dt);
+  const wg = Math.max(0.15, Math.min(1, v.grip ?? 1));
   const throttle = clamp1(c.throttle);
 
   // steering wheel follows input smoothly
@@ -130,10 +132,10 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
 
   // longitudinal
   if (throttle > 0.01) {
-    if (fwd < -2) fwd = Math.min(0, fwd + spec.accel * BRAKE_FACTOR * throttle * dt);
-    else if (fwd < spec.maxSpeed) fwd = Math.min(spec.maxSpeed, fwd + spec.accel * throttle * dt);
+    if (fwd < -2) fwd = Math.min(0, fwd + spec.accel * BRAKE_FACTOR * wg * throttle * dt);
+    else if (fwd < spec.maxSpeed) fwd = Math.min(spec.maxSpeed, fwd + spec.accel * (0.55 + 0.45 * wg) * throttle * dt);
   } else if (throttle < -0.01) {
-    if (fwd > 2) fwd = Math.max(0, fwd + spec.accel * BRAKE_FACTOR * throttle * dt);
+    if (fwd > 2) fwd = Math.max(0, fwd + spec.accel * BRAKE_FACTOR * wg * throttle * dt);
     else if (fwd > -spec.reverse) fwd = Math.max(-spec.reverse, fwd + spec.accel * 0.6 * throttle * dt);
   } else {
     const r = ROLL_RESIST * dt;
@@ -150,7 +152,7 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
   }
 
   // lateral grip (handbrake cuts it -> drift)
-  const grip = spec.grip * (c.handbrake ? HANDBRAKE_GRIP : easy ? 2.2 : 1); // easy: strong grip, no spinning
+  const grip = spec.grip * (c.handbrake ? HANDBRAKE_GRIP : easy ? 2.2 : 1) * wg; // easy: strong grip, no spinning; wet/snow: less
   lat *= Math.exp(-grip * dt);
   if (Math.abs(lat) < 0.5) lat = 0;
 
@@ -169,7 +171,7 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
   // a little of the forward speed follows the nose immediately (keeps it from feeling icy)
   fx = Math.cos(v.angle);
   fy = Math.sin(v.angle);
-  const follow = c.handbrake ? 0.15 : easy ? 0.85 : 0.55;
+  const follow = (c.handbrake ? 0.15 : easy ? 0.85 : 0.55) * wg;
   const nfwd = v.vx * fx + v.vy * fy;
   const nlat = -v.vx * fy + v.vy * fx;
   const keptLat = nlat * (1 - follow);

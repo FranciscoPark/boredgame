@@ -47,9 +47,12 @@ export interface ServerPlayer extends PlayerState {
   lastAttackerAt: number;
   // free-form per-system scratch space; systems namespace their keys, e.g. scratch.combat_x
   scratch: Record<string, number>;
+  grip?: number; // weather ground grip fed to stepCharacter (not sent; clients get it from RoundInfo.weather)
+  impact?: number; // stepCharacter output: speed lost into a wall this tick
 }
 
 export interface ServerVehicle extends VehicleState {
+  grip?: number; // weather tyre grip fed to stepVehicleMotion
   wreckT: number; // seconds left before a wreck despawns
   lastDriver: PlayerId | ''; // credit for kills by explosion / ramming
   scratch: Record<string, number>;

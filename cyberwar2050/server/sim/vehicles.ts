@@ -15,6 +15,7 @@ import { PROP_ID_MIN, type PropKind } from '../../shared/map.ts';
 import type { Actor } from '../../shared/protocol.ts';
 import { BTN } from '../../shared/types.ts';
 import type { VehicleKind } from '../../shared/types.ts';
+import { vehicleGrip } from './weather.ts';
 import { controlsFromInput, stepVehicleMotion, type DriveControls } from '../../shared/vehicleMotion.ts';
 import type { DamageSource, ServerNpc, ServerPlayer, ServerVehicle, World } from './types.ts';
 import { addChaos, damagePlayer } from './combat.ts';
@@ -303,6 +304,7 @@ export function updateVehicles(world: World, dt: number): void {
 
     const preVx = v.vx;
     const preVy = v.vy;
+    v.grip = vehicleGrip(world); // weather: wet / snowy tyres (clients predict with the same value)
     const res = stepVehicleMotion(v, controls, dt, world.collider);
     if (!Number.isFinite(v.x) || !Number.isFinite(v.y)) {
       const f = world.findFreeSpot(world.map.width / 2, world.map.height / 2, VEHICLES[v.kind].radius);
