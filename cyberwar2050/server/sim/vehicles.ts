@@ -3,7 +3,6 @@
 import {
   NPC,
   PLAYER_RADIUS,
-  REVIVE_RANGE,
   VEHICLE_BURN_TIME,
   VEHICLE_ENTER_RANGE,
   VEHICLE_EXPLOSION,
@@ -178,10 +177,6 @@ export function handleEnterExit(world: World, p: ServerPlayer): void {
       damagePlayer(world, p, BAIL_DAMAGE, { by: '', cause: 'vehicle', x: v.x, y: v.y });
     }
     return;
-  }
-  // reviving takes precedence over hopping into a car
-  for (const o of world.players.values()) {
-    if (o !== p && o.life === 'downed' && Math.hypot(o.x - p.x, o.y - p.y) <= REVIVE_RANGE) return;
   }
   let best: ServerVehicle | null = null;
   let bd = Infinity;

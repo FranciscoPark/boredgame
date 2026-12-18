@@ -45,8 +45,6 @@ export const POINTS = {
 
 const REPEAT_WINDOW = 90; // s, repeated kills of the same victim
 const REPEAT_FACTOR = [1, 0.5, 0.25, 0];
-const OWN_DAMAGE_WINDOW = 30; // s, heal/revive of someone you hurt pays nothing
-const REVIVE_COOLDOWN = 45; // s per target
 
 export interface RoundPlayer {
   id: PlayerId;
@@ -103,11 +101,7 @@ export class RoundSystem {
   private host: RoundHost;
   private stats = new Map<PlayerId, Stats>();
   private fun = new Map<PlayerId, Fun>();
-  private lastHit = new Map<string, number>(); // `${attacker}>${victim}` -> time
   private repeat = new Map<string, { n: number; at: number }>(); // `${killer}>${victim}` kill streaks
-  private lastRevive = new Map<string, number>(); // `${reviver}>${target}` -> time
-  private healLog = new Map<string, { at: number; pts: number }[]>(); // `${healer}>${target}` -> recent heal points
-  private healFrac = new Map<PlayerId, number>(); // unpaid fractional heal points
   private holdT = 0;
   private lastMinuteSaid = false;
   private resetRequested = false;
@@ -127,11 +121,7 @@ export class RoundSystem {
     this.leader = '';
     this.stats.clear();
     this.fun.clear();
-    this.lastHit.clear();
     this.repeat.clear();
-    this.lastRevive.clear();
-    this.healLog.clear();
-    this.healFrac.clear();
     this.holdT = 0;
     this.lastMinuteSaid = false;
     this.resetRequested = false;
@@ -226,10 +216,7 @@ export class RoundSystem {
     return REPEAT_FACTOR[Math.min(n, REPEAT_FACTOR.length - 1)];
   }
 
-  private hurtRecently(attacker: PlayerId, victim: PlayerId): boolean {
-    const t = this.lastHit.get(`${attacker}>${victim}`);
-    return t !== undefined && this.host.time - t < OWN_DAMAGE_WINDOW;
-  }
+
 
   private updateLeader(): void {
     let best: RoundPlayer | null = null;
@@ -256,10 +243,6 @@ export class RoundSystem {
 
   onEvent(ev: GameEvent): void {
     if (SELF_EVENTS.has(ev.t)) return;
-    // damage bookkeeping runs in every phase
-    if (ev.t === 'hit' && ev.kind === 'player' && this.isPlayer(ev.by) && typeof ev.target === 'string') {
-      this.lastHit.set(`${ev.by}>${ev.target}`, this.host.time);
-    }
     if (this.phase !== 'play') return;
     switch (ev.t) {
       case 'down': {

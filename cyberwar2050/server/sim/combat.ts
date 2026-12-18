@@ -7,9 +7,6 @@ import {
   PLAYER_MAX_HP,
   PLAYER_RADIUS,
   RESPAWN_DELAY,
-  REVIVE_HP,
-  REVIVE_RANGE,
-  REVIVE_TIME,
   SPAWN_PROTECTION,
   STAMINA_MAX,
   VEHICLES,
@@ -33,7 +30,6 @@ const MUZZLE = 9;
 const BUILDING_BOLT_MULT = 0.35;
 const BUILDING_BLADE_MULT = 0.5;
 const NANO_CONE = 0.6;
-const HEAL_EVENT_INTERVAL = 0.25;
 const REGEN_DELAY = 5;
 const REGEN_RATE = 4;
 const REVIVE_DECAY = 0.6; // progress lost per second when nobody tends a downed player
@@ -47,7 +43,7 @@ const BOLT_ALARM_RADIUS = 90;
 export const DRONE_HOVER = 9;
 export const DRONE_HIT_R = 10;
 
-const SLOT_WEAPON: Record<number, WeaponId> = { 1: 'blaster', 2: 'blade', 3: 'nano' };
+const SLOT_WEAPON: Record<number, WeaponId> = { 1: 'blaster', 2: 'blade' };
 
 /** Extra per-grenade state that does not fit ProjectileState. */
 const grenadeVz = new WeakMap<ServerProjectile, number>();
@@ -178,23 +174,7 @@ function killPlayer(world: World, p: ServerPlayer, by: Actor, cause: DamageCause
   world.emit({ t: 'kill', victim: p.id, by: credit, cause, x: round1(p.x), y: round1(p.y), ...(finisher && credit !== p.id ? { finisher: true } : {}) });
 }
 
-function revivePlayer(world: World, target: ServerPlayer, by: ServerPlayer): void {
-  target.life = 'alive';
-  target.hp = REVIVE_HP;
-  target.downHp = 0;
-  target.downT = 0;
-  target.reviveT = 0;
-  target.scratch.combat_lastDmgAt = world.time;
-  by.revives++;
-  world.emit({ t: 'revive', target: target.id, by: by.id, x: round1(target.x), y: round1(target.y) });
-}
 
-function addReviveProgress(world: World, target: ServerPlayer, by: ServerPlayer, amount: number): void {
-  if (target.life !== 'downed') return;
-  target.scratch.combat_tendTick = world.tick;
-  target.reviveT = Math.min(1, target.reviveT + amount);
-  if (target.reviveT >= 1) revivePlayer(world, target, by);
-}
 
 export function respawnPlayer(world: World, p: ServerPlayer): void {
   if (p.vehicle !== 0) ejectPlayer(world, p);
@@ -299,23 +279,12 @@ export function updatePlayerActions(world: World, p: ServerPlayer, dt: number): 
     if (p.weapon === 'blaster') fireBlaster(world, p);
     else if (p.weapon === 'shotgun' || p.weapon === 'smg' || p.weapon === 'rocket') fireSpecial(world, p);
   }
-  if (p.healing === '') flushHeal(world, p);
 
   if (b & BTN.GRENADE && p.grenades > 0) throwGrenade(world, p);
 
   if (p.ammo <= 0 && p.reloadT <= 0) p.reloadT = WEAPONS.blaster.reload;
 }
 
-function nearestDowned(world: World, p: ServerPlayer, range: number): ServerPlayer | null {
-  let best: ServerPlayer | null = null;
-  let bd = range * range;
-  for (const o of world.players.values()) {
-    if (o === p || o.life !== 'downed') continue;
-    const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
-    if (d <= bd) { bd = d; best = o; }
-  }
-  return best;
-}
 
 function muzzleOffset(world: World, p: ServerPlayer): number {
   if (p.vehicle === 0) return MUZZLE;
@@ -430,51 +399,8 @@ function swingBlade(world: World, p: ServerPlayer): void {
   }
 }
 
-function nanoBeam(world: World, p: ServerPlayer, dt: number): void {
-  const w = WEAPONS.nano;
-  let best: ServerPlayer | null = null;
-  let bestScore = -Infinity;
-  for (const o of world.players.values()) {
-    if (o === p || o.life === 'dead') continue;
-    const d = Math.hypot(o.x - p.x, o.y - p.y);
-    if (d > w.range + PLAYER_RADIUS) continue;
-    if (Math.abs(angleDiff(p.aim, Math.atan2(o.y - p.y, o.x - p.x))) > NANO_CONE) continue;
-    if (o.life === 'alive' && o.hp >= PLAYER_MAX_HP) continue;
-    // downed first, then the most hurt, then the closest
-    const score = (o.life === 'downed' ? 1000 : 0) + (PLAYER_MAX_HP - o.hp) - d * 0.05;
-    if (score > bestScore) { bestScore = score; best = o; }
-  }
-  if (!best) return;
-  p.healing = best.id;
-  lastHealTarget.set(p, best.id);
-  if (best.life === 'downed') {
-    addReviveProgress(world, best, p, (dt / REVIVE_TIME) * w.reviveMultiplier);
-    return;
-  }
-  const amount = Math.min(PLAYER_MAX_HP - best.hp, w.healPerSec * dt);
-  best.hp += amount;
-  p.scratch.combat_healAcc = (p.scratch.combat_healAcc ?? 0) + amount;
-  p.scratch.combat_healT = (p.scratch.combat_healT ?? 0) + dt;
-  if (p.scratch.combat_healT >= HEAL_EVENT_INTERVAL) emitHeal(world, p, best);
-}
 
-function emitHeal(world: World, p: ServerPlayer, target: ServerPlayer): void {
-  const acc = p.scratch.combat_healAcc ?? 0;
-  if (acc >= 0.5) world.emit({ t: 'heal', by: p.id, target: target.id, amount: Math.round(acc), x: round1(target.x), y: round1(target.y) });
-  p.scratch.combat_healAcc = 0;
-  p.scratch.combat_healT = 0;
-}
 
-function flushHeal(world: World, p: ServerPlayer): void {
-  const acc = p.scratch.combat_healAcc ?? 0;
-  const target = lastHealTarget.get(p);
-  if (acc >= 0.5 && target) {
-    const t = world.players.get(target);
-    world.emit({ t: 'heal', by: p.id, target, amount: Math.round(acc), x: round1(t ? t.x : p.x), y: round1(t ? t.y : p.y) });
-  }
-  p.scratch.combat_healAcc = 0;
-  p.scratch.combat_healT = 0;
-}
 const lastHealTarget = new WeakMap<ServerPlayer, string>();
 
 function throwGrenade(world: World, p: ServerPlayer): void {
