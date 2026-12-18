@@ -50,6 +50,7 @@ const CONTROLS: [string, string][] = [
   ['/ · F1', '조작법'],
   ['도시 재난', '라운드마다 1~2번, 5초 전 경고: 정전(화면 어둡고 지도 꺼짐 25초) · 궤도 폭격(1등 주변 반경 110, 10초 뒤 전부 파괴) · 로봇 폭주(적대 로봇이 20초간 1등 사냥)'],
   ['같이 타기', '친구가 운전 중인 쿠페(2인)·트럭(3인)에 E로 동승 → 동승자는 Z로 모든 방향 자동 조준 사격, X 수류탄'],
+  ['건물 전리품', '건물을 무너뜨리면 잔해에서 아이템이 튀어나온다 · 큰 건물일수록 많고 좋다'],
   ['보급 캡슐', '1분마다 하늘에서 떨어진다(6초 전 경고, 지도에 빨간 표시) · 먼저 열면 RPG 8발 + 방어구 + 공격력, +25점'],
   ['Esc', '메뉴 (↑↓ 이동 · Enter 선택) — 조준 설정, 초대 링크, 맵 초기화'],
   ['Enter', '튜토리얼 건너뛰기'],
@@ -575,6 +576,9 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         }
         return;
       }
+      case 'buildingLoot':
+        pushFeed(`<span class="cause yellow">✦</span><span class="tag">무너진 건물에서 아이템 ${ev.items.length}개</span>`, 'sys');
+        return;
       case 'capsuleIncoming':
         pushFeed(`<span class="cause yellow">▼</span><span class="tag orange">보급 캡슐 낙하 ${ev.in}초 전</span>`, 'sys');
         toast(`<span class="en">SUPPLY DROP</span>보급 캡슐 낙하! ${ev.in}초 · 지도의 빨간 표시로`, 'big orange', 2600);

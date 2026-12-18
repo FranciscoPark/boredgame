@@ -1,5 +1,6 @@
 // World pickups: a pixel sprite per kind, a pulsing additive glow ring underneath and a gentle bob.
 // Coins show their point value. Created/destroyed from rs.pickups each frame by GameScene.
+import type { GameEvent } from '../../../shared/protocol.ts';
 import Phaser from 'phaser';
 import type { PickupKind, PickupState } from '../../../shared/types.ts';
 import { ATLAS } from '../art/textures.ts';
@@ -29,16 +30,38 @@ export function pickupColor(kind: PickupKind): number {
   return 0x22e6ff;
 }
 
+const BURST_MS = 600;
+
 export class PickupViews {
   private scene: Phaser.Scene;
   private views = new Map<number, PickupView>();
   private seen = 0;
+  /** Items bursting out of a collapsed building fly from its centre for BURST_MS. */
+  private bursts = new Map<number, { x: number; y: number; t0: number }>();
+  private glints: { img: Img; t0: number }[] = [];
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
   }
 
+  /** Building loot: remember where each item flies from, and flash a glint on the rubble. */
+  onEvent(ev: GameEvent, timeMs: number) {
+    if (ev.t !== 'buildingLoot') return;
+    for (const it of ev.items) this.bursts.set(it.id, { x: ev.x, y: ev.y, t0: timeMs });
+    const g = this.scene.add.image(ev.x, ev.y, 'softglow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffe14a).setDepth(DEPTH.overlay - 5).setScale(3);
+    this.glints.push({ img: g, t0: timeMs });
+  }
+
   sync(pickups: readonly PickupState[], timeMs: number) {
+    for (const g of this.glints) {
+      const k = (timeMs - g.t0) / 1500;
+      g.img.setAlpha(Math.max(0, 1 - k) * (0.6 + 0.4 * Math.sin(timeMs / 60))).setScale(3 + k * 2);
+    }
+    this.glints = this.glints.filter((g) => {
+      if (timeMs - g.t0 < 1500) return true;
+      g.img.destroy();
+      return false;
+    });
     const seen = ++this.seen;
     for (const p of pickups) {
       let v = this.views.get(p.id);
@@ -51,6 +74,18 @@ export class PickupViews {
       v.glow.setPosition(p.x, p.y).setScale(0.9 + pulse * 0.25).setAlpha(0.3 + pulse * 0.25);
       v.ring.setPosition(p.x, p.y + 3).setScale((0.36 + pulse * 0.12) * 1, (0.36 + pulse * 0.12) * 0.55).setAlpha(0.5 + pulse * 0.4);
       v.body.setPosition(p.x, p.y - 3 + bob).setDepth(p.y + 1);
+      const burst = this.bursts.get(p.id);
+      if (burst) {
+        // flying out of the rubble on an arc
+        const k = (timeMs - burst.t0) / BURST_MS;
+        if (k >= 1) this.bursts.delete(p.id);
+        else {
+          const e = 1 - (1 - k) * (1 - k);
+          const bx = burst.x + (p.x - burst.x) * e;
+          const by = burst.y + (p.y - burst.y) * e - Math.sin(k * Math.PI) * 26;
+          v.body.setPosition(bx, by).setDepth(DEPTH.overlay - 4).setRotation(k * 8);
+        }
+      } else v.body.setRotation(0);
       if (p.kind === 'capsuleDrop') {
         // landing zone: a red target and a shadow that grows as the capsule falls
         const left = Math.max(0, p.value ?? 0);
@@ -72,6 +107,9 @@ export class PickupViews {
   }
 
   clear() {
+    this.bursts.clear();
+    for (const g of this.glints) g.img.destroy();
+    this.glints = [];
     for (const v of this.views.values()) this.kill(v);
     this.views.clear();
   }

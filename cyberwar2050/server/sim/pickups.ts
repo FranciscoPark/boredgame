@@ -3,7 +3,7 @@
 // spot pickup comes back after a timer. Crates and hostile robots sometimes drop one. On death a
 // player drops the found weapon (with its ammo) where they fell and loses all power-ups, so getting
 // stronger matters but a leader cannot snowball forever. Everything resets with the round.
-import { CAPSULE, MED_HEAL, MED_REVIVE_HP, PICKUP, PLAYER_MAX_HP, POWERUP, SPECIALS } from '../../shared/constants.ts';
+import { BUILDING_LOOT, CAPSULE, MED_HEAL, MED_REVIVE_HP, PICKUP, PLAYER_MAX_HP, POWERUP, SPECIALS } from '../../shared/constants.ts';
 import type { PickupKind, SpecialWeapon } from '../../shared/types.ts';
 import type { ServerPickup, ServerPlayer, World } from './types.ts';
 import { explode } from './destruction.ts';
@@ -221,6 +221,35 @@ export function dropFromCrate(world: World, x: number, y: number): void {
   if (world.rng() >= PICKUP.crateDropChance) return;
   ({ x, y } = world.findFreeSpot(x, y, 6));
   add(world, world.rng() < 0.5 ? pick(world, WEAPONS) : pick(world, POWERS), x, y, -1, PICKUP.droppedLife);
+}
+
+/** A collapsed building spills loot from its rubble: more and better the bigger it was. */
+export function dropFromBuilding(world: World, b: { id: number; x: number; y: number; w: number; h: number }): void {
+  const tiles = (b.w / 16) * (b.h / 16);
+  const kinds: PickupKind[] = [];
+  if (tiles < BUILDING_LOOT.smallTiles) {
+    if (world.rng() < BUILDING_LOOT.smallChance) kinds.push(world.rng() < 0.5 ? 'med' : pick(world, POWERS));
+  } else if (tiles < BUILDING_LOOT.largeTiles) {
+    kinds.push(world.rng() < 0.5 ? pick(world, WEAPONS) : pick(world, POWERS));
+    kinds.push(world.rng() < 0.5 ? 'med' : 'coin');
+  } else {
+    kinds.push(pick(world, WEAPONS), pick(world, POWERS), 'med');
+    if (tiles >= BUILDING_LOOT.hugeTiles) kinds.push('coin');
+  }
+  if (!kinds.length) return;
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  const items: { id: number; kind: PickupKind; x: number; y: number }[] = [];
+  kinds.forEach((kind, i) => {
+    // scatter around the footprint (on the rubble or just outside it), free of obstacles
+    const a = (i / kinds.length) * Math.PI * 2 + world.rng() * 0.8;
+    const r = Math.max(b.w, b.h) / 2 + 6 + world.rng() * 14;
+    const spot = world.findFreeSpot(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5);
+    const pk = add(world, kind, spot.x, spot.y, -1, BUILDING_LOOT.life);
+    if (kind === 'coin') pk.value = Math.round(BUILDING_LOOT.coinBase + tiles / 8);
+    items.push({ id: pk.id, kind, x: pk.x, y: pk.y });
+  });
+  world.emit({ t: 'buildingLoot', id: b.id, x: Math.round(cx), y: Math.round(cy), items });
 }
 
 /** A destroyed hostile robot sometimes drops a med kit. */

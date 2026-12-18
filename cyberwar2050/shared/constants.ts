@@ -144,3 +144,15 @@ export const THROW = {
   smashSpeed: 140, // airborne bodies faster than this smash props they hit
   smashDamage: 60,
 } as const;
+
+// ---- loot from collapsed buildings (bigger building = more and better) ----
+export const BUILDING_LOOT = {
+  smallTiles: 30, // footprint in tiles below this: small
+  largeTiles: 80, // at or above this: large
+  smallChance: 0.4, // small: 40% one power-up or med kit
+  mediumItems: 2, // medium: weapon or power-up + (med kit or coins)
+  largeItems: 3, // large: weapon + power-up + med kit (+ coins on 140+ tiles)
+  hugeTiles: 140,
+  coinBase: 10, // coins = base + tiles / 8
+  life: 45, // seconds the loot stays
+} as const;

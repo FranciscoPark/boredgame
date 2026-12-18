@@ -154,6 +154,7 @@ export type GameEvent =
   | { t: 'lastMinute' } // final minute: points doubled
   | { t: 'capsuleIncoming'; x: number; y: number; in: number } // a supply capsule lands here in `in` seconds
   | { t: 'capsuleLanded'; x: number; y: number }
+  | { t: 'buildingLoot'; id: number; x: number; y: number; items: { id: EntityId; kind: PickupKind; x: number; y: number }[] } // loot bursting out of a collapsed building
   | { t: 'emote'; id: PlayerId; kind: EmoteKind; x: number; y: number } // started an emote
   | { t: 'emoteEnd'; id: PlayerId } // finished or cancelled (attack, hit)
   | { t: 'tauntMark'; id: PlayerId; victim: PlayerId; x: number; y: number } // taunted next to a fresh kill

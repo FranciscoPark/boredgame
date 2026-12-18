@@ -15,7 +15,7 @@ import type { DamageSource, World } from './types.ts';
 import { addChaos, damagePlayer } from './combat.ts';
 import { damageVehicle } from './vehicles.ts';
 import { alarmNpcs, damageNpc } from './npc.ts';
-import { dropFromCrate } from './pickups.ts';
+import { dropFromBuilding, dropFromCrate } from './pickups.ts';
 
 type ExplosionSource = 'grenade' | 'vehicle' | 'prop' | 'building' | 'debug' | 'capsule';
 
@@ -203,6 +203,8 @@ export function damageDestructible(world: World, id: number, amount: number, src
     world.emit({ t: 'buildingDestroyed', id, x: cx, y: cy, by });
     addChaos(world, by, 5);
     explode(world, cx, cy, Math.min(b.w, b.h) / 2 + 20, COLLAPSE_DAMAGE, by, 'building');
+    // loot bursts out of the rubble: bigger buildings give more and better
+    dropFromBuilding(world, b);
   }
 }
 

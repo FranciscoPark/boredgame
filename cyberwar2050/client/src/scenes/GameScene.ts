@@ -420,6 +420,7 @@ export class GameScene extends Phaser.Scene {
       this.sfx.onEvent(ev, this.ctx);
       this.hud.onEvent(ev, this.ctx);
       this.coach.onEvent(ev);
+      this.pickupViews.onEvent(ev, time);
       this.roundHud.onEvent(ev);
       this.emoteViews.onEvent(ev);
       this.killCard.onEvent(ev, this.ctx);
