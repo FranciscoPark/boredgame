@@ -46,6 +46,7 @@ const CONTROLS: [string, string][] = [
   ['N', '소리 켜기/끄기'],
   ['T', '해볼 것 목록 접기/펴기'],
   ['/ · F1', '조작법'],
+  ['보급 캡슐', '1분마다 하늘에서 떨어진다(6초 전 경고, 지도에 빨간 표시) · 먼저 열면 RPG 8발 + 방어구 + 공격력, +25점'],
   ['Esc', '메뉴 (↑↓ 이동 · Enter 선택) — 조준 설정, 초대 링크, 맵 초기화'],
   ['Enter', '튜토리얼 건너뛰기'],
   ['마우스 (선택)', '좌클릭 = Z · 우클릭 = X · 조준은 Esc 메뉴에서 마우스로 바꿀 수 있다'],
@@ -554,17 +555,25 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       case 'streak':
         if (ev.n >= 2) pushFeed(`${actor(ctx, ev.id)}<span class="tag orange">×${ev.n} 연속 처치!</span>`, ev.id === myId ? 'mine' : '');
         return;
+      case 'capsuleIncoming':
+        pushFeed(`<span class="cause yellow">▼</span><span class="tag orange">보급 캡슐 낙하 ${ev.in}초 전</span>`, 'sys');
+        toast(`<span class="en">SUPPLY DROP</span>보급 캡슐 낙하! ${ev.in}초 · 지도의 빨간 표시로`, 'big orange', 2600);
+        return;
+      case 'capsuleLanded':
+        pushFeed(`<span class="cause yellow">▼</span><span class="tag">보급 캡슐 착지 · 먼저 가서 열어라</span>`, 'sys');
+        return;
       case 'lastMinute':
         pushFeed(`<span class="cause yellow">${icon('crown')}</span><span class="tag orange">마지막 1분! 점수 2배</span>`, 'sys');
         toast(`<span class="en">LAST MINUTE</span>마지막 1분! 점수 2배`, 'big orange', 2400);
         return;
       case 'pickup':
+        if (ev.kind === 'capsule') pushFeed(`${actor(ctx, ev.by)}<span class="cause yellow">▼</span><span class="tag orange">보급 캡슐 획득!</span>`, ev.by === myId ? 'mine' : '');
         if (ev.kind === 'coin' && (ev.value ?? 0) >= 50) {
           pushFeed(`${actor(ctx, ev.by)}<span class="cause yellow">$</span><span class="tag">코인 +${ev.value}</span>`, ev.by === myId ? 'mine' : '');
         }
         if (ev.by === myId && ev.kind !== 'coin') {
           const label =
-            ev.kind === 'med' ? '회복 키트' : ev.kind === 'dmg' ? '공격력 강화' : ev.kind === 'speed' ? '속도 강화' : ev.kind === 'armor' ? '방어구' : SPECIALS[ev.kind].name;
+            ev.kind === 'med' ? '회복 키트' : ev.kind === 'dmg' ? '공격력 강화' : ev.kind === 'speed' ? '속도 강화' : ev.kind === 'armor' ? '방어구' : ev.kind === 'capsule' ? '보급 캡슐: RPG-9 로켓 8발 + 방어구 + 공격력' : ev.kind === 'capsuleDrop' ? '' : SPECIALS[ev.kind].name;
           toast(`<span class="en">PICKUP</span>${esc(label)}${ev.kind in SPECIALS ? ' · 3번 슬롯' : ''}`, 'small', 1300);
         }
         return;

@@ -4,6 +4,41 @@ import type { Palette } from './pixel.ts';
 const K = 0x0a0912;
 
 export const PICKUP_SPRITES: Record<string, { grid: string[]; pal: Palette }> = {
+  // supply capsule: armoured drop pod with a gold stripe and a beacon light
+  pk_capsule: {
+    grid: [
+      '.....kkkkkk.....',
+      '....kwwrrwwk....',
+      '...kMMMMMMMMk...',
+      '..kMMMMMMMMMMk..',
+      '..kMYYYYYYYYMk..',
+      '..kMMMMMMMMMMk..',
+      '..kmmmmmmmmmmk..',
+      '..kmYYYYYYYYmk..',
+      '..kmmmmmmmmmmk..',
+      '...kmmmmmmmmk...',
+      '..kk.kkkkkk.kk..',
+      '.kk..........kk.',
+    ],
+    pal: { k: K, M: 0xc8d0dc, m: 0x6a7280, Y: 0xffd23f, w: 0xffffff, r: 0xff3b4e },
+  },
+  // landing zone target
+  pk_capsuleDrop: {
+    grid: [
+      '....rrrrrrrr....',
+      '..rr........rr..',
+      '.r.....rr.....r.',
+      '.r.....rr.....r.',
+      'r......rr......r',
+      'r..rrrrrrrrrr..r',
+      'r......rr......r',
+      '.r.....rr.....r.',
+      '.r.....rr.....r.',
+      '..rr........rr..',
+      '....rrrrrrrr....',
+    ],
+    pal: { r: 0xff3b4e },
+  },
   pk_shotgun: {
     grid: [
       'kkkkkkkkkkkk....',

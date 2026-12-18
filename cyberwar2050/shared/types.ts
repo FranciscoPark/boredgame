@@ -51,7 +51,8 @@ export interface PlayerState {
   streak: number; // kills since last death (score multiplier)
 }
 
-export type PickupKind = SpecialWeapon | 'dmg' | 'speed' | 'armor' | 'med' | 'coin';
+// capsuleDrop = marker of a supply capsule about to land (not collectable); capsule = the landed capsule
+export type PickupKind = SpecialWeapon | 'dmg' | 'speed' | 'armor' | 'med' | 'coin' | 'capsule' | 'capsuleDrop';
 
 export interface PickupState {
   id: EntityId;
@@ -73,7 +74,7 @@ export interface RoundInfo {
 }
 
 export type ScoreReason =
-  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold' | 'finisher' | 'coin';
+  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold' | 'finisher' | 'coin' | 'capsule';
 
 export interface RoundResult {
   id: PlayerId;

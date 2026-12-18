@@ -21,6 +21,8 @@ interface PickupView {
 
 /** Glow colour by kind: green med, yellow coin, orange weapons, cyan power-ups. */
 export function pickupColor(kind: PickupKind): number {
+  if (kind === 'capsuleDrop') return 0xff3b4e;
+  if (kind === 'capsule') return 0xffe14a;
   if (kind === 'med') return 0x5aff6a;
   if (kind === 'coin') return 0xffd23f;
   if (kind === 'shotgun' || kind === 'smg' || kind === 'rocket') return 0xff8a1a;
@@ -49,7 +51,18 @@ export class PickupViews {
       v.glow.setPosition(p.x, p.y).setScale(0.9 + pulse * 0.25).setAlpha(0.3 + pulse * 0.25);
       v.ring.setPosition(p.x, p.y + 3).setScale((0.36 + pulse * 0.12) * 1, (0.36 + pulse * 0.12) * 0.55).setAlpha(0.5 + pulse * 0.4);
       v.body.setPosition(p.x, p.y - 3 + bob).setDepth(p.y + 1);
-      v.label?.setPosition(p.x, p.y - 13 + bob).setText(`+${p.value ?? 0}`);
+      if (p.kind === 'capsuleDrop') {
+        // landing zone: a red target and a shadow that grows as the capsule falls
+        const left = Math.max(0, p.value ?? 0);
+        const grow = 1 - Math.min(1, left / 6);
+        v.shadow.setPosition(p.x, p.y).setScale(0.6 + grow * 2.4, 0.4 + grow * 1.6).setAlpha(0.35 + grow * 0.5);
+        v.ring.setPosition(p.x, p.y).setScale(2.2 - grow, 1.3 - grow * 0.6).setAlpha(0.6 + pulse * 0.4);
+        v.glow.setScale(2 + pulse).setAlpha(0.35 + pulse * 0.3);
+        v.body.setPosition(p.x, p.y);
+      } else if (p.kind === 'capsule') {
+        v.glow.setScale(1.8 + pulse * 0.6).setAlpha(0.45 + pulse * 0.3);
+      }
+      v.label?.setPosition(p.x, p.y - 13 + bob).setText(p.kind === 'capsuleDrop' ? `보급 ${p.value ?? 0}` : `+${p.value ?? 0}`);
     }
     for (const [id, v] of this.views)
       if (v.seen !== seen) {
@@ -72,7 +85,7 @@ export class PickupViews {
       ring: s.add.image(p.x, p.y, FX_ATLAS, 'ring').setBlendMode(Phaser.BlendModes.ADD).setTint(col).setDepth(DEPTH.shadow + 2),
       body: s.add.image(p.x, p.y, ATLAS, `pk_${p.kind}`),
       label:
-        p.kind === 'coin'
+        p.kind === 'coin' || p.kind === 'capsuleDrop'
           ? s.add
               .text(p.x, p.y, '', { fontFamily: TAG_FONT, fontSize: '8px', color: '#ffe680', stroke: '#000000', strokeThickness: 2 })
               .setOrigin(0.5, 1)

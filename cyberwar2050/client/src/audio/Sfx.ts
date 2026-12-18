@@ -683,7 +683,7 @@ export const createSfx: CreateSfx = () => {
         if (!s) return;
         if (ev.kind === 'coin') S.coin(s, (ev.value ?? 0) >= 50);
         else if (ev.kind === 'med') S.healTone(s);
-        else if (ev.kind === 'shotgun' || ev.kind === 'smg' || ev.kind === 'rocket') S.weaponGet(s);
+        else if (ev.kind === 'shotgun' || ev.kind === 'smg' || ev.kind === 'rocket' || ev.kind === 'capsule') S.weaponGet(s);
         else S.powerGet(s);
         return;
       }
@@ -691,6 +691,9 @@ export const createSfx: CreateSfx = () => {
         if (ev.n >= 2 && throttle('streak', 300)) S.streak(ev.n, ev.id === me);
         return;
       case 'lastMinute':
+        S.alarm();
+        return;
+      case 'capsuleIncoming':
         S.alarm();
         return;
       default:

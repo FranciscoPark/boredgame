@@ -145,6 +145,19 @@ export class Minimap {
       const px = X(pk.x);
       const py = Y(pk.y);
       switch (pk.kind) {
+        case 'capsule':
+        case 'capsuleDrop': {
+          // supply capsule: a big pulsing ring everyone can see
+          const pulse = (t % 800) / 800;
+          g.strokeStyle = pk.kind === 'capsuleDrop' ? `rgba(255,59,78,${1 - pulse * 0.5})` : `rgba(255,225,74,${1 - pulse * 0.5})`;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(px, py, (5 + pulse * 6) * k, 0, Math.PI * 2);
+          g.stroke();
+          g.fillStyle = pk.kind === 'capsuleDrop' ? '#ff3b4e' : '#ffe14a';
+          g.fillRect(px - 2.5 * k, py - 2.5 * k, 5 * k, 5 * k);
+          break;
+        }
         case 'med':
           g.fillStyle = '#3dff8a';
           g.fillRect(px - 3 * k, py - 1 * k, 6 * k, 2 * k);

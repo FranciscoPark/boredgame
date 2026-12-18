@@ -3,9 +3,10 @@
 // spot pickup comes back after a timer. Crates and hostile robots sometimes drop one. On death a
 // player drops the found weapon (with its ammo) where they fell and loses all power-ups, so getting
 // stronger matters but a leader cannot snowball forever. Everything resets with the round.
-import { MED_HEAL, MED_REVIVE_HP, PICKUP, PLAYER_MAX_HP, POWERUP, SPECIALS } from '../../shared/constants.ts';
+import { CAPSULE, MED_HEAL, MED_REVIVE_HP, PICKUP, PLAYER_MAX_HP, POWERUP, SPECIALS } from '../../shared/constants.ts';
 import type { PickupKind, SpecialWeapon } from '../../shared/types.ts';
 import type { ServerPickup, ServerPlayer, World } from './types.ts';
+import { explode } from './destruction.ts';
 
 const WEAPONS: SpecialWeapon[] = ['shotgun', 'smg', 'rocket'];
 const POWERS: PickupKind[] = ['dmg', 'speed', 'armor'];
@@ -17,6 +18,13 @@ interface Spot {
   respawnT: number; // > 0 while empty
 }
 const spots = new WeakMap<World, Spot[]>();
+
+/** Supply capsule cycle per world: counts down to the next drop, then a warning, then the landing. */
+interface CapsuleState {
+  next: number; // seconds until the next warning
+  falling: { x: number; y: number; left: number; marker: number } | null;
+}
+const capsules = new WeakMap<World, CapsuleState>();
 
 const pick = <T>(world: World, arr: readonly T[]): T => arr[Math.floor(world.rng() * arr.length) % arr.length];
 
@@ -58,6 +66,7 @@ export function initPickups(world: World): void {
     list.push({ x: c.x, y: c.y, group: groups[i], respawnT: 0 });
   }
   spots.set(world, list);
+  capsules.set(world, { next: CAPSULE.first, falling: null });
   list.forEach((s, i) => add(world, kindFor(world, s.group), s.x, s.y, i, Infinity));
 }
 
@@ -89,6 +98,15 @@ export function applyPickup(p: ServerPlayer, pk: ServerPickup): boolean {
       return true;
     case 'coin':
       return true; // points are paid by the round system on the 'pickup' event
+    case 'capsuleDrop':
+      return false; // only a marker of where the capsule will land
+    case 'capsule':
+      // the strongest loot: a fully loaded RPG, armour and a damage stack
+      p.special = 'rocket';
+      p.specialAmmo = CAPSULE.rocketAmmo;
+      p.armor = Math.min(POWERUP.armorMax, p.armor + CAPSULE.armor);
+      p.dmgUp = Math.min(POWERUP.maxStacks, p.dmgUp + CAPSULE.dmgUp);
+      return true;
     case 'med':
       if (p.life === 'downed') {
         // crawling onto a med kit gets a downed player back up
@@ -106,6 +124,7 @@ export function applyPickup(p: ServerPlayer, pk: ServerPickup): boolean {
 }
 
 export function updatePickups(world: World, dt: number): void {
+  updateCapsule(world, dt);
   const list = spots.get(world) ?? [];
   // respawn taken spots
   list.forEach((s, i) => {
@@ -125,6 +144,7 @@ export function updatePickups(world: World, dt: number): void {
       }
     }
     for (const p of world.players.values()) {
+      if (pk.kind === 'capsuleDrop') break;
       if (p.vehicle !== 0 || p.life === 'dead' || (p.life === 'downed' && pk.kind !== 'med')) continue;
       if (Math.hypot(p.x - pk.x, p.y - pk.y) > PICKUP.radius) continue;
       if (!applyPickup(p, pk)) continue;
@@ -135,6 +155,42 @@ export function updatePickups(world: World, dt: number): void {
       break;
     }
   }
+}
+
+/** Supply capsule: warn everyone, grow a shadow, slam down (damaging what it lands on), wait to be claimed. */
+function updateCapsule(world: World, dt: number): void {
+  const st = capsules.get(world);
+  if (!st) return;
+  if (st.falling) {
+    const f = st.falling;
+    f.left -= dt;
+    const marker = world.pickups.get(f.marker);
+    if (marker) marker.value = Math.max(0, Math.ceil(f.left));
+    if (f.left > 0) return;
+    world.pickups.delete(f.marker);
+    st.falling = null;
+    st.next = CAPSULE.interval;
+    // an unclaimed older capsule is replaced
+    for (const pk of [...world.pickups.values()]) if (pk.kind === 'capsule') world.pickups.delete(pk.id);
+    explode(world, f.x, f.y, CAPSULE.impactRadius, CAPSULE.impactDamage, '', 'capsule');
+    add(world, 'capsule', f.x, f.y, -1, Infinity);
+    world.emit({ t: 'capsuleLanded', x: Math.round(f.x), y: Math.round(f.y) });
+    return;
+  }
+  st.next -= dt;
+  if (st.next > 0) return;
+  // an open spot: a random player spawn point (sidewalks, plazas), nudged free of obstacles
+  const s = world.map.spawns[Math.floor(world.rng() * world.map.spawns.length) % world.map.spawns.length];
+  const c = world.findFreeSpot(s.x + (world.rng() - 0.5) * 40, s.y + (world.rng() - 0.5) * 40, 14);
+  const m = add(world, 'capsuleDrop', c.x, c.y, -1, CAPSULE.warn + 1);
+  m.value = CAPSULE.warn;
+  st.falling = { x: c.x, y: c.y, left: CAPSULE.warn, marker: m.id };
+  world.emit({ t: 'capsuleIncoming', x: Math.round(c.x), y: Math.round(c.y), in: CAPSULE.warn });
+}
+
+/** Seconds until the next capsule warning (tests). */
+export function capsuleState(world: World): CapsuleState | undefined {
+  return capsules.get(world);
 }
 
 /** On death: drop the found weapon where the player fell, lose all power-ups. */

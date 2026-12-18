@@ -17,7 +17,7 @@ import { damageVehicle } from './vehicles.ts';
 import { alarmNpcs, damageNpc } from './npc.ts';
 import { dropFromCrate } from './pickups.ts';
 
-type ExplosionSource = 'grenade' | 'vehicle' | 'prop' | 'building' | 'debug';
+type ExplosionSource = 'grenade' | 'vehicle' | 'prop' | 'building' | 'debug' | 'capsule';
 
 // ---- local tuning ----
 const BURN_DPS = 3; // stage-2 buildings smoulder

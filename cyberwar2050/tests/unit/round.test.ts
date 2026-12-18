@@ -151,3 +151,10 @@ test('round lifecycle: play -> results with ranking and awards -> one reset requ
   assert.equal(rs.phase, 'play');
   assert.equal(score('p2'), 0);
 });
+
+test('opening the supply capsule is worth points', async () => {
+  const { CAPSULE } = await import('../../shared/constants.ts');
+  const { fire, score } = setup();
+  fire({ t: 'pickup', id: 1, kind: 'capsule', by: 'p2', x: 0, y: 0 });
+  assert.equal(score('p2'), CAPSULE.points);
+});

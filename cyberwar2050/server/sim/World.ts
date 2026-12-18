@@ -430,7 +430,7 @@ export class World implements WorldApi {
       destr,
       events: this.events,
       round: this.rounds.info(this.round),
-      pickups: [...this.pickups.values()].map((k) => (k.kind === 'coin' ? { id: k.id, kind: k.kind, x: k.x, y: k.y, value: k.value } : { id: k.id, kind: k.kind, x: k.x, y: k.y })),
+      pickups: [...this.pickups.values()].map((k) => (k.kind === 'coin' || k.kind === 'capsuleDrop' ? { id: k.id, kind: k.kind, x: k.x, y: k.y, value: k.value } : { id: k.id, kind: k.kind, x: k.x, y: k.y })),
     };
     const json = JSON.stringify(body, roundReplacer);
     this.events = [];

@@ -138,7 +138,7 @@ export type DestructionModule = {
   updateDestruction(world: World, dt: number): void;
   damageDestructible(world: World, id: number, amount: number, src: DamageSource): void;
   /** Radial damage to everything (players, npcs, vehicles, props, buildings) + 'explosion' event. */
-  explode(world: World, x: number, y: number, radius: number, damage: number, by: Actor, source: 'grenade' | 'vehicle' | 'prop' | 'building' | 'debug'): void;
+  explode(world: World, x: number, y: number, radius: number, damage: number, by: Actor, source: 'grenade' | 'vehicle' | 'prop' | 'building' | 'debug' | 'capsule'): void;
 };
 
 export type NpcModule = {

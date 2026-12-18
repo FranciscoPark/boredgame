@@ -81,3 +81,40 @@ test('rocket explodes on impact; armour soaks damage; smg fires fast', () => {
   w.run(0.5);
   assert.ok(60 - c.specialAmmo >= 6, `smg fired ${60 - c.specialAmmo} in 0.5 s`);
 });
+
+test('supply capsule: warning at 45 s, lands 6 s later with an impact, one player claims it, resets with the round', async () => {
+  const { CAPSULE } = await import('../../shared/constants.ts');
+  const { capsuleState } = await import('../../server/sim/pickups.ts');
+  const w = new TestWorld();
+  initPickups(w);
+  w.run(CAPSULE.first - 0.5);
+  assert.equal(w.ofType('capsuleIncoming').length, 0);
+  w.run(1);
+  const inc = w.ofType('capsuleIncoming');
+  assert.equal(inc.length, 1);
+  assert.ok([...w.pickups.values()].some((k) => k.kind === 'capsuleDrop'), 'landing marker');
+  // a player waiting on the landing zone cannot take the marker, and gets hit by the impact
+  const a = w.addPlayer('a', inc[0].x + 30, inc[0].y);
+  const b = w.addPlayer('b', inc[0].x - 30, inc[0].y);
+  a.protectT = 0; b.protectT = 0;
+  a.x = inc[0].x; a.y = inc[0].y;
+  w.run(CAPSULE.warn + 0.2);
+  assert.equal(w.ofType('capsuleLanded').length, 1);
+  assert.ok(w.ofType('explosion').some((e) => e.source === 'capsule'), 'impact explosion');
+  assert.ok(a.hp < 100 || a.life !== 'alive', 'impact hurt the player standing under it');
+  // a was standing there: hurt by the impact, then the first to open it; b arriving later gets nothing
+  assert.equal(a.special, 'rocket');
+  assert.equal(a.specialAmmo, CAPSULE.rocketAmmo);
+  assert.ok(a.armor > 0);
+  b.x = inc[0].x; b.y = inc[0].y;
+  w.run(0.3);
+  assert.equal(b.special, '');
+  assert.equal(w.ofType('pickup').filter((e) => e.kind === 'capsule').length, 1);
+  assert.ok(![...w.pickups.values()].some((k) => k.kind === 'capsule'));
+  // next one comes after the interval; a new round restarts the cycle
+  const nx = capsuleState(w)!.next;
+  assert.ok(nx > CAPSULE.interval - 2 && nx <= CAPSULE.interval, `next drop in ${nx}`);
+  initPickups(w);
+  assert.equal(capsuleState(w)!.next, CAPSULE.first);
+  assert.ok(![...w.pickups.values()].some((k) => k.kind === 'capsule' || k.kind === 'capsuleDrop'));
+});

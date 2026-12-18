@@ -105,3 +105,16 @@ export const PICKUP = {
   coinLife: 45, // a coin pile stays this long
 } as const;
 export const MED_REVIVE_HP = 35; // a downed player who crawls onto a med kit gets up with this
+
+// ---- supply capsule: drops from the sky, everyone converges ----
+export const CAPSULE = {
+  first: 45, // seconds into a round for the first drop
+  interval: 60, // seconds between drops
+  warn: 6, // announced this long before it lands (beacon + growing shadow)
+  impactRadius: 44,
+  impactDamage: 45, // hurts whatever it lands on
+  rocketAmmo: 8, // contents: an RPG-9 loaded with 8 rockets (regular pickup: 4)
+  armor: 50, // + armour
+  dmgUp: 1, // + one damage stack
+  points: 25, // for opening it
+} as const;

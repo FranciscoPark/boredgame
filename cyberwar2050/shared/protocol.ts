@@ -137,7 +137,7 @@ export type GameEvent =
   | { t: 'horn'; vid: EntityId; x: number; y: number }
   | { t: 'vehicleBurning'; vid: EntityId; x: number; y: number }
   | { t: 'vehicleDestroyed'; vid: EntityId; x: number; y: number; by: Actor }
-  | { t: 'explosion'; x: number; y: number; r: number; by: Actor; source: 'grenade' | 'vehicle' | 'prop' | 'building' | 'debug' }
+  | { t: 'explosion'; x: number; y: number; r: number; by: Actor; source: 'grenade' | 'vehicle' | 'prop' | 'building' | 'debug' | 'capsule' }
   | { t: 'propDestroyed'; id: number; x: number; y: number; by: Actor }
   | { t: 'buildingStage'; id: number; stage: number; x: number; y: number } // stage 1..2 (damage), 3 = collapsed
   | { t: 'buildingDestroyed'; id: number; x: number; y: number; by: Actor }
@@ -149,5 +149,7 @@ export type GameEvent =
   | { t: 'pickup'; id: EntityId; kind: PickupKind; by: PlayerId; x: number; y: number; value?: number }
   | { t: 'streak'; id: PlayerId; n: number; mult: number } // kill streak changed (n kills, score multiplier)
   | { t: 'lastMinute' } // final minute: points doubled
+  | { t: 'capsuleIncoming'; x: number; y: number; in: number } // a supply capsule lands here in `in` seconds
+  | { t: 'capsuleLanded'; x: number; y: number }
 
 export type { WeaponId };
