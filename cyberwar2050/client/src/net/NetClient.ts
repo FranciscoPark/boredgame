@@ -392,6 +392,7 @@ class Client implements NetClient {
   onMapReset(cb: (map: CityMap) => void): void { this.resetCbs.push(cb); }
   onDisconnect(cb: (reason: string) => void): void { this.discCbs.push(cb); }
   resetMap(): void { this.send({ type: 'cmd', cmd: 'resetMap' }); }
+  newMatch(): void { this.send({ type: 'cmd', cmd: 'newMatch' }); }
   debug_(op: Record<string, unknown>): void {
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ ...op, type: 'debug' }));
   }

@@ -10,6 +10,8 @@ export const stubSfx = (): Sfx => ({
   update() {},
   localShot() {},
   localSwing() {},
+  cluck() {},
+  fanfare() {},
   setMuted() {},
 });
 

@@ -13,6 +13,8 @@ import type {
   PickupState,
   PlayerState,
   ProjectileState,
+  MatchInfo,
+  MatchStanding,
   RoundAward,
   RoundInfo,
   RoundResult,
@@ -39,7 +41,7 @@ export interface InputMsg {
 
 export interface CmdMsg {
   type: 'cmd';
-  cmd: 'resetMap'; // host only: new city (new seed), everyone respawns, scores reset
+  cmd: 'resetMap' | 'newMatch'; // host only: new city (new seed), everyone respawns, scores reset; newMatch also clears the match totals
 }
 
 export interface PingMsg {
@@ -151,7 +153,8 @@ export type GameEvent =
   | { t: 'bounty'; id: PlayerId | ''; prev: PlayerId | '' } // new bounty holder ('' = nobody)
   | { t: 'zone'; phase: 'warn' | 'start'; x: number; y: number; r: number; final: number; in: number } // shrinking safe zone (in = s until it starts)
   | { t: 'leadChange'; id: PlayerId; prev: PlayerId } // the crown changed hands (announced; quiet window against ping-pong)
-  | { t: 'roundEnd'; no: number; results: RoundResult[]; awards: RoundAward[]; next: number } // next = seconds to the next round
+  | { t: 'roundEnd'; no: number; results: RoundResult[]; awards: RoundAward[]; next: number; match?: MatchInfo } // next = seconds to the next round
+  | { t: 'matchEnd'; standings: MatchStanding[]; rounds: { round: number; id: PlayerId; name: string; score: number }[]; awards: RoundAward[]; winner: PlayerId; last: PlayerId; next: number }
   | { t: 'roundStart'; no: number; seconds: number }
   | { t: 'pickup'; id: EntityId; kind: PickupKind; by: PlayerId; x: number; y: number; value?: number }
   | { t: 'streak'; id: PlayerId; n: number; mult: number } // kill streak changed (n kills, score multiplier)

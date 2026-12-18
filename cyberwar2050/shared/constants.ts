@@ -17,6 +17,9 @@ export const SERVER_PORT = 2050;
 export const WS_PATH = '/ws';
 export const NAME_MAX = 12;
 
+// ---- match: best of three rounds (totals add up; ceremony after the last) ----
+export const MATCH = { rounds: 3, ceremony: 18 } as const;
+
 // ---- player ----
 export const PLAYER_RADIUS = 6;
 export const PLAYER_MAX_HP = 100;

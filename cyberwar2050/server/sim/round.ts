@@ -11,9 +11,9 @@
 //  - the same target can earn you revive points once per 45 s, heal points at most 40 per 60 s
 //  - killing yourself costs points
 import type { GameEvent } from '../../shared/protocol.ts';
-import type { PlayerId, RoundAward, RoundInfo, RoundPhase, RoundResult, ScoreReason } from '../../shared/types.ts';
+import type { MatchInfo, MatchStanding, PlayerId, RoundAward, RoundInfo, RoundPhase, RoundResult, ScoreReason } from '../../shared/types.ts';
 import { PROP_ID_MIN, PROP_SPECS, type CityMap } from '../../shared/map.ts';
-import { CAPSULE, RAMPAGE, VAULT } from '../../shared/constants.ts';
+import { CAPSULE, MATCH, RAMPAGE, VAULT } from '../../shared/constants.ts';
 const CAPSULE_POINTS = CAPSULE.points;
 
 export const ROUND = {
@@ -56,6 +56,7 @@ export interface RoundPlayer {
   x: number;
   y: number;
   streak: number;
+  chicken?: boolean;
 }
 
 /** Kill streak -> score multiplier: 2 kills x2, 4+ kills x3. */
@@ -93,7 +94,7 @@ interface Fun {
 /** World units per metre (the HUD shows distances in metres). */
 export const UNITS_PER_M = 16;
 
-const SELF_EVENTS = new Set<GameEvent['t']>(['score', 'bounty', 'roundEnd', 'roundStart']);
+const SELF_EVENTS = new Set<GameEvent['t']>(['score', 'bounty', 'roundEnd', 'roundStart', 'matchEnd']);
 
 export class RoundSystem {
   phase: RoundPhase = 'play';
@@ -110,16 +111,89 @@ export class RoundSystem {
   private lastMinuteSaid = false;
   private resetRequested = false;
 
+  // ---- best of three: totals of finished rounds; the ceremony after the last ----
+  /** Round of the match being played (1..MATCH.rounds). */
+  matchRound = 1;
+  private totals = new Map<PlayerId, number>();
+  private matchKills = new Map<PlayerId, number>();
+  /** Players present when the match started: only they can draw the chicken forfeit. */
+  private eligible = new Set<PlayerId>();
+  private roundWinners: { round: number; id: PlayerId; name: string; score: number }[] = [];
+  /** The current round reached its end (a manual reset before that replays the same match round). */
+  private roundEnded = false;
+  private newMatchNext = false; // the first match is under way from the start
+  /** Last place of the previous match: chicken in round 1 of the next one. */
+  private forfeit: PlayerId | '' = '';
+  /** Winner of the previous match (billboard). */
+  champion = '';
+
   constructor(host: RoundHost) {
     this.host = host;
   }
 
   info(no: number): RoundInfo {
-    return { no, phase: this.phase, left: Math.max(0, Math.round(this.left * 10) / 10), leader: this.leader, double: this.phase === 'play' && this.left <= 60 };
+    return {
+      no,
+      phase: this.phase,
+      left: Math.max(0, Math.round(this.left * 10) / 10),
+      leader: this.leader,
+      double: this.phase === 'play' && this.left <= 60,
+      match: this.matchInfo(),
+      ...(this.champion ? { champion: this.champion } : {}),
+    };
+  }
+
+  matchInfo(): MatchInfo {
+    return { round: this.matchRound, of: MATCH.rounds, totals: [...this.host.players.keys()].map((id) => ({ id, total: this.totals.get(id) ?? 0 })) };
+  }
+
+  total(id: PlayerId): number {
+    return this.totals.get(id) ?? 0;
+  }
+
+  isEligible(id: PlayerId): boolean {
+    return this.eligible.has(id);
+  }
+
+  /** A player joined: during round 1 they count for the forfeit; later joiners start at 0 and do not. */
+  addPlayer(id: PlayerId): void {
+    if (this.matchRound === 1 && !this.roundEnded) this.eligible.add(id);
+  }
+
+  /** Host command: the next restart() begins a fresh match (totals cleared, no forfeit). */
+  requestNewMatch(): void {
+    this.newMatchNext = true;
+    this.forfeit = '';
+  }
+
+  /** Match standings of the players present, best first (ties: more kills, then id). */
+  standings(): MatchStanding[] {
+    return [...this.host.players.values()]
+      .map((p) => ({ id: p.id, name: p.name, color: p.color, total: this.total(p.id), kills: this.matchKills.get(p.id) ?? 0 }))
+      .sort((a, b) => b.total - a.total || b.kills - a.kills || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  private startMatchRound(): void {
+    if (this.newMatchNext) {
+      this.newMatchNext = false;
+      this.matchRound = 1;
+      this.totals.clear();
+      this.matchKills.clear();
+      this.roundWinners = [];
+      this.eligible = new Set(this.host.players.keys());
+      const loser = this.forfeit;
+      this.forfeit = '';
+      for (const p of this.host.players.values()) p.chicken = p.id === loser;
+    } else {
+      if (this.roundEnded) this.matchRound = Math.min(MATCH.rounds, this.matchRound + 1);
+      if (this.matchRound > 1) for (const p of this.host.players.values()) p.chicken = false;
+    }
+    this.roundEnded = false;
   }
 
   /** A fresh round (after every map reset, manual or automatic). Scores go back to zero. */
   restart(no: number): void {
+    this.startMatchRound();
     this.phase = 'play';
     this.left = ROUND.seconds;
     this.leader = '';
@@ -142,6 +216,7 @@ export class RoundSystem {
   }
 
   removePlayer(id: PlayerId): void {
+    this.eligible.delete(id);
     this.stats.delete(id);
     this.fun.delete(id);
     if (this.leader === id) this.updateLeader();
@@ -405,8 +480,26 @@ export class RoundSystem {
 
   private endRound(): void {
     this.phase = 'results';
-    this.left = ROUND.results;
+    this.roundEnded = true;
     const { results, awards } = this.results();
-    this.host.emit({ t: 'roundEnd', no: this.host.round, results, awards, next: ROUND.results });
+    for (const r of results) {
+      this.totals.set(r.id, this.total(r.id) + r.score);
+      this.matchKills.set(r.id, (this.matchKills.get(r.id) ?? 0) + r.kills);
+    }
+    const top = results[0];
+    if (top) this.roundWinners.push({ round: this.matchRound, id: top.score > 0 ? top.id : '', name: top.score > 0 ? top.name : '', score: top.score });
+    const last = this.matchRound >= MATCH.rounds;
+    this.left = last ? MATCH.ceremony : ROUND.results;
+    this.host.emit({ t: 'roundEnd', no: this.host.round, results, awards, next: this.left, match: this.matchInfo() });
+    if (!last) return;
+    const standings = this.standings();
+    const winner = standings[0] && standings[0].total > 0 ? standings[0] : null;
+    // forfeit: the eligible player with the lowest total (ties: fewer kills, then id); nobody with one player
+    const pool = standings.filter((s) => this.eligible.has(s.id));
+    const loser = pool.length >= 2 ? [...pool].sort((a, b) => a.total - b.total || a.kills - b.kills || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0] : null;
+    this.champion = winner ? winner.name : '';
+    this.forfeit = loser && loser.id !== winner?.id ? loser.id : '';
+    this.newMatchNext = true;
+    this.host.emit({ t: 'matchEnd', standings, rounds: this.roundWinners, awards, winner: winner?.id ?? '', last: this.forfeit, next: this.left });
   }
 }

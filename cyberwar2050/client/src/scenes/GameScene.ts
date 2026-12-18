@@ -1,6 +1,7 @@
 // The one gameplay scene. Per frame (see contracts.ts): input -> net.setIntent; render state;
 // events -> views/fx/sfx/hud; destructible changes -> city; sync views; camera; fx/sfx/hud update.
 import Phaser from 'phaser';
+import { buildingHeight } from '../art/buildings.ts';
 import { VEHICLES, WEAPONS } from '../../../shared/constants.ts';
 import type { CityMap } from '../../../shared/map.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
@@ -131,6 +132,7 @@ export class GameScene extends Phaser.Scene {
     this.rampageViews = new RampageViews(this);
     this.emoteViews = new EmoteViews(this);
     this.views.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
+    this.views.onCluck = (x, y) => this.sfx.cluck(x, y);
     this.atmo = new Atmosphere(this);
     this.ctrl = createInput(this, () => this.anchor);
     this.city.build(net.map, net.destr);
@@ -320,6 +322,50 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Red target ring + tag on the bounty holder, visible to everyone. */
+  /** Previous match winner on a lit roof billboard of a big building near the city centre. */
+  private billboard: Phaser.GameObjects.Container | null = null;
+  private billboardKey = '';
+  private syncBillboard(time: number) {
+    const name = this.net.roundInfo?.champion ?? '';
+    const map = this.net.map;
+    const key = name && map ? `${map.seed}|${name}` : '';
+    if (key !== this.billboardKey) {
+      this.billboardKey = key;
+      this.billboard?.destroy();
+      this.billboard = null;
+      if (key && map) {
+        const cx = map.width / 2;
+        const cy = map.height / 2;
+        let best: (typeof map.buildings)[number] | null = null;
+        let bestS = -Infinity;
+        for (const b of map.buildings) {
+          if (b.vault || b.w < 56 || b.h < 40) continue;
+          const s = b.w * b.h - Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) * 40;
+          if (s > bestS) {
+            bestS = s;
+            best = b;
+          }
+        }
+        if (best) {
+          const H = buildingHeight(best);
+          const x = best.x + best.w / 2;
+          const y = best.y - H + best.h / 2;
+          const glow = this.add.image(0, 0, 'softglow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd23f).setScale(best.w / 48, 0.9).setAlpha(0.55);
+          const t1 = this.add
+            .text(0, -7, 'CHAMPION', { fontFamily: 'Galmuri9, monospace', fontSize: '8px', color: '#1a1206', backgroundColor: '#ffd23f', padding: { x: 3, y: 1 } })
+            .setOrigin(0.5)
+            .setResolution(4);
+          const t2 = this.add
+            .text(0, 6, `👑 ${name}`, { fontFamily: 'Galmuri11, Galmuri9, monospace', fontSize: '12px', color: '#fff2a0', stroke: '#2a1a00', strokeThickness: 3, backgroundColor: '#140c24', padding: { x: 5, y: 2 } })
+            .setOrigin(0.5)
+            .setResolution(4);
+          this.billboard = this.add.container(x, y, [glow, t1, t2]).setDepth(best.y + best.h + 0.4);
+        }
+      }
+    }
+    if (this.billboard) (this.billboard.list[0] as Phaser.GameObjects.Image).setAlpha(0.45 + 0.15 * Math.sin(time / 300));
+  }
+
   private drawBounty(rs: RenderState, time: number) {
     const g = this.bountyG;
     g.clear();
@@ -573,6 +619,7 @@ export class GameScene extends Phaser.Scene {
     this.sprintDust(rs, delta);
     this.drawBounty(rs, time);
     this.rampageViews.update(rs, time, this.fx);
+    this.syncBillboard(time);
     this.drawDisaster(rs, time, delta);
     this.drawSafeZone(time);
     this.atmo.update(this.cameras.main, delta, time);

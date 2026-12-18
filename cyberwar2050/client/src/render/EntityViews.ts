@@ -27,6 +27,8 @@ interface PlayerView {
   ghostT: number;
   life: string;
   seen: number;
+  chicken?: Img; // forfeit costume (last place of the previous match), created on demand
+  chickenOn?: boolean;
 }
 
 interface VehicleView {
@@ -99,6 +101,8 @@ export class EntityViews {
   private ghostIdx = 0;
   private transients: Transient[] = [];
   private frameNo = 0;
+  /** a chicken-costumed player appeared or respawned (cluck) */
+  onCluck: (x: number, y: number) => void = () => {};
   /** called whenever a vehicle starts/stops burning or moves while burning */
   setBurning: (key: string, x: number, y: number, intensity: number) => void = () => {};
 
@@ -186,6 +190,7 @@ export class EntityViews {
     this.beams.clear();
 
     for (const p of rs.players) this.syncPlayer(p, dt, dtMs, timeMs, seen);
+    for (const p of rs.players) this.syncChicken(p, timeMs);
     for (const [id, v] of this.players)
       if (v.seen !== seen) {
         this.killPlayer(v);
@@ -393,7 +398,35 @@ export class EntityViews {
     v.life = p.life;
   }
 
+  /**
+   * Chicken costume (no gameplay effect): a fat white hen with a red comb sits over the player sprite,
+   * upright and facing the aim side; it clucks when the player appears with it or respawns.
+   */
+  private syncChicken(p: PlayerState, timeMs: number) {
+    const v = this.players.get(p.id);
+    if (!v) return;
+    const on = !!p.chicken && p.life !== 'dead' && v.body.visible;
+    if (on && !v.chicken) {
+      ensureChickenTexture(this.scene);
+      v.chicken = this.scene.add.image(p.x, p.y, 'cw_chicken').setOrigin(0.5, 0.72);
+    }
+    if (v.chicken) {
+      v.chicken.setVisible(on);
+      if (on) {
+        const bob = Math.abs(Math.sin(v.dist / 3)) * 1.5;
+        v.chicken
+          .setPosition(Math.round(v.body.x), Math.round(v.body.y - bob))
+          .setDepth(v.body.depth + 0.5)
+          .setFlipX(Math.cos(p.aim) < 0)
+          .setAlpha(v.body.alpha);
+      }
+    }
+    if (on && !v.chickenOn) this.onCluck(p.x, p.y);
+    v.chickenOn = on;
+  }
+
   private killPlayer(v: PlayerView) {
+    v.chicken?.destroy();
     v.body.destroy();
     v.shadow.destroy();
     v.ring.destroy();
@@ -739,4 +772,45 @@ export class EntityViews {
   has(id: string | number): boolean {
     return typeof id === 'string' ? this.players.has(id) : this.vehicles.has(id) || this.npcs.has(id);
   }
+}
+
+/** 18x18 pixel hen (procedural, drawn once): white body, red comb and wattle, orange beak and feet. */
+function ensureChickenTexture(scene: Phaser.Scene) {
+  if (scene.textures.exists('cw_chicken')) return;
+  const rows = [
+    '..........rr......',
+    '.........rrrr.....',
+    '..........rr......',
+    '.........wwww.....',
+    '........wwwwkw....',
+    '........wwwwwwoo..',
+    '........wwwwwwooo.',
+    '...w....wwwwwwr...',
+    '..ww...wwwwwwwr...',
+    '..wwwwwwwwwwww....',
+    '.wwwwwwwwwwwwww...',
+    '.wwwwggwwwwwwww...',
+    '.wwwwwggwwwwwww...',
+    '..wwwwwwwwwwww....',
+    '...wwwwwwwwww.....',
+    '.....oo...oo......',
+    '.....o.o..o.o.....',
+    '..................',
+  ];
+  const pal: Record<string, string> = { w: '#f4f1ea', g: '#c9c3b6', r: '#e8283c', o: '#ff9a1f', k: '#101018' };
+  const cv = document.createElement('canvas');
+  cv.width = 20;
+  cv.height = 20;
+  const c = cv.getContext('2d')!;
+  // dark outline first (1 px around every filled pixel), then the colours
+  c.fillStyle = '#1a1420';
+  rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== '.' && c.fillRect(x, y, 3, 3)));
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      c.fillStyle = pal[ch];
+      c.fillRect(x + 1, y + 1, 1, 1);
+    }),
+  );
+  scene.textures.addCanvas('cw_chicken', cv);
 }

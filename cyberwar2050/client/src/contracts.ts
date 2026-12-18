@@ -72,6 +72,7 @@ export interface NetClient {
   onMapReset(cb: (map: CityMap) => void): void;
   onDisconnect(cb: (reason: string) => void): void;
   resetMap(): void; // host only (server ignores others)
+  newMatch(): void; // host only: fresh best-of-three match (totals cleared) on a new city
   debug_(op: Record<string, unknown>): void; // sends {type:'debug', ...op}
 }
 
@@ -107,6 +108,10 @@ export interface Sfx {
   update(rs: RenderState, ctx: EventCtx): void; // listener position, my engine loop pitch
   localShot(): void;
   localSwing(): void;
+  /** Chicken costume: a cluck at a world position (or on me when x/y are omitted). */
+  cluck(x?: number, y?: number): void;
+  /** Match ceremony fanfare. */
+  fanfare(): void;
   setMuted(m: boolean): void;
   muted: boolean;
 }

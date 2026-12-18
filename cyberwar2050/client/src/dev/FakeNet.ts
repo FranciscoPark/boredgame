@@ -185,6 +185,10 @@ export class FakeNet implements NetClient {
 
   onDisconnect() {}
 
+  newMatch() {
+    this.resetMap();
+  }
+
   resetMap() {
     this.map = generateCity((Math.random() * 1e9) | 0);
     this.collider = new CityCollider(this.map);

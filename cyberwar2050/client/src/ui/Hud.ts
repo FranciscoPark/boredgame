@@ -279,7 +279,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     help.innerHTML = `<div class="panel modal help">
       <div class="modal-title"><span class="en">CONTROLS</span> 조작법</div>
       <div class="help-grid">${CONTROLS.map(([k, d]) => `<div class="kc">${k.split(' · ').map((x) => `<span class="kcap">${esc(x)}</span>`).join('')}</div><div class="kd">${esc(d)}</div>`).join('')}</div>
-      <div class="help-tip">목표: 5분 라운드 동안 점수 1등. 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수 · 마지막 1분은 2배. 1등(100점 이상)은 왕관을 쓰고 현상금 표적이 된다. 역전되면 모두에게 알림, 화면 위에 1등까지 남은 점수가 보인다. 마지막 1분에는 안전 구역이 줄어든다: 원 밖은 점점 더 아프다. 3연속 처치는 <b>폭주</b>: 20초 동안 이동 +15%, 피해 +25%(처치마다 +8초, 최대 30초)지만 모두에게 위치가 보이고, 폭주를 끝낸 사람은 +100.</div>
+      <div class="help-tip">목표: 매치는 5분 라운드 3번, 점수 합계 1등이 우승(시상대와 다음 매치 동안 도시 전광판에 이름). 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수 · 마지막 1분은 2배. 1등(100점 이상)은 왕관을 쓰고 현상금 표적이 된다. 역전되면 모두에게 알림, 화면 위에 1등까지 남은 점수가 보인다. 마지막 1분에는 안전 구역이 줄어든다: 원 밖은 점점 더 아프다. 3연속 처치는 <b>폭주</b>: 20초 동안 이동 +15%, 피해 +25%(처치마다 +8초, 최대 30초)지만 모두에게 위치가 보이고, 폭주를 끝낸 사람은 +100. 꼴찌는 다음 매치 1라운드를 닭 옷을 입고 시작한다(능력 차이 없음). 방장은 Esc 메뉴에서 새 매치를 시작할 수 있다.</div>
       <button class="btn clickable" data-act="close">알겠다 <span class="kcap">Enter</span> <span class="kcap">Esc</span> <span class="kcap">/</span></button></div>`;
   };
 
@@ -302,7 +302,8 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       ? `<div class="confirm"><div>정말 맵을 초기화할까? 모두 리스폰되고 점수가 초기화된다.</div>
           <div class="row"><button class="btn danger clickable" data-act="reset-yes">초기화</button><button class="btn ghost clickable" data-act="reset-no">취소</button></div></div>`
       : `<button class="btn clickable ${host ? 'warn' : 'disabled'}" data-act="reset" ${host ? '' : 'disabled'}>맵 초기화 (새 라운드)</button>
-         ${host ? '' : '<div class="note">방장만 맵을 초기화할 수 있다</div>'}`;
+         <button class="btn clickable ${host ? 'warn' : 'disabled'}" data-act="newmatch" ${host ? '' : 'disabled'}>새 매치 시작 (3라운드 합계 초기화)</button>
+         ${host ? '' : '<div class="note">방장만 맵을 초기화하거나 새 매치를 시작할 수 있다</div>'}`;
     menu.innerHTML = `<div class="panel modal menu">
       <div class="modal-title"><span class="en">PAUSE</span> 메뉴 <small>↑↓ 이동 · Enter 선택 · Esc 닫기 (게임은 계속 진행 중)</small></div>
       <button class="btn clickable" data-act="resume">계속하기</button>
@@ -394,6 +395,10 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         break;
       case 'reset-yes':
         net.resetMap();
+        setMenu(false);
+        break;
+      case 'newmatch':
+        net.newMatch();
         setMenu(false);
         break;
       case 'invite':

@@ -89,7 +89,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
   const walk = el('div', 'coach-walk', wrap);
   walk.innerHTML = `<div class="cw-top"><span class="cw-tag">TUTORIAL</span><span class="cw-count"></span>
     <button class="cw-skip clickable" data-act="skip" tabindex="-1">건너뛰기 <span class="kcap">Enter</span></button></div>
-    <div class="cw-goal">목표: 5분 동안 점수 1등 · 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수, 3연속은 폭주 · 마지막 1분은 2배</div>
+    <div class="cw-goal">목표: 3라운드(각 5분) 점수 합계 1등 · 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수, 3연속은 폭주 · 마지막 1분은 2배</div>
     <div class="cw-text"></div><div class="cw-dots"></div>`;
   const wCount = walk.querySelector('.cw-count') as HTMLElement;
   const wText = walk.querySelector('.cw-text') as HTMLElement;

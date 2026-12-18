@@ -798,6 +798,9 @@ export const createSfx: CreateSfx = () => {
         if (ev.phase === 'start') S.streak(6, ev.id === me);
         else if (ev.phase === 'end' && (ev.by === me || ev.id === me)) S.weaponGet(ME);
         return;
+      case 'matchEnd':
+        sfx.fanfare();
+        return;
       case 'capsuleIncoming':
         S.alarm();
         return;
@@ -997,6 +1000,22 @@ export const createSfx: CreateSfx = () => {
     },
     localSwing() {
       if (engine.ready) S.whoosh({ g: 0.9, pan: 0 });
+    },
+    cluck(x?: number, y?: number) {
+      if (!engine.ready || !throttle('cluck', 400)) return;
+      const s = x === undefined || y === undefined ? ME : spot(x, y, 700);
+      if (!s) return;
+      // "bok-bok-BAWK": two short squawks and a long rising one, nasal (bandpassed square)
+      tone(s, 'square', 620, 480, 0.07, 0.07, { lp: 2400 });
+      tone(s, 'square', 640, 500, 0.07, 0.07, { lp: 2400, at: 0.12 });
+      tone(s, 'square', 560, 1050, 0.28, 0.08, { lp: 2800, at: 0.26, vib: 30 });
+      noise(s, 'bandpass', 1800, 1200, 3, 0.25, 0.03, { at: 0.26 });
+    },
+    fanfare() {
+      if (!engine.ready) return;
+      [523, 659, 784, 1046].forEach((f, i) => tone(ME, 'sawtooth', f, f, 0.24, 0.07, { at: i * 0.14, lp: 3000 }));
+      tone(ME, 'sawtooth', 1046, 1046, 0.9, 0.08, { at: 0.56, lp: 3600, vib: 12 });
+      tone(ME, 'triangle', 523, 523, 1.2, 0.06, { at: 0.56 });
     },
     setMuted(m: boolean) {
       engine.setMuted(m);

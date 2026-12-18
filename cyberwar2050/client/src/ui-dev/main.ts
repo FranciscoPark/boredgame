@@ -123,6 +123,9 @@ function startGame() {
     resetMap() {
       queue.push({ t: 'mapReset', by: 'p1' });
     },
+    newMatch() {
+      queue.push({ t: 'mapReset', by: 'p1' });
+    },
     debug_() {},
     roundInfo: { no: 1, phase: 'play', left: 187, leader: 'p2', double: false },
   } satisfies NetClient;

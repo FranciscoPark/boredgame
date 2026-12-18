@@ -382,15 +382,15 @@ export class RoomManager {
         return;
       }
       case 'cmd': {
-        if (msg.cmd !== 'resetMap') return;
+        if (msg.cmd !== 'resetMap' && msg.cmd !== 'newMatch') return;
         if (room.hostId !== c.pid) {
-          log(`[room ${room.code}] resetMap from non-host ${c.pid} ignored`);
+          log(`[room ${room.code}] ${msg.cmd} from non-host ${c.pid} ignored`);
           return;
         }
         const now = performance.now();
         if (now - room.lastResetAt < LIMITS.resetCooldownMs) return;
         room.lastResetAt = now;
-        room.broadcast(room.world.reset(c.pid));
+        room.broadcast(msg.cmd === 'newMatch' ? room.world.newMatch(c.pid) : room.world.reset(c.pid));
         return;
       }
       case 'debug': {

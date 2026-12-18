@@ -51,6 +51,7 @@ export interface PlayerState {
   streak: number; // kills since last death (score multiplier)
   rampage?: number; // seconds of rampage left (0 / absent = none)
   air?: number; // seconds left airborne after being blasted (0 or absent = on the ground)
+  chicken?: boolean; // last place of the previous match: chicken costume for round 1 (no gameplay effect)
 }
 
 // capsuleDrop = marker of a supply capsule about to land (not collectable); capsule = the landed capsule
@@ -96,6 +97,22 @@ export interface RoundInfo {
   double: boolean; // last minute: all points doubled
   disaster?: DisasterInfo | null; // city event in progress
   zone?: ZoneInfo | null; // last-minute shrinking safe zone
+  match?: MatchInfo; // best of three
+  champion?: string; // winner of the previous match (shown on a billboard during this match)
+}
+
+export interface MatchInfo {
+  round: number; // 1..of
+  of: number;
+  totals: { id: PlayerId; total: number }[]; // running totals of finished rounds
+}
+
+export interface MatchStanding {
+  id: PlayerId;
+  name: string;
+  color: number;
+  total: number;
+  kills: number;
 }
 
 export type ScoreReason =

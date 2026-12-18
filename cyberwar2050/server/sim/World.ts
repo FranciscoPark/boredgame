@@ -84,6 +84,7 @@ function pickPlayer(p: ServerPlayer) {
     vehicle: p.vehicle, seat: p.seat, reviveT: p.reviveT, healing: p.healing, kills: p.kills, deaths: p.deaths,
     revives: p.revives, chaos: p.chaos, score: p.score, host: p.host,
     special: p.special, specialAmmo: p.specialAmmo, dmgUp: p.dmgUp, speedUp: p.speedUp, armor: p.armor, streak: p.streak, air: p.air ?? 0, rampage: Math.round((p.rampage ?? 0) * 10) / 10,
+    ...(p.chicken ? { chicken: true } : {}),
   };
 }
 function pickVehicle(v: ServerVehicle) {
@@ -293,6 +294,7 @@ export class World implements WorldApi {
     this.queues.set(id, []);
     this.acks.set(id, 0);
     this.safe('combat.respawnPlayer', () => combat.respawnPlayer(this, p));
+    this.safe('rounds.addPlayer', () => this.rounds.addPlayer(id));
     this.emit({ t: 'join', id, name });
     return p;
   }
@@ -492,6 +494,12 @@ export class World implements WorldApi {
   }
 
   // ---------------- map reset ----------------
+
+  /** Host command: a fresh best-of-three match (totals cleared, no forfeit) on a new city. */
+  newMatch(by: PlayerId): MapResetMsg {
+    this.rounds.requestNewMatch();
+    return this.reset(by);
+  }
 
   reset(by: PlayerId): MapResetMsg {
     this.seed = World.randomSeed();
