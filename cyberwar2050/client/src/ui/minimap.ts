@@ -77,7 +77,7 @@ export class Minimap {
   }
 
   /** Draw the full map scaled into `cv`. */
-  draw(cv: HTMLCanvasElement, rs: RenderState, myId: string, t: number, big: boolean): void {
+  draw(cv: HTMLCanvasElement, rs: RenderState, myId: string, t: number, big: boolean, bounty = ''): void {
     const map = this.map;
     const g = cv.getContext('2d');
     if (!map || !g) return;
@@ -128,6 +128,17 @@ export class Minimap {
         g.beginPath();
         g.arc(x, y, (4 + pulse * 9) * u, 0, Math.PI * 2);
         g.stroke();
+      }
+      if (p.id === bounty && p.life !== 'dead') {
+        // bounty holder: pulsing red target everyone can find
+        const pulse = (t % 900) / 900;
+        g.strokeStyle = `rgba(255,59,78,${1 - pulse * 0.6})`;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(x, y, (5 + pulse * 5) * u, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = '#ff3b4e';
+        g.fillRect(x - 0.5 * u, y - 9 * u, 1 * u, 3 * u);
       }
       if (p.life === 'dead') {
         g.fillStyle = 'rgba(160,160,170,0.7)';

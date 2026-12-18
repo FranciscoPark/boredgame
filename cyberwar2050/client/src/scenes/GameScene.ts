@@ -9,6 +9,7 @@ import { createInput, type InputController } from '../input.ts';
 import { keyboardAim, useForSlot, type AimTarget } from '../aimAssist.ts';
 import { CityCollider } from '../../../shared/physics.ts';
 import { createCoach, type Coach } from '../ui/Coach.ts';
+import { createRoundHud, type RoundHud } from '../ui/RoundHud.ts';
 import { Atmosphere } from '../render/Atmosphere.ts';
 import { CityView } from '../render/CityView.ts';
 import { EntityViews } from '../render/EntityViews.ts';
@@ -81,6 +82,9 @@ export class GameScene extends Phaser.Scene {
   private collider!: CityCollider;
   private reticle!: Phaser.GameObjects.Graphics;
   private coach!: Coach;
+  private roundHud!: RoundHud;
+  private bountyG!: Phaser.GameObjects.Graphics;
+  private bountyTag!: Phaser.GameObjects.Text;
 
   constructor() {
     super('game');
@@ -110,6 +114,14 @@ export class GameScene extends Phaser.Scene {
     this.reticle = this.add.graphics().setDepth(3900);
     const uiRoot = document.getElementById('ui') ?? document.body;
     this.coach = guard('coach', createCoach(uiRoot, net));
+    this.roundHud = guard('roundHud', createRoundHud(uiRoot, net));
+    this.bountyG = this.add.graphics().setDepth(3950);
+    this.bountyTag = this.add
+      .text(0, 0, '현상금', { fontFamily: 'Galmuri9, monospace', fontSize: '10px', color: '#ffffff', backgroundColor: '#ff3b4e', padding: { x: 3, y: 1 } })
+      .setOrigin(0.5, 1)
+      .setResolution(4)
+      .setDepth(3951)
+      .setVisible(false);
     net.onMapReset((map) => {
       this.pendingReset = map;
     });
@@ -118,6 +130,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.ctrl.destroy();
       this.coach.destroy();
+      this.roundHud.destroy();
     });
   }
 
@@ -129,6 +142,45 @@ export class GameScene extends Phaser.Scene {
     if (sx < -40 || sy < -40 || sx > cam.width + 40 || sy > cam.height + 40) return null;
     return { x: sx, y: sy };
   };
+
+  /** World -> screen without culling (for edge arrows). */
+  private projectRaw = (x: number, y: number) => {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    return { x: (x - v.x) * cam.zoom, y: (y - v.y) * cam.zoom, w: cam.width, h: cam.height };
+  };
+
+  /** Red target ring + tag on the bounty holder, visible to everyone. */
+  private drawBounty(rs: RenderState, time: number) {
+    const g = this.bountyG;
+    g.clear();
+    const info = this.net.roundInfo;
+    const p = info && info.phase === 'play' && info.leader ? rs.players.find((q) => q.id === info.leader) : undefined;
+    if (!p || p.life === 'dead') {
+      this.bountyTag.setVisible(false);
+      return;
+    }
+    let x = p.x;
+    let y = p.y;
+    if (p.vehicle) {
+      const v = rs.vehicles.find((q) => q.id === p.vehicle);
+      if (v) {
+        x = v.x;
+        y = v.y;
+      }
+    }
+    const r = 13 + Math.sin(time / 160) * 1.5;
+    g.lineStyle(1.5, 0xff3b4e, 0.95);
+    for (let k = 0; k < 4; k++) {
+      const a0 = time / 500 + k * (Math.PI / 2);
+      g.beginPath();
+      g.arc(x, y, r, a0, a0 + 0.9);
+      g.strokePath();
+    }
+    g.lineStyle(1, 0xff3b4e, 0.35);
+    g.strokeCircle(x, y, r + 4);
+    this.bountyTag.setPosition(Math.round(x), Math.round(y - 22)).setVisible(true);
+  }
 
   private makeCollider() {
     this.collider = new CityCollider(this.net.map);
@@ -268,6 +320,7 @@ export class GameScene extends Phaser.Scene {
       this.sfx.onEvent(ev, this.ctx);
       this.hud.onEvent(ev, this.ctx);
       this.coach.onEvent(ev);
+      this.roundHud.onEvent(ev);
     }
     if (hook.events.length > 2000) hook.events.splice(0, hook.events.length - 2000);
 
@@ -284,6 +337,8 @@ export class GameScene extends Phaser.Scene {
     this.hud.update(rs, this.ctx);
     this.drawReticle(me, target, intent.slot, time);
     this.coach.update(rs, intent, this.ctrl.aimMode, now, this.project);
+    this.roundHud.update(rs, now, this.projectRaw);
+    this.drawBounty(rs, time);
     this.atmo.update(this.cameras.main, delta, time);
   }
 

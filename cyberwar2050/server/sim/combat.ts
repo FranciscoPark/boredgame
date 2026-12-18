@@ -118,6 +118,8 @@ export function damagePlayer(world: World, p: ServerPlayer, amount: number, src:
 
 function goDown(world: World, p: ServerPlayer, by: Actor, cause: DamageCause): void {
   if (p.vehicle !== 0) ejectPlayer(world, p);
+  // credit before the state change: once 'downed', creditFor would read the previous downing's attacker
+  const credit = creditFor(world, p, by);
   p.hp = 0;
   p.life = 'downed';
   p.downHp = DOWNED_HP;
@@ -126,7 +128,6 @@ function goDown(world: World, p: ServerPlayer, by: Actor, cause: DamageCause): v
   p.reloadT = 0;
   p.healing = '';
   p.sprinting = false;
-  const credit = creditFor(world, p, by);
   downedBy.set(p, credit);
   world.emit({ t: 'down', victim: p.id, by: credit, cause, x: round1(p.x), y: round1(p.y) });
 }

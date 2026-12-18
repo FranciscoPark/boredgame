@@ -1,6 +1,7 @@
 // Offline stand-in for NetClient: builds the city from a seed and runs a tiny toy simulation
 // (walk/drive/shoot/explode/destroy + scripted bots, robots and traffic) so the renderer can be
 // iterated on without the server. Dev only; never imported by main.ts.
+import type { RoundInfo } from '../../../shared/types.ts';
 import {
   CHAIN_DELAY,
   DOWNED_BLEED_TIME,
@@ -24,7 +25,7 @@ function mkPlayer(id: string, i: number, x: number, y: number): PlayerState {
   return {
     id, name: NAMES[i], color: i, x, y, vx: 0, vy: 0, aim: 0, hp: PLAYER_MAX_HP, life: 'alive', downHp: 40, downT: 0, respawnT: 0,
     protectT: 0, stamina: 100, sprinting: false, dodgeT: 0, weapon: 'blaster', ammo: 16, reloadT: 0, grenades: 2, grenadeT: 0,
-    vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, host: i === 0,
+    vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, host: i === 0,
   };
 }
 
@@ -43,6 +44,7 @@ export class FakeNet implements NetClient {
   destr = new Map<number, number>();
   pingMs = 0;
   connected = true;
+  roundInfo: RoundInfo | null = null;
   private collider: CityCollider;
   private intent: InputIntent | null = null;
   private players: PlayerState[] = [];

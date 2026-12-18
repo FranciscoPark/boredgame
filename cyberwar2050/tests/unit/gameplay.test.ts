@@ -351,3 +351,22 @@ test('60 s soak: 5 random players, npcs and vehicles, no NaN', () => {
   console.log(`soak: ${n} ticks, avg ${(total / n).toFixed(3)} ms/tick, worst ${worst.toFixed(2)} ms, vehicles ${w.vehicles.size}, npcs ${w.npcs.size}`);
   assert.ok(total / n < 10);
 });
+
+test('a second downing with no attacker does not credit whoever downed the player last time', () => {
+  const w = new TestWorld();
+  const o = w.openSpot(160, 30);
+  w.addPlayer('a', o.x, o.y);
+  const b = w.addPlayer('b', o.x + 40, o.y);
+  b.protectT = 0;
+  damagePlayer(w, b, 150, { by: 'a', cause: 'debug', x: o.x, y: o.y });
+  assert.equal(b.life, 'downed');
+  // back on their feet (as a revive would), long after a's last hit
+  b.life = 'alive';
+  b.hp = 100;
+  w.run(15);
+  w.events.length = 0;
+  damagePlayer(w, b, 150, { by: '', cause: 'debug', x: o.x, y: o.y });
+  const down = w.events.find((e) => e.t === 'down');
+  assert.ok(down && down.t === 'down');
+  assert.equal(down.by, '', 'stale credit went to ' + down.by);
+});

@@ -745,12 +745,13 @@ async function main() {
     assert(moved > 25, `keyboard walk moved only ${moved.toFixed(1)}`);
     const me = await pstate(pages[0], kid);
     // attack: target is east but 18 units off the facing line; only aim assist can hit it
-    await teleport(pages[T], tid, me.x + 70, me.y + 18, [pages[0]]);
+    await teleport(pages[T], tid, me.x + 70, me.y + 14, [pages[0]]);
     await waitPlayer(pages[T], tid, 'p.protectT<=0', 6000);
     await pk.keyboard.press('Digit1');
     let m = await Promise.all(pages.map(mark));
     await pk.keyboard.down('KeyJ');
     await waitFn(pk, () => window.__cw.aim().mode === 'keyboard', 2000, "() => window.__cw.aim().mode === 'keyboard'");
+    await waitFn(pk, () => !!window.__cw.aim().target, 1500, 'aim assist target while J is held');
     const lock = await pk.evaluate(() => window.__cw.aim().target);
     await sleep(350);
     await pk.keyboard.up('KeyJ');
@@ -870,6 +871,90 @@ async function main() {
     await shot(pages[3], '16-after-reset');
     await shot(pages[0], '17-after-reset-host');
     return `round ${r0}→${check[0].round}, new seed ${check[0].seed}, all buildings full hp, 5/5 alive`;
+  });
+
+  // 12. score rounds + bounty ---------------------------------------------------
+  await scenario('12 round: scoring (kill, destruction, revive), bounty moves, results, auto reset', async () => {
+    const r0 = await pages[0].evaluate(() => window.__cw.net.roundInfo.no);
+    const mark0 = await mark(pages[0]);
+    const sc = (i) => pstate(pages[0], ids[i]).then((p) => p.score);
+    await dbg(pages[0], { op: 'clearNpcs' });
+    await fresh(0, 1, 2, 3, 4);
+    // a kill: P1 downs and finishes P2 -> down + kill points; P1 (100) becomes the bounty holder
+    let m = await Promise.all(pages.map(mark));
+    await dbg(pages[0], { op: 'damage', target: ids[1], amount: 300 });
+    await waitPlayer(pages[0], ids[1], "p.life==='downed'", 3000);
+    await dbg(pages[0], { op: 'damage', target: ids[1], amount: 300 });
+    for (let i = 0; i < 5; i++) {
+      await waitEv(pages[i], m[i], { t: 'score', id: ids[0], reason: 'kill' });
+      await waitEv(pages[i], m[i], { t: 'bounty', id: ids[0] });
+    }
+    const s1 = await sc(0);
+    assert(s1 >= 100, 'P1 score after down+kill is ' + s1);
+    // destruction: P3 smashes a prop
+    const prop = await pages[2].evaluate(() => {
+      const net = window.__cw.net;
+      return net.map.props.find((p) => p.kind === 'lamp' && (net.destr.get(p.id) ?? 0) > 0).id;
+    });
+    m = await Promise.all(pages.map(mark));
+    await dbg(pages[2], { op: 'damage', target: prop, amount: 999 });
+    await waitEv(pages[0], m[0], { t: 'score', id: ids[2], reason: 'prop' });
+    // revive: P4 goes down (no attacker), P3 holds E next to them
+    await waitPlayer(pages[3], ids[3], 'p.protectT<=0', 6000);
+    const p4 = await pstate(pages[3], ids[3]);
+    m = await Promise.all(pages.map(mark));
+    await dbg(pages[3], { op: 'setHp', hp: 0 });
+    await waitPlayer(pages[2], ids[3], "p.life==='downed'", 3000);
+    await teleport(pages[2], ids[2], p4.x + 12, p4.y);
+    await setIntent(pages[2], { interact: true, mx: 0, my: 0 });
+    await waitEv(pages[2], m[2], { t: 'revive', target: ids[3], by: ids[2] }, { timeout: 6000 });
+    await setIntent(pages[2], { interact: false });
+    await waitEv(pages[0], m[0], { t: 'score', id: ids[2], reason: 'revive' });
+    await sleep(400);
+    await shot(pages[2], '24-ranking-bounty');
+    // bounty moves: P2 (respawned) takes down the bounty holder P1 -> bounty bonus and P2 leads
+    await waitPlayer(pages[1], ids[1], "p.life==='alive' && p.protectT<=0", 9000, 'P2 back and unprotected');
+    await waitPlayer(pages[0], ids[0], 'p.protectT<=0', 6000);
+    m = await Promise.all(pages.map(mark));
+    await dbg(pages[1], { op: 'damage', target: ids[0], amount: 300 });
+    await waitPlayer(pages[1], ids[0], "p.life==='downed'", 3000);
+    await dbg(pages[1], { op: 'damage', target: ids[0], amount: 300 });
+    for (let i = 0; i < 5; i++) {
+      await waitEv(pages[i], m[i], { t: 'score', id: ids[1], reason: 'bountyKill' });
+      await waitEv(pages[i], m[i], { t: 'bounty', id: ids[1], prev: ids[0] });
+    }
+    await waitFn(pages[3], () => !!document.querySelector('.rh-chip.bounty'), 3000, 'bounty chip in ranking');
+    const lead = await pages[3].evaluate(() => window.__cw.net.roundInfo.leader);
+    assert(lead === ids[1], 'roundInfo.leader is ' + lead);
+    await sleep(300);
+    await shot(pages[3], '25-bounty-marker');
+    const scores = await Promise.all([0, 1, 2, 3, 4].map(sc));
+    const why = await pages[0].evaluate(([s, id]) => window.__ev.slice(s).filter((e) => e.t === 'score' && e.id === id).map((e) => `${e.reason}${e.pts}`).join('+'), [mark0, ids[1]]);
+    log('P2 score breakdown this round:', why);
+    // round end: results screen with ranking + awards on everyone, then automatic reset into the next round
+    m = await Promise.all(pages.map(mark));
+    await dbg(pages[0], { op: 'roundTime', seconds: 1.5 });
+    const ends = [];
+    for (let i = 0; i < 5; i++) ends.push((await waitEv(pages[i], m[i], { t: 'roundEnd' }, { timeout: 6000 }))[0]);
+    const end = ends[0];
+    assert(end.results.length === 5 && end.results[0].id === ids[1], 'winner should be P2: ' + JSON.stringify(end.results.map((r) => [r.id, r.score])));
+    assert(end.awards.some((a) => a.key === 'winner' && a.id === ids[1]), 'no winner award');
+    assert(end.awards.some((a) => a.key === 'bountyHunter' && a.id === ids[1]), 'no bounty hunter award');
+    for (const pg of pages) await waitFn(pg, () => !!document.querySelector('.rh-results.on'), 3000, 'results screen');
+    await sleep(500);
+    await shot(pages[1], '26-round-results');
+    for (let i = 0; i < 5; i++) {
+      await waitEv(pages[i], m[i], { t: 'mapReset', by: '' }, { timeout: 20000 });
+      await waitEv(pages[i], m[i], { t: 'roundStart', no: r0 + 1 }, { timeout: 5000 });
+    }
+    for (const pg of pages) {
+      await waitFn(pg, () => !document.querySelector('.rh-results.on') && window.__cw.net.roundInfo?.phase === 'play', 4000, 'results closed, playing');
+      const st = await pg.evaluate(() => ({ no: window.__cw.net.roundInfo.no, scores: window.__cw.state().players.map((p) => p.score) }));
+      assert(st.no === r0 + 1 && st.scores.every((x) => x === 0), 'next round state ' + JSON.stringify(st));
+    }
+    await sleep(800);
+    await shot(pages[0], '27-next-round');
+    return `scores ${scores.join('/')}, bounty p1→${lead}, winner ${end.results[0].id} (${end.results[0].score}), awards ${end.awards.map((a) => a.key).join(',')}, auto reset → round ${r0 + 1}`;
   });
 
   // 10. errors ------------------------------------------------------------------

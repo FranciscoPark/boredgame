@@ -110,6 +110,7 @@ export class Room {
       try {
         const snap = this.world.step(TICK_DT);
         if (snap) this.sendSnapshot(snap.head, snap.tail);
+        if (this.world.autoResetPending) this.broadcast(this.world.reset(''));
       } catch (err) {
         logError(`[room ${this.code}] tick failed`, err);
       }

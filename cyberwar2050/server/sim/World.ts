@@ -22,6 +22,7 @@ import * as combat from './combat.ts';
 import * as destruction from './destruction.ts';
 import * as npc from './npc.ts';
 import * as vehicles from './vehicles.ts';
+import { RoundSystem } from './round.ts';
 import type {
   CombatModule,
   DestructionModule,
@@ -69,7 +70,7 @@ function pickPlayer(p: ServerPlayer) {
     downHp: p.downHp, downT: p.downT, respawnT: p.respawnT, protectT: p.protectT, stamina: p.stamina, sprinting: p.sprinting,
     dodgeT: p.dodgeT, weapon: p.weapon, ammo: p.ammo, reloadT: p.reloadT, grenades: p.grenades, grenadeT: p.grenadeT,
     vehicle: p.vehicle, seat: p.seat, reviveT: p.reviveT, healing: p.healing, kills: p.kills, deaths: p.deaths,
-    revives: p.revives, chaos: p.chaos, host: p.host,
+    revives: p.revives, chaos: p.chaos, score: p.score, host: p.host,
   };
 }
 function pickVehicle(v: ServerVehicle) {
@@ -119,6 +120,10 @@ export class World implements WorldApi {
   private dirty = new Set<number>();
   private queues = new Map<PlayerId, InputFrame[]>();
   private acks = new Map<PlayerId, number>();
+  /** Score-competition rounds; listens to every emitted event. */
+  readonly rounds: RoundSystem;
+  /** Set when a round's results phase is over: rooms.ts performs the reset and broadcasts it. */
+  autoResetPending = false;
 
   constructor(opts: WorldOptions) {
     this.debug = opts.debug;
@@ -126,6 +131,7 @@ export class World implements WorldApi {
     this.seed = opts.seed ?? World.randomSeed();
     this.map = generateCity(this.seed);
     this.collider = this.makeCollider(this.map);
+    this.rounds = new RoundSystem(this);
     this.initModules();
   }
 
@@ -171,6 +177,8 @@ export class World implements WorldApi {
   emit(ev: GameEvent): void {
     this.events.push(ev);
     if (this.events.length > 4000) this.events.splice(0, this.events.length - 4000);
+    // rounds is undefined only while the constructor is still running
+    if (this.rounds) this.safe('rounds.onEvent', () => this.rounds.onEvent(ev));
   }
 
   setDestructibleHp(id: number, hp: number): void {
@@ -243,7 +251,7 @@ export class World implements WorldApi {
       hp: PLAYER_MAX_HP, life: 'alive', downHp: 0, downT: 0, respawnT: 0, protectT: 0,
       stamina: STAMINA_MAX, sprinting: false, dodgeT: 0,
       weapon: 'blaster', ammo: WEAPONS.blaster.mag, reloadT: 0, grenades: GRENADE.maxCharges, grenadeT: 0,
-      vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, host: false,
+      vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, host: false,
       input: { seq: 0, mx: 0, my: 0, aim: 0, b: 0, slot: 1 },
       prevButtons: 0, dodgeCd: 0, dodgeDx: 0, dodgeDy: 0,
       fireCd: 0, meleeCd: 0, lastAttacker: '', lastAttackerAt: -999, scratch: {},
@@ -266,6 +274,7 @@ export class World implements WorldApi {
     }
     for (const q of this.players.values()) if (q.healing === id) q.healing = '';
     this.players.delete(id);
+    this.safe('rounds.removePlayer', () => this.rounds.removePlayer(id));
     this.queues.delete(id);
     this.acks.delete(id);
     this.emit({ t: 'leave', id, name: p.name });
@@ -332,6 +341,11 @@ export class World implements WorldApi {
     this.safe('combat.updateProjectiles', () => combat.updateProjectiles(this, dt));
     this.safe('destruction.updateDestruction', () => destruction.updateDestruction(this, dt));
     this.safe('combat.updateLife', () => combat.updateLife(this, dt));
+
+    // 9b. round clock, bounty, results, automatic reset request
+    this.safe('rounds.update', () => {
+      if (this.rounds.update(dt)) this.autoResetPending = true;
+    });
 
     // 10. separation
     this.safe('separate', () => this.separate());
@@ -403,6 +417,7 @@ export class World implements WorldApi {
       projectiles: [...this.projectiles.values()].map(pickProjectile),
       destr,
       events: this.events,
+      round: this.rounds.info(this.round),
     };
     const json = JSON.stringify(body, roundReplacer);
     this.events = [];
@@ -435,7 +450,9 @@ export class World implements WorldApi {
       this.safe('combat.respawnPlayer', () => combat.respawnPlayer(this, p));
     }
     this.emit({ t: 'mapReset', by });
-    log(`[room ${this.label}] map reset by ${by}: seed ${this.seed}, round ${this.round}`);
+    this.autoResetPending = false;
+    this.rounds.restart(this.round);
+    log(`[room ${this.label}] map reset by ${by || 'round end'}: seed ${this.seed}, round ${this.round}`);
     return { type: 'mapReset', seed: this.seed, round: this.round, destr: this.destrList(), by };
   }
 
@@ -496,6 +513,9 @@ export class World implements WorldApi {
         this.safe('destruction.explode', () => destruction.explode(this, m.x as number, m.y as number, radius, m.damage as number, pid, 'debug'));
         return;
       }
+      case 'roundTime':
+        this.rounds.setLeft(Number(m.seconds));
+        break;
       case 'clearNpcs':
         this.safe('npc.clearNpcs', () => npc.clearNpcs(this));
         return;

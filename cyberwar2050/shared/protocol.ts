@@ -8,6 +8,10 @@ import type {
   PlayerId,
   PlayerState,
   ProjectileState,
+  RoundAward,
+  RoundInfo,
+  RoundResult,
+  ScoreReason,
   VehicleKind,
   VehicleState,
   WeaponId,
@@ -46,6 +50,7 @@ export type DebugMsg = { type: 'debug' } & (
   | { op: 'damage'; target: number | string; amount: number } // destructible id, entity id or player id
   | { op: 'explode'; x: number; y: number; radius: number; damage: number }
   | { op: 'clearNpcs' } // removes all npcs and stops their respawn (deterministic tests)
+  | { op: 'roundTime'; seconds: number } // set the seconds left in the current round phase
 );
 
 export type ClientMsg = HelloMsg | InputMsg | CmdMsg | PingMsg | DebugMsg;
@@ -83,6 +88,7 @@ export interface SnapshotMsg {
   projectiles: ProjectileState[];
   destr: DestructibleHp[]; // only those whose hp changed since the previous snapshot
   events: GameEvent[]; // everything that happened since the previous snapshot, in order
+  round: RoundInfo;
 }
 
 export interface ErrorMsg {
@@ -132,6 +138,10 @@ export type GameEvent =
   | { t: 'propDestroyed'; id: number; x: number; y: number; by: Actor }
   | { t: 'buildingStage'; id: number; stage: number; x: number; y: number } // stage 1..2 (damage), 3 = collapsed
   | { t: 'buildingDestroyed'; id: number; x: number; y: number; by: Actor }
-  | { t: 'mapReset'; by: PlayerId };
+  | { t: 'mapReset'; by: PlayerId } // by '' = automatic reset after a round
+  | { t: 'score'; id: PlayerId; pts: number; reason: ScoreReason; x: number; y: number }
+  | { t: 'bounty'; id: PlayerId | ''; prev: PlayerId | '' } // new bounty holder ('' = nobody)
+  | { t: 'roundEnd'; no: number; results: RoundResult[]; awards: RoundAward[]; next: number } // next = seconds to the next round
+  | { t: 'roundStart'; no: number; seconds: number };
 
 export type { WeaponId };

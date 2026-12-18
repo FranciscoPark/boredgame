@@ -52,7 +52,7 @@ if (view === 'lobby') {
 
 function mkPlayer(id: string, name: string, color: number, x: number, y: number, patch: Partial<PlayerState> = {}): PlayerState {
   return {
-    id, name, color, x, y, vx: 0, vy: 0, aim: 0, hp: PLAYER_MAX_HP, life: 'alive', downHp: DOWNED_HP, downT: 0, respawnT: 0, protectT: 0,
+    id, name, color, score: 0, x, y, vx: 0, vy: 0, aim: 0, hp: PLAYER_MAX_HP, life: 'alive', downHp: DOWNED_HP, downT: 0, respawnT: 0, protectT: 0,
     stamina: STAMINA_MAX, sprinting: false, dodgeT: 0, weapon: 'blaster', ammo: WEAPONS.blaster.mag, reloadT: 0, grenades: GRENADE.maxCharges,
     grenadeT: 0, vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, host: false, ...patch,
   };
@@ -124,6 +124,7 @@ function startGame() {
       queue.push({ t: 'mapReset', by: 'p1' });
     },
     debug_() {},
+    roundInfo: { no: 1, phase: 'play', left: 187, leader: 'p2' },
   } satisfies NetClient;
 
   const queue: GameEvent[] = [];

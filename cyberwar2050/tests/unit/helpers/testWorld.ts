@@ -87,7 +87,7 @@ export class TestWorld implements World {
       id, name: id, color: this.players.size % PLAYER_COLORS.length, x: 0, y: 0, vx: 0, vy: 0, aim: 0,
       hp: PLAYER_MAX_HP, life: 'alive', downHp: 0, downT: 0, respawnT: 0, protectT: 0, stamina: STAMINA_MAX,
       sprinting: false, dodgeT: 0, weapon: 'blaster', ammo: WEAPONS.blaster.mag, reloadT: 0, grenades: GRENADE.maxCharges,
-      grenadeT: 0, vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, host: false,
+      grenadeT: 0, vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, host: false,
       input: { seq: 0, mx: 0, my: 0, aim: 0, b: 0, slot: 1 }, prevButtons: 0, dodgeCd: 0, dodgeDx: 0, dodgeDy: 0,
       fireCd: 0, meleeCd: 0, lastAttacker: '', lastAttackerAt: -999, scratch: {},
     };

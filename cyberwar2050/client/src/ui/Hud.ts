@@ -264,7 +264,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     help.innerHTML = `<div class="panel modal help">
       <div class="modal-title"><span class="en">CONTROLS</span> 조작법</div>
       <div class="help-grid">${CONTROLS.map(([k, d]) => `<div class="kc">${k.split(' · ').map((x) => `<span class="kcap">${esc(x)}</span>`).join('')}</div><div class="kd">${esc(d)}</div>`).join('')}</div>
-      <div class="help-tip">목표는 없다. 부수고, 달리고, 친구를 살려라. 연료 탱크는 연쇄 폭발한다.</div>
+      <div class="help-tip">목표: 5분 라운드 동안 점수 1등. 처치·파괴·구조가 점수, 1등은 현상금 표적이 된다. 연료 탱크는 연쇄 폭발한다.</div>
       <button class="btn clickable" data-act="close">알겠다 <span class="kcap">F1</span></button></div>`;
   };
 
@@ -587,8 +587,9 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     if (now - lastMini > 66) {
       lastMini = now;
       if (minimap.dirty) minimap.rebuild(net.destr);
-      minimap.draw(mini, rs, myId, now, false);
-      if (bigOpen) minimap.draw(bigCanvas, rs, myId, now, true);
+      const bounty = net.roundInfo?.phase === 'play' ? net.roundInfo.leader : '';
+      minimap.draw(mini, rs, myId, now, false, bounty);
+      if (bigOpen) minimap.draw(bigCanvas, rs, myId, now, true, bounty);
     }
 
     if (!me) return;

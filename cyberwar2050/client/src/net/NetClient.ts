@@ -1,5 +1,6 @@
 // Socket, 30 Hz input sampling, local prediction + reconciliation, snapshot interpolation.
 // Owner: agent "engine-net".
+import type { RoundInfo } from '../../../shared/types.ts';
 import { INTERP_DELAY_MS, TICK_DT, TICK_RATE, WS_PATH } from '../../../shared/constants.ts';
 import { generateCity, type CityMap } from '../../../shared/map.ts';
 import { normalizeMove, stepCharacter, type CharacterMotion } from '../../../shared/movement.ts';
@@ -79,6 +80,7 @@ class Client implements NetClient {
   destr: Map<number, number>;
   pingMs = 0;
   connected = true;
+  roundInfo: RoundInfo | null = null;
 
   private ws: WebSocket;
   private collider: CityCollider;
@@ -177,6 +179,7 @@ class Client implements NetClient {
     const now = performance.now();
     this.syncClock(s.time, now, false);
     this.latest = s;
+    if (s.round) this.roundInfo = s.round;
     this.snaps.push({
       t: s.time,
       players: toMap(s.players),

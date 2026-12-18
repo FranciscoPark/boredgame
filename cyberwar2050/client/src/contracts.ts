@@ -13,7 +13,7 @@
 import type Phaser from 'phaser';
 import type { CityMap } from '../../shared/map.ts';
 import type { GameEvent } from '../../shared/protocol.ts';
-import type { NpcState, PlayerId, PlayerState, ProjectileState, VehicleKind, VehicleState } from '../../shared/types.ts';
+import type { NpcState, PlayerId, PlayerState, ProjectileState, RoundInfo, VehicleKind, VehicleState } from '../../shared/types.ts';
 
 /** What the player is pressing right now. Edge flags are latched by NetClient until the next 30 Hz sample. */
 export interface InputIntent {
@@ -57,6 +57,8 @@ export interface NetClient {
   destr: Map<number, number>; // current hp of every building/prop
   pingMs: number;
   connected: boolean;
+  /** Round clock + bounty holder from the latest snapshot (null before the first one). */
+  roundInfo: RoundInfo | null;
 
   setIntent(intent: InputIntent): void;
   getRenderState(nowMs: number): RenderState;

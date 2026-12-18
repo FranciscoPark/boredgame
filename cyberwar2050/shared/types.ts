@@ -39,7 +39,41 @@ export interface PlayerState {
   deaths: number;
   revives: number;
   chaos: number; // destruction score
+  score: number; // round score (see server/sim/round.ts for the point table)
   host: boolean;
+}
+
+export type RoundPhase = 'play' | 'results';
+
+/** Round clock and bounty, sent in every snapshot. */
+export interface RoundInfo {
+  no: number; // equals the map round (increments on every map reset)
+  phase: RoundPhase;
+  left: number; // seconds left in this phase
+  leader: PlayerId | ''; // current bounty holder
+}
+
+export type ScoreReason =
+  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold';
+
+export interface RoundResult {
+  id: PlayerId;
+  name: string;
+  color: number;
+  score: number;
+  kills: number;
+  deaths: number;
+  revives: number;
+  rescue: number; // points from heals + revives
+  destruction: number; // points from props, vehicles, buildings, robots
+  bountyKills: number;
+}
+
+export interface RoundAward {
+  key: 'winner' | 'wrecker' | 'hunter' | 'angel' | 'bountyHunter' | 'stuntman';
+  title: string; // Korean
+  id: PlayerId;
+  value: number;
 }
 
 export type VehicleKind = 'coupe' | 'truck' | 'bike';
