@@ -17,7 +17,14 @@ export class VaultViews {
   sync(vaults: readonly VaultState[], players: readonly PlayerState[], timeMs: number) {
     const g = this.g;
     g.clear();
+    const view = this.scene.cameras.main.worldView;
     for (const v of vaults) {
+      // off-screen chests are not drawn (a Graphics is re-triangulated every frame)
+      if (v.x < view.x - 40 || v.x > view.right + 40 || v.y < view.y - 40 || v.y > view.bottom + 40) {
+        this.labels.get(v.id)?.setVisible(false);
+        continue;
+      }
+      this.labels.get(v.id)?.setVisible(true);
       const pulse = 0.5 + 0.5 * Math.sin(timeMs / 220 + v.id);
       if (v.ready) {
         g.fillStyle(0xffd23f, 0.12 + pulse * 0.12);

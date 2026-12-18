@@ -26,6 +26,31 @@ function rect(ctx: Ctx, x: number, y: number, w: number, h: number, c: number, a
   ctx.fillRect(x, y, w, h);
 }
 
+/**
+ * Opaque per-pixel painting into one ImageData, written back with a single putImageData. Painting a
+ * canvas pixel by pixel with fillRect (and a colour string per pixel) made a building collapse cost
+ * ~15-25 ms on the main thread: the whole screen hitched (owner report). Same pixels, ~20x cheaper.
+ */
+function pixelBuf(ctx: Ctx, x0: number, y0: number, w: number, h: number) {
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  return {
+    set(x: number, y: number, c: number) {
+      const xx = x - x0;
+      const yy = y - y0;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) return;
+      const i = (yy * w + xx) * 4;
+      d[i] = (c >> 16) & 255;
+      d[i + 1] = (c >> 8) & 255;
+      d[i + 2] = c & 255;
+      d[i + 3] = 255;
+    },
+    flush() {
+      ctx.putImageData(img, x0, y0);
+    },
+  };
+}
+
 function blurInto(src: HTMLCanvasElement, px: number): HTMLCanvasElement {
   const pad = px * 3;
   const [c, ctx] = makeCanvas(src.width + pad * 2, src.height + pad * 2);
@@ -207,6 +232,7 @@ export function drawBuilding(b: Building, stage: number, seed: number): Building
 
   // ---------------- roof
   // membrane: blocky low-frequency tone patches + seams every 16
+  const roofPx = pixelBuf(ctx, 0, 0, w, h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const cell = hash2((x + b.x) >> 3, (y + b.y) >> 3, 17);
@@ -215,8 +241,9 @@ export function drawBuilding(b: Building, stage: number, seed: number): Building
       if (n < 0.06) c = shade(c, 0.8);
       else if (n > 0.975) c = shade(c, 1.12);
       if ((x + b.x) % 16 === 0 || (y + b.y) % 16 === 0) c = shade(c, 0.86);
-      rect(ctx, x, y, 1, 1, c);
+      roofPx.set(x, y, c);
     }
+  roofPx.flush();
   // light falloff: north-west brighter
   for (let y = 0; y < h; y++) rect(ctx, 0, y, w, 1, 0x000000, 0.18 * (y / h));
   // rain puddles on the roof
@@ -478,11 +505,12 @@ export function drawRubble(b: Building): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(w, h);
   const rng = rngFrom(b.id * 101 + 7);
   // scorched foundation slab
+  const px = pixelBuf(ctx, 0, 0, w, h);
   for (let y = R; y < h; y++)
     for (let x = 0; x < w; x++) {
       const n = hash2(x, y, b.id);
       const v = n < 0.5 ? 0x15131a : n < 0.8 ? 0x1c1a22 : 0x24212b;
-      rect(ctx, x, y, 1, 1, v);
+      px.set(x, y, v);
     }
   // heaps: shaded mounds of broken slabs; bigger toward the middle
   const heaps = 3 + Math.floor((w * b.h) / 1400);
@@ -510,9 +538,10 @@ export function drawRubble(b: Building): HTMLCanvasElement {
         let base = n < 0.4 ? st.wall : n < 0.65 ? st.roof : n < 0.8 ? 0x4a4854 : st.wallHi;
         base = shade(base, Math.max(0.35, Math.min(1.25, lightf)));
         if (hash2(x, y, b.id + 9) < 0.08) base = 0x0a0808; // gaps between chunks
-        rect(ctx, x, y, 1, 1, base);
+        px.set(x, y, base);
       }
   }
+  px.flush();
   // loose slabs with a lit edge
   for (let k = 0; k < (w * b.h) / 60; k++) {
     const x = Math.floor(rng() * (w - 4));

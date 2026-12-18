@@ -257,6 +257,9 @@ class Client implements NetClient {
     return null;
   }
 
+  /** Reconciliation stats (diagnostics): snapshots compared, corrections above 0.5 px, largest, total px. */
+  readonly recon = { n: 0, over05: 0, max: 0, sum: 0 };
+
   private reconcile(s: SnapshotMsg): void {
     const sent = this.sentAt.get(s.ack);
     if (sent !== undefined) {
@@ -305,6 +308,11 @@ class Client implements NetClient {
     if (before && after && sameBody) {
       const ex = before.x - after.x;
       const ey = before.y - after.y;
+      const err = Math.hypot(ex, ey);
+      this.recon.n++;
+      if (err > 0.5) this.recon.over05++;
+      if (err > this.recon.max) this.recon.max = err;
+      this.recon.sum += err;
       if (Math.hypot(ex + this.offX, ey + this.offY) > SNAP_ERROR_PX) {
         this.offX = this.offY = this.offA = 0;
         this.prevPos = { ...after };

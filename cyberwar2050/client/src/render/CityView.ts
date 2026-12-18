@@ -24,7 +24,7 @@ interface BuildingView {
   keys: string[];
   alpha: number;
   flicker: number; // 0 = steady sign, else flicker seed
-  interior: Phaser.GameObjects.Graphics | null; // vault buildings: floor and walls under the roof
+  interior: Phaser.GameObjects.Image | null; // vault buildings: floor and walls under the roof (baked texture)
 }
 
 interface PropView {
@@ -59,6 +59,12 @@ export class CityView {
   private statics: Phaser.GameObjects.GameObject[] = [];
   private texKeys: string[] = [];
   private skids: Phaser.GameObjects.Image[] = [];
+  /**
+   * Fixed-depth objects (ground lights, skid/scorch decal pools: ~1200) live in their own Layers, so
+   * Phaser's per-frame depth sort of the scene (re-run whenever anything moves) skips them.
+   */
+  private decalLayer: Phaser.GameObjects.Layer | null = null;
+  private lightLayer: Phaser.GameObjects.Layer | null = null;
   private skidIdx = 0;
   private scorches: Phaser.GameObjects.Image[] = [];
   private scorchIdx = 0;
@@ -90,6 +96,8 @@ export class CityView {
     s.textures.addCanvas(gkey, drawGround(map));
     this.texKeys.push(gkey);
     this.ground = s.add.image(0, 0, gkey).setOrigin(0, 0).setDepth(DEPTH.ground);
+    this.decalLayer = s.add.layer().setDepth(DEPTH.decal + 1);
+    this.lightLayer = s.add.layer().setDepth(DEPTH.groundLight);
 
     const f = this.lastFocus ?? { x: map.width / 2, y: map.height / 2 };
     const dist = (b: Building) => Math.hypot(b.x + b.w / 2 - f.x, b.y + b.h / 2 - f.y);
@@ -103,10 +111,12 @@ export class CityView {
     // decal pools (ring buffers, capped)
     for (let i = 0; i < 600; i++) {
       const im = s.add.image(-100, -100, ATLAS, 'px').setDepth(DEPTH.decal + 1).setVisible(false).setTint(0x050508);
+      this.decalLayer.add(im);
       this.skids.push(im);
     }
     for (let i = 0; i < 40; i++) {
       const im = s.add.image(-100, -100, 'scorch').setDepth(DEPTH.decal).setVisible(false);
+      this.decalLayer.add(im);
       this.scorches.push(im);
     }
     this.cullT = 0;
@@ -129,6 +139,7 @@ export class CityView {
   }
 
   clear() {
+    this.stageQ.clear();
     this.pending = [];
     this.pendingDestr = null;
     for (const v of this.buildings.values()) this.destroyBuildingObjs(v);
@@ -145,6 +156,10 @@ export class CityView {
     this.skids = [];
     this.scorches.forEach((o) => o.destroy());
     this.scorches = [];
+    this.decalLayer?.destroy();
+    this.decalLayer = null;
+    this.lightLayer?.destroy();
+    this.lightLayer = null;
     this.ground?.destroy();
     this.ground = null;
     for (const k of this.texKeys) this.removeTex(k);
@@ -156,7 +171,11 @@ export class CityView {
   }
 
   private destroyBuildingObjs(v: BuildingView) {
-    v.interior?.destroy();
+    if (v.interior) {
+      const k = v.interior.texture.key;
+      v.interior.destroy();
+      if (this.scene.textures.exists(k)) this.scene.textures.remove(k);
+    }
     v.img.destroy();
     v.bloom?.destroy();
     v.sign?.destroy();
@@ -209,6 +228,7 @@ export class CityView {
         .setTint(b.sign!.color)
         .setScale(0.9, 0.55)
         .setAlpha(0.32);
+      this.lightLayer?.add(v.spill);
     }
     v.fireGlow = s.add
       .image(b.x + b.w / 2, b.y + b.h, 'light')
@@ -294,6 +314,7 @@ export class CityView {
     const lights: Phaser.GameObjects.Image[] = [];
     const add = (x: number, y: number, key: string, tint: number, sx: number, sy: number, a: number, depth: number) => {
       const l = s.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setScale(sx, sy).setAlpha(a).setDepth(depth);
+      if (depth === DEPTH.groundLight) this.lightLayer?.add(l);
       lights.push(l);
       return l;
     };
@@ -314,9 +335,14 @@ export class CityView {
     this.props.set(p.id, v);
   }
 
-  /** Floor, walls (neon edged) and the door of a vault building, drawn at ground level under the roof. */
-  private drawVaultInterior(b: Building): Phaser.GameObjects.Graphics {
-    const g = this.scene.add.graphics().setDepth(DEPTH.decal + 3);
+  /**
+   * Floor, walls (neon edged) and the door of a vault building, drawn at ground level under the roof.
+   * Baked once into a texture: a live Graphics is re-triangulated by Phaser every frame (~2400
+   * commands for five vaults, the largest source of per-frame garbage in the stutter investigation).
+   */
+  private drawVaultInterior(b: Building): Phaser.GameObjects.Image {
+    const g = this.scene.make.graphics({}, false);
+    g.translateCanvas(-b.x, -b.y); // drawn in world coordinates below, baked at the texture origin
     g.fillStyle(0x15121f, 1);
     g.fillRect(b.x, b.y, b.w, b.h);
     g.fillStyle(0x1d1930, 1);
@@ -330,7 +356,11 @@ export class CityView {
     // door light
     g.fillStyle(0xffd23f, 0.35);
     g.fillRect(b.x + (b.w - VAULT_DOOR) / 2, b.y + b.h - 3, VAULT_DOOR, 3);
-    return g;
+    const key = `vint_${this.gen}_${b.id}`;
+    if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+    g.generateTexture(key, b.w, b.h);
+    g.destroy();
+    return this.scene.add.image(b.x, b.y, key).setOrigin(0, 0).setDepth(DEPTH.decal + 3);
   }
 
   /** A destructible's hp changed. */
@@ -348,7 +378,22 @@ export class CityView {
     } else if (id >= BUILDING_ID_MIN) {
       const v = this.buildings.get(id);
       if (!v) return;
-      this.setStage(v, buildingStage(hp, v.b.maxHp));
+      // redrawn in update(), at most one per frame: an explosion that cracks several buildings at once
+      // used to redraw and upload them all in the same frame (a whole-screen hitch)
+      this.stageQ.set(id, buildingStage(hp, v.b.maxHp));
+    }
+  }
+
+  private stageQ = new Map<number, number>();
+
+  private drainStages() {
+    for (const [id, stage] of this.stageQ) {
+      this.stageQ.delete(id);
+      const v = this.buildings.get(id);
+      if (v && v.stage !== stage) {
+        this.setStage(v, stage);
+        return;
+      }
     }
   }
 
@@ -375,6 +420,7 @@ export class CityView {
   update(timeMs: number, dtMs: number, cam: Phaser.Cameras.Scene2D.Camera, focus: { x: number; y: number } | null) {
     if (focus) this.lastFocus = focus;
     this.drainPending(6);
+    this.drainStages();
     const view = cam.worldView;
     const mx = 140;
     const x0 = view.x - mx;
@@ -392,6 +438,7 @@ export class CityView {
       if (doCull) {
         v.img.setVisible(vis);
         v.bloom?.setVisible(vis);
+        if (v.interior && v.stage < 3) v.interior.setVisible(vis);
         for (const fl of v.flames) fl.setVisible(vis);
         if (v.stage < 3) {
           v.sign?.setVisible(vis);
@@ -407,7 +454,6 @@ export class CityView {
         // anybody is inside, so a fight in there reads fairly from outside
         const inside = focus && focus.x > b.x && focus.x < b.x + b.w && focus.y > b.y && focus.y < b.y + b.h;
         target = inside ? 0.1 : this.occupiedVaults.has(b.id) ? 0.45 : 1;
-        v.interior?.setVisible(true);
       } else if (focus && v.stage < 3) {
         const behind = focus.x > b.x - 2 && focus.x < b.x + b.w + 2 && focus.y < b.y + b.h - 2 && focus.y > b.y - v.H - 6;
         if (behind) target = 0.38;
