@@ -227,6 +227,11 @@ export class EntityViews {
         return false;
       }
       if (t.fade) t.obj.setAlpha(Math.min(1, (t.life / t.max) * 2));
+      if (t.vy) {
+        // drifting smoke puff: rise and swell
+        t.obj.y += t.vy * dtMs;
+        t.obj.setScale(t.obj.scaleX + dtMs * 0.0005);
+      }
       return true;
     });
   }
@@ -633,6 +638,13 @@ export class EntityViews {
           shadow: s.add.image(p.x, p.y, ATLAS, 'shadow').setDepth(DEPTH.shadow).setScale(0.4, 0.5),
           seen,
         };
+      } else if (p.kind === 'rocket') {
+        v = {
+          body: s.add.image(p.x, p.y, ATLAS, 'rocket').setScale(1.2),
+          glow: s.add.image(p.x, p.y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xff8a1a).setScale(0.5),
+          shadow: s.add.image(p.x, p.y, ATLAS, 'shadow').setDepth(DEPTH.shadow).setScale(0.35, 0.4),
+          seen,
+        };
       } else {
         const red = p.kind === 'npcBolt';
         v = {
@@ -656,11 +668,39 @@ export class EntityViews {
       v.glow.setPosition(p.x, y).setDepth(p.y + AIR_BIAS + 0.1).setAlpha(Math.floor(timeMs / 120) % 2 ? 0.9 : 0.2);
       const sc = Math.max(0.25, 0.45 - p.z / 120);
       v.shadow?.setPosition(p.x, p.y + 1).setScale(sc, sc * 1.1);
+    } else if (p.kind === 'rocket') {
+      const a = Math.atan2(p.vy, p.vx);
+      v.body.setPosition(p.x, p.y - 4).setRotation(a).setDepth(p.y + 12);
+      const fl = 0.4 + 0.2 * Math.sin(timeMs / 25);
+      v.glow.setPosition(p.x - Math.cos(a) * 7, p.y - 4 - Math.sin(a) * 7).setScale(fl).setDepth(p.y + 11);
+      v.shadow?.setPosition(p.x, p.y + 2);
+      this.smokeTrail(p, a, timeMs);
     } else {
       const a = Math.atan2(p.vy, p.vx);
       v.body.setPosition(p.x, p.y).setRotation(a).setDepth(p.y + 12);
       v.glow.setPosition(p.x - Math.cos(a) * 3, p.y - Math.sin(a) * 3).setRotation(a).setDepth(p.y + 11);
     }
+  }
+
+  private trailAt = new Map<number, number>();
+
+  /** Rocket exhaust: short-lived smoke puffs dropped behind the rocket (pooled via transients). */
+  private smokeTrail(p: ProjectileState, a: number, timeMs: number) {
+    const last = this.trailAt.get(p.id) ?? 0;
+    if (timeMs - last < 28) return;
+    this.trailAt.set(p.id, timeMs);
+    if (this.trailAt.size > 40) this.trailAt.clear();
+    const x = p.x - Math.cos(a) * 8 + (Math.random() - 0.5) * 2;
+    const y = p.y - 4 - Math.sin(a) * 8 + (Math.random() - 0.5) * 2;
+    const puff = this.scene.add
+      .image(x, y, 'softglow')
+      .setTint(Math.random() < 0.3 ? 0x8a7a70 : 0x5a5660)
+      .setScale(0.18 + Math.random() * 0.08)
+      .setAlpha(0.8)
+      .setDepth(p.y + 10);
+    this.transients.push({ obj: puff, life: 650, max: 650, fade: true, vy: -0.01 });
+    const spark = this.scene.add.image(x, y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb040).setScale(0.22).setDepth(p.y + 11);
+    this.transients.push({ obj: spark, life: 140, max: 140, fade: true });
   }
 
   private killProj(v: ProjView) {

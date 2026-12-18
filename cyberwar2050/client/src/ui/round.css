@@ -337,3 +337,23 @@
     opacity: 0;
   }
 }
+
+/* last minute: points doubled */
+.rh-panel.double .rh-time {
+  color: var(--rd);
+  text-shadow: 0 0 10px rgba(255, 59, 78, 0.8);
+}
+.rh-panel.double {
+  border-color: var(--rd);
+  box-shadow: 0 0 14px rgba(255, 59, 78, 0.45);
+}
+/* kill-streak multiplier next to a score */
+.rh-streak {
+  padding: 0 3px;
+  font-family: var(--num);
+  font-size: 11px;
+  font-weight: bold;
+  color: #1a0a00;
+  background: var(--yl);
+  box-shadow: 0 0 8px rgba(255, 210, 63, 0.7);
+}

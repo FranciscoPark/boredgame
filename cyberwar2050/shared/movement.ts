@@ -22,6 +22,8 @@ export interface CharacterMotion {
   vx: number;
   vy: number;
   stamina: number;
+  /** Speed power-up multiplier (1 = none). */
+  speedMul?: number;
   sprinting: boolean;
   dodgeT: number;
   dodgeCd: number;
@@ -94,7 +96,7 @@ export function stepCharacter(m: CharacterMotion, input: InputFrame, dt: number,
   } else {
     // ---- walk / sprint / crawl ----
     sprinting = !downed && moving && (input.b & BTN.SPRINT) !== 0 && m.stamina > 0;
-    const speed = downed ? DOWNED_SPEED : sprinting ? SPRINT_SPEED : WALK_SPEED;
+    const speed = (downed ? DOWNED_SPEED : sprinting ? SPRINT_SPEED : WALK_SPEED) * (downed ? 1 : m.speedMul ?? 1);
     const tx = mx * speed;
     const ty = my * speed;
     const dvx = tx - m.vx;

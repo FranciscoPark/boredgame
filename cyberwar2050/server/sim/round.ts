@@ -24,18 +24,21 @@ export const ROUND = {
 export const POINTS = {
   kill: 70, // finishing a player
   down: 30, // downing a player (also paid when the same player finishes)
+  finisher: 30, // bonus when the kill is a hit on a downed player
   bountyKill: 150, // bonus for finishing the bounty holder
-  revive: 80,
-  healPerHp: 0.5, // 1 point per 2 hp healed
-  healCapPer60s: 40, // per target
-  prop: 2,
-  explosiveProp: 5,
-  vehicle: 20,
-  building: 60,
-  drone: 15,
-  enforcer: 25,
+  revive: 0, // friend revive was removed
+  healPerHp: 0, // friend healing was removed
+  healCapPer60s: 0,
+  prop: 1,
+  explosiveProp: 3,
+  vehicle: 10,
+  building: 30,
+  drone: 10,
+  enforcer: 15,
   suicide: -25,
   bountyHold: 5,
+  coinShare: 0.3, // on death the victim drops this share of their score as coins
+  lastMinute: 60, // seconds: all points (except coins) are doubled in the final minute
 } as const;
 
 const REPEAT_WINDOW = 90; // s, repeated kills of the same victim
@@ -51,12 +54,20 @@ export interface RoundPlayer {
   life: 'alive' | 'downed' | 'dead';
   x: number;
   y: number;
+  streak: number;
+}
+
+/** Kill streak -> score multiplier: 2 kills x2, 4+ kills x3. */
+export function streakMult(streak: number): number {
+  return streak >= 4 ? 3 : streak >= 2 ? 2 : 1;
 }
 
 export interface RoundHost {
   readonly time: number;
   readonly round: number;
   readonly map: CityMap;
+  /** Drop a coin pile worth `value` points at (x, y). */
+  dropCoins?(x: number, y: number, value: number): void;
   players: Map<PlayerId, RoundPlayer>;
   emit(ev: GameEvent): void;
 }
@@ -84,6 +95,7 @@ export class RoundSystem {
   private healLog = new Map<string, { at: number; pts: number }[]>(); // `${healer}>${target}` -> recent heal points
   private healFrac = new Map<PlayerId, number>(); // unpaid fractional heal points
   private holdT = 0;
+  private lastMinuteSaid = false;
   private resetRequested = false;
 
   constructor(host: RoundHost) {
@@ -91,7 +103,7 @@ export class RoundSystem {
   }
 
   info(no: number): RoundInfo {
-    return { no, phase: this.phase, left: Math.max(0, Math.round(this.left * 10) / 10), leader: this.leader };
+    return { no, phase: this.phase, left: Math.max(0, Math.round(this.left * 10) / 10), leader: this.leader, double: this.phase === 'play' && this.left <= 60 };
   }
 
   /** A fresh round (after every map reset, manual or automatic). Scores go back to zero. */
@@ -106,7 +118,9 @@ export class RoundSystem {
     this.healLog.clear();
     this.healFrac.clear();
     this.holdT = 0;
+    this.lastMinuteSaid = false;
     this.resetRequested = false;
+    for (const p of this.host.players.values()) p.streak = 0;
     for (const p of this.host.players.values()) p.score = 0;
     this.host.emit({ t: 'roundStart', no, seconds: ROUND.seconds });
   }
@@ -124,6 +138,10 @@ export class RoundSystem {
   /** Advance the clock. Returns true once when the World should do the automatic map reset. */
   update(dt: number): boolean {
     this.left -= dt;
+    if (this.phase === 'play' && this.left <= POINTS.lastMinute && !this.lastMinuteSaid) {
+      this.lastMinuteSaid = true;
+      this.host.emit({ t: 'lastMinute' });
+    }
     if (this.phase === 'play') {
       if (this.leader) {
         const h = this.host.players.get(this.leader);
@@ -161,6 +179,8 @@ export class RoundSystem {
   private award(id: PlayerId, pts: number, reason: ScoreReason, x: number, y: number): void {
     const p = this.host.players.get(id);
     if (!p || pts === 0) return;
+    // last minute: everything but picked-up coins counts double
+    if (reason !== 'coin' && this.phase === 'play' && this.left <= POINTS.lastMinute) pts *= 2;
     pts = Math.round(pts);
     if (pts === 0) return;
     p.score = Math.max(0, p.score + pts);
@@ -226,6 +246,19 @@ export class RoundSystem {
       case 'kill': {
         this.st(ev.victim).deaths++;
         const wasLeader = this.leader === ev.victim;
+        const victim = this.host.players.get(ev.victim);
+        if (victim) {
+          // the victim drops a share of their score as coins anyone can grab
+          const lost = Math.floor(victim.score * POINTS.coinShare);
+          if (lost > 0 && this.host.dropCoins) {
+            victim.score -= lost;
+            this.host.dropCoins(ev.x, ev.y, lost);
+          }
+          if (victim.streak > 0) {
+            victim.streak = 0;
+            this.host.emit({ t: 'streak', id: victim.id, n: 0, mult: 1 });
+          }
+        }
         if (ev.by === ev.victim) {
           this.award(ev.victim, POINTS.suicide, 'suicide', ev.x, ev.y);
           return;
@@ -233,46 +266,29 @@ export class RoundSystem {
         if (!this.isPlayer(ev.by)) return;
         const f = this.repeatFactor(ev.by, ev.victim, true);
         this.st(ev.by).kills++;
-        this.award(ev.by, POINTS.kill * f, 'kill', ev.x, ev.y);
+        const killer = this.host.players.get(ev.by)!;
+        if (f > 0) {
+          killer.streak++;
+          this.host.emit({ t: 'streak', id: killer.id, n: killer.streak, mult: streakMult(killer.streak) });
+        }
+        const m = streakMult(killer.streak);
+        this.award(ev.by, POINTS.kill * f * m, 'kill', ev.x, ev.y);
+        if (ev.finisher) this.award(ev.by, POINTS.finisher * f * m, 'finisher', ev.x, ev.y);
         if (wasLeader) {
           this.st(ev.by).bountyKills++;
-          this.award(ev.by, POINTS.bountyKill, 'bountyKill', ev.x, ev.y);
+          this.award(ev.by, POINTS.bountyKill * m, 'bountyKill', ev.x, ev.y);
         }
+        return;
+      }
+      case 'pickup': {
+        if (ev.kind === 'coin' && this.isPlayer(ev.by) && ev.value) this.award(ev.by, ev.value, 'coin', ev.x, ev.y);
         return;
       }
       case 'revive': {
-        if (!this.isPlayer(ev.by) || ev.by === ev.target) return;
-        this.st(ev.by).revives++;
-        if (this.hurtRecently(ev.by, ev.target)) return;
-        const k = `${ev.by}>${ev.target}`;
-        const last = this.lastRevive.get(k);
-        if (last !== undefined && this.host.time - last < REVIVE_COOLDOWN) return;
-        this.lastRevive.set(k, this.host.time);
-        this.award(ev.by, POINTS.revive, 'revive', ev.x, ev.y);
-        return;
+        return; // friend revive removed
       }
-      case 'heal': {
-        if (!this.isPlayer(ev.by) || ev.by === ev.target || this.hurtRecently(ev.by, ev.target)) return;
-        const k = `${ev.by}>${ev.target}`;
-        const now = this.host.time;
-        const log = (this.healLog.get(k) ?? []).filter((e) => now - e.at < 60);
-        const paid = log.reduce((a, e) => a + e.pts, 0);
-        const room = Math.max(0, POINTS.healCapPer60s - paid);
-        const raw = Math.min(room, ev.amount * POINTS.healPerHp);
-        if (raw <= 0) {
-          this.healLog.set(k, log);
-          return;
-        }
-        log.push({ at: now, pts: raw });
-        this.healLog.set(k, log);
-        const frac = (this.healFrac.get(ev.by) ?? 0) + raw;
-        if (frac >= 5) {
-          const whole = Math.floor(frac);
-          this.healFrac.set(ev.by, frac - whole);
-          this.award(ev.by, whole, 'heal', ev.x, ev.y);
-        } else this.healFrac.set(ev.by, frac);
-        return;
-      }
+      case 'heal':
+        return; // friend healing removed
       case 'propDestroyed': {
         if (!this.isPlayer(ev.by)) return;
         const prop = this.host.map.props[ev.id - PROP_ID_MIN];
@@ -311,7 +327,6 @@ export class RoundSystem {
     top('winner', '우승', (r) => r.score);
     top('wrecker', '파괴왕', (r) => r.destruction);
     top('hunter', '사냥꾼', (r) => r.kills);
-    top('angel', '수호천사', (r) => r.rescue);
     top('bountyHunter', '현상금 사냥꾼', (r) => r.bountyKills);
     top('stuntman', '스턴트맨 (최다 사망)', (r) => r.deaths);
     return { results, awards };

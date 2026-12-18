@@ -31,7 +31,7 @@ export const DODGE_TIME = 0.18;
 export const DODGE_COST = 30;
 export const DODGE_COOLDOWN = 0.55;
 
-export const DOWNED_BLEED_TIME = 12; // seconds downed before death
+export const DOWNED_BLEED_TIME = 5; // seconds downed (crawling) before death; was 12 with friend revives
 export const DOWNED_HP = 40; // "downed health": damage while downed reduces this; at 0 -> dead
 export const REVIVE_TIME = 2.2; // hold interact next to a downed player
 export const REVIVE_RANGE = 22;
@@ -68,8 +68,40 @@ export const BUILDING_STAGES = 4; // 0 intact, 1 cracked, 2 burning, 3 rubble
 // ---- npc ----
 export const NPC = {
   civ: { maxHp: 30, radius: 5, speed: 34, fleeSpeed: 78, count: 22 },
-  drone: { maxHp: 45, radius: 6, speed: 70, aggroRange: 150, fireInterval: 0.9, damage: 7, boltSpeed: 240, count: 5 },
+  drone: { maxHp: 45, radius: 6, speed: 60, aggroRange: 130, fireInterval: 1.7, damage: 4, boltSpeed: 165, count: 4 }, // nerfed after play test (was dmg 7, every 0.9 s, bolt 240, 5 drones)
   enforcer: { maxHp: 140, radius: 8, speed: 52, aggroRange: 130, meleeRange: 16, damage: 18, cooldown: 1.1, count: 3 },
 } as const;
 
 export const PLAYER_COLORS = [0x22e6ff, 0xff3cac, 0xffd23f, 0x7dff6a, 0xb18cff] as const;
+
+// ---- pickups (found in the city, reset every round) ----
+export const SPECIALS = {
+  // 7 pellets in a fan: brutal up close
+  shotgun: { name: 'SCATTER', ammo: 8, pellets: 7, damage: 9, fireInterval: 0.75, spread: 0.32, speed: 380, range: 170 },
+  // bullet hose
+  smg: { name: 'BUZZSAW', ammo: 60, pellets: 1, damage: 6, fireInterval: 0.065, spread: 0.12, speed: 460, range: 250 },
+  // slow rocket that explodes on impact
+  rocket: { name: 'RPG-9', ammo: 4, pellets: 1, damage: 70, fireInterval: 1.1, spread: 0.0, speed: 250, range: 420, radius: 58 },
+} as const;
+export const POWERUP = {
+  maxStacks: 3,
+  dmgPerStack: 0.25, // +25% weapon damage per stack
+  speedPerStack: 0.12, // +12% move speed per stack
+  armorPerPickup: 25, // armour absorbs damage before hp
+  armorMax: 75,
+} as const;
+export const MED_HEAL = 40;
+export const PICKUP = {
+  radius: 12, // walk within this to pick up
+  weaponSpots: 6,
+  powerSpots: 6,
+  medSpots: 8,
+  weaponRespawn: 25, // seconds after taken
+  powerRespawn: 30,
+  medRespawn: 15,
+  droppedLife: 30, // dropped weapons / crate / robot drops vanish after this
+  crateDropChance: 0.5,
+  robotMedChance: 0.35,
+  coinLife: 45, // a coin pile stays this long
+} as const;
+export const MED_REVIVE_HP = 35; // a downed player who crawls onto a med kit gets up with this

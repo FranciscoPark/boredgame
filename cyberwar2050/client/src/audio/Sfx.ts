@@ -368,6 +368,69 @@ export const createSfx: CreateSfx = () => {
       noise(ME, 'bandpass', 200, 6000, 2, 1.2, 0.15, { attack: 0.5 });
       tone(ME, 'triangle', 880, 880, 0.6, 0.08, { at: 1.1 });
     },
+    shotgun(s: Spot) {
+      if (!engine.claim(0.4, 1)) return;
+      noise(s, 'lowpass', 4200, 260, 0.8, 0.38, 0.55);
+      tone(s, 'sine', 140, 38, 0.3, 0.5);
+      tone(s, 'square', 90, 40, 0.12, 0.12, { lp: 900 });
+      noise(s, 'highpass', 2500, 2500, 0.7, 0.04, 0.3);
+      // pump rack
+      noise(s, 'bandpass', 1800, 1200, 4, 0.05, 0.12, { at: 0.32 });
+      noise(s, 'bandpass', 2400, 1600, 4, 0.05, 0.1, { at: 0.42 });
+    },
+    smg(s: Spot) {
+      if (!engine.claim(0.06)) return;
+      const p = 0.9 + Math.random() * 0.2;
+      tone(s, 'square', 1100 * p, 260, 0.045, 0.09, { lp: 4000 });
+      noise(s, 'bandpass', 3200 * p, 1400, 3, 0.035, 0.14);
+    },
+    rocket(s: Spot) {
+      if (!engine.claim(0.7, 1)) return;
+      tone(s, 'sine', 160, 50, 0.18, 0.4); // launch thump
+      noise(s, 'bandpass', 260, 2200, 2.5, 0.65, 0.4, { attack: 0.12 }); // whoosh
+      noise(s, 'lowpass', 900, 300, 0.7, 0.7, 0.18, { attack: 0.05 });
+      tone(s, 'sawtooth', 95, 140, 0.6, 0.06, { lp: 700, sweep: 'lin' });
+    },
+    coin(s: Spot, big: boolean) {
+      if (!engine.claim(0.4)) return;
+      tone(s, 'square', 988, 988, 0.08, 0.08, { lp: 5000 });
+      tone(s, 'square', 1319, 1319, 0.3, 0.08, { at: 0.07, lp: 5000 });
+      if (big) tone(s, 'square', 1976, 1976, 0.3, 0.05, { at: 0.15, lp: 6000 });
+      tone(s, 'triangle', 2637, 2637, 0.2, 0.03, { at: 0.07 });
+    },
+    healTone(s: Spot) {
+      if (!engine.claim(0.8)) return;
+      [523, 659, 784, 1047].forEach((f, i) => tone(s, 'sine', f, f, 0.45, 0.1, { at: i * 0.06, attack: 0.03 }));
+      tone(s, 'triangle', 1047, 1568, 0.6, 0.04, { at: 0.2, attack: 0.08, sweep: 'lin' });
+    },
+    weaponGet(s: Spot) {
+      if (!engine.claim(0.6)) return;
+      clank(s, 220, 0.18, 0.25);
+      noise(s, 'bandpass', 1500, 900, 4, 0.06, 0.15, { at: 0.12 });
+      tone(s, 'triangle', 784, 784, 0.25, 0.08, { at: 0.18 });
+      tone(s, 'triangle', 1175, 1175, 0.35, 0.08, { at: 0.26 });
+    },
+    powerGet(s: Spot) {
+      if (!engine.claim(0.6)) return;
+      tone(s, 'sawtooth', 300, 1400, 0.35, 0.07, { lp: 3500 });
+      [880, 1109, 1319].forEach((f, i) => tone(s, 'square', f, f, 0.16, 0.05, { at: 0.08 + i * 0.07, lp: 5000 }));
+    },
+    streak(n: number, mine: boolean) {
+      if (!engine.claim(1, 2)) return;
+      const amp = mine ? 0.11 : 0.05;
+      const base = 220 * Math.pow(2, Math.min(6, Math.max(0, n - 2)) / 12);
+      [1, 1.26, 1.5, 2].forEach((r, i) => tone(ME, 'sawtooth', base * r, base * r, 0.22, amp, { at: i * 0.07, lp: 2600 }));
+      tone(ME, 'sawtooth', base * 2, base * 4, 0.5, amp * 0.8, { at: 0.28, lp: 4000 });
+      noise(ME, 'highpass', 4000, 9000, 0.7, 0.5, amp * 0.6, { at: 0.28, attack: 0.2 });
+    },
+    alarm() {
+      if (!engine.claim(2.2, 3)) return;
+      for (let i = 0; i < 4; i++) {
+        tone(ME, 'square', 880, 880, 0.22, 0.07, { at: i * 0.5, lp: 3000, attack: 0.01 });
+        tone(ME, 'square', 660, 660, 0.22, 0.07, { at: i * 0.5 + 0.25, lp: 3000, attack: 0.01 });
+      }
+      tone(ME, 'sawtooth', 55, 55, 2, 0.08, { lp: 400, attack: 0.1 });
+    },
   };
 
   // ---------------------------------------------------------------- loops
@@ -430,10 +493,17 @@ export const createSfx: CreateSfx = () => {
     const me = ctx.myId;
     switch (ev.t) {
       case 'shot': {
-        if (ev.by === me) return;
-        const s = spot(ev.x, ev.y);
+        const special = ev.weapon === 'shotgun' || ev.weapon === 'smg' || ev.weapon === 'rocket';
+        if (ev.by === me && !special) return; // blaster plays instantly via localShot
+        const s = ev.by === me ? ME : spot(ev.x, ev.y, ev.weapon === 'smg' ? RANGE : BIG_RANGE);
         if (!s) return;
-        if (ev.weapon === 'npcBolt') {
+        if (ev.weapon === 'shotgun') {
+          if (throttle('shotgun' + String(ev.by), 120)) S.shotgun(s);
+        } else if (ev.weapon === 'smg') {
+          if (throttle('smg' + String(ev.by), 30)) S.smg(s);
+        } else if (ev.weapon === 'rocket') {
+          if (throttle('rocket' + String(ev.by), 150)) S.rocket(s);
+        } else if (ev.weapon === 'npcBolt') {
           if (throttle('npcBolt', 40)) S.npcBolt(s);
         } else if (throttle('zap', 30)) S.zap(s, false);
         return;
@@ -607,6 +677,21 @@ export const createSfx: CreateSfx = () => {
         return;
       case 'mapReset':
         S.resetSweep();
+        return;
+      case 'pickup': {
+        const s = ev.by === me ? ME : spot(ev.x, ev.y);
+        if (!s) return;
+        if (ev.kind === 'coin') S.coin(s, (ev.value ?? 0) >= 50);
+        else if (ev.kind === 'med') S.healTone(s);
+        else if (ev.kind === 'shotgun' || ev.kind === 'smg' || ev.kind === 'rocket') S.weaponGet(s);
+        else S.powerGet(s);
+        return;
+      }
+      case 'streak':
+        if (ev.n >= 2 && throttle('streak', 300)) S.streak(ev.n, ev.id === me);
+        return;
+      case 'lastMinute':
+        S.alarm();
         return;
       default:
         return;

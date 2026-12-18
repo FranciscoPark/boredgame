@@ -13,6 +13,7 @@ import {
   VEHICLE_BURN_TIME,
   VEHICLES,
   WEAPONS,
+  MED_REVIVE_HP,
 } from '../../shared/constants.ts';
 import { BTN } from '../../shared/types.ts';
 import { buildingStage } from '../../shared/map.ts';
@@ -79,40 +80,35 @@ test('attacking ends spawn protection early', () => {
   assert.equal(p.protectT, 0);
 });
 
-test('downed player is revived by a teammate holding interact', () => {
+test('a downed player can no longer be revived by a friend; a hit on them is a finisher', () => {
   const w = new TestWorld();
   const o = w.openSpot();
-  const a = w.addPlayer('a', o.x, o.y);
+  w.addPlayer('a', o.x, o.y);
   const b = w.addPlayer('b', o.x + 12, o.y);
+  b.protectT = 0;
   damagePlayer(w, b, 150, { by: 'a', cause: 'debug', x: o.x, y: o.y });
   assert.equal(b.life, 'downed');
-  assert.equal(b.downHp, DOWNED_HP);
-  b.x = o.x + 12; b.y = o.y; b.vx = 0; b.vy = 0;
-  w.hold('a', { b: BTN.INTERACT | BTN.INTERACT_PRESSED }, ticks(REVIVE_TIME / 2));
-  w.run(REVIVE_TIME / 2);
-  assert.equal(b.life, 'downed');
-  assert.ok(b.reviveT > 0.4 && b.reviveT < 0.6, `progress ${b.reviveT}`);
-  w.hold('a', { b: BTN.INTERACT }, ticks(REVIVE_TIME / 2 + 0.2));
-  w.run(REVIVE_TIME / 2 + 0.2);
-  assert.equal(b.life, 'alive');
-  assert.ok(Math.abs(b.hp - REVIVE_HP) < 1);
-  assert.equal(a.revives, 1);
-  assert.ok(w.ofType('revive').some((e) => e.target === 'b' && e.by === 'a'));
-  assert.equal(a.vehicle, 0);
+  w.hold('a', { b: BTN.INTERACT | BTN.INTERACT_PRESSED }, ticks(1));
+  w.run(1);
+  assert.equal(b.life, 'downed', 'holding E must not revive any more');
+  damagePlayer(w, b, 5, { by: 'a', cause: 'blaster', x: o.x, y: o.y });
+  assert.equal(b.life, 'dead');
+  const k = w.ofType('kill').find((e) => e.victim === 'b');
+  assert.ok(k && k.finisher === true && k.by === 'a');
 });
 
-test('nano beam heals and speeds up revive', () => {
+test('a downed player who crawls onto a med kit gets back up', () => {
   const w = new TestWorld();
   const o = w.openSpot();
-  const a = w.addPlayer('a', o.x, o.y);
-  const b = w.addPlayer('b', o.x + 40, o.y);
-  b.hp = 50;
-  b.scratch.combat_lastDmgAt = 0;
-  w.hold('a', { b: BTN.FIRE, slot: 3, aim: 0 }, ticks(1));
-  w.run(1);
-  assert.ok(b.hp > 70, `hp ${b.hp}`);
-  assert.ok(w.ofType('heal').length >= 3);
-  assert.equal(a.hp, PLAYER_MAX_HP);
+  const b = w.addPlayer('b', o.x, o.y);
+  b.protectT = 0;
+  damagePlayer(w, b, 150, { by: 'x', cause: 'debug', x: o.x, y: o.y });
+  assert.equal(b.life, 'downed');
+  w.pickups.set(999999, { id: 999999, kind: 'med', x: b.x + 4, y: b.y, spot: -1, ammo: 0, life: 30 });
+  w.run(0.2);
+  assert.equal(b.life, 'alive');
+  assert.equal(b.hp, MED_REVIVE_HP);
+  assert.ok(w.ofType('pickup').some((e) => e.kind === 'med' && e.by === 'b'));
 });
 
 test('downed player bleeds out, dies, and respawns protected', () => {
@@ -287,6 +283,7 @@ test('drone aggroes and shoots a player', () => {
   const w = new TestWorld();
   const o = w.openSpot(280, 60, 3);
   const p = w.addPlayer('p', o.x, o.y);
+  p.scratch.respawnAt = -100; // past the drones' 8 s grace for fresh spawns
   spawnNpc(w, 'drone', o.x + 100, o.y);
   for (let i = 0; i < ticks(6); i++) {
     p.x = o.x; p.y = o.y; // stand still

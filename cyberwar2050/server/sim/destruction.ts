@@ -15,6 +15,7 @@ import type { DamageSource, World } from './types.ts';
 import { addChaos, damagePlayer } from './combat.ts';
 import { damageVehicle } from './vehicles.ts';
 import { alarmNpcs, damageNpc } from './npc.ts';
+import { dropFromCrate } from './pickups.ts';
 
 type ExplosionSource = 'grenade' | 'vehicle' | 'prop' | 'building' | 'debug';
 
@@ -143,6 +144,7 @@ export function damageDestructible(world: World, id: number, amount: number, src
     const p = world.map.props[id - PROP_ID_MIN];
     if (!p) return;
     world.emit({ t: 'propDestroyed', id, x: p.x, y: p.y, by });
+    if (p.kind === 'crate') dropFromCrate(world, p.x, p.y);
     addChaos(world, by, 1);
     const ex = PROP_SPECS[p.kind].explosive;
     if (ex) {

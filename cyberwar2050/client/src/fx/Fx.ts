@@ -8,6 +8,9 @@ import type { PropKind } from '../../../shared/map.ts';
 import { PLAYER_COLORS } from '../../../shared/constants.ts';
 import { ensureFxAtlas, FX_ATLAS } from './textures.ts';
 import type { FxFrame } from './textures.ts';
+import { getGore } from '../settings.ts';
+import { pickupColor } from '../render/PickupViews.ts';
+import type { DamageCause } from '../../../shared/protocol.ts';
 
 /** Depths used by the fx layer. GameScene should keep world objects below FX_DEPTH.debris. */
 export const FX_DEPTH = {
@@ -20,6 +23,9 @@ export const FX_DEPTH = {
 
 const MAX_PARTICLES = 700;
 const MAX_DECALS = 60;
+const MAX_BLOOD = 80; // blood pools / splatter decals (fade out after ~20 s)
+const BLOOD_MS = 20000;
+const BLOOD_FADE_MS = 5000;
 
 const ADD = Phaser.BlendModes.ADD;
 const NORMAL = Phaser.BlendModes.NORMAL;
@@ -137,6 +143,7 @@ export const createFx: CreateFx = (scene) => {
   const vehicleBurn = new Map<number, BurnSource>();
   const fountains: { x: number; y: number; t: number; acc: number }[] = [];
   const grenadeAcc = new Map<number, number>();
+  const blood: { img: Phaser.GameObjects.Image; life: number; a: number }[] = [];
 
   let shakeLeft = 0; // ms
   let shakeInt = 0;
@@ -329,6 +336,155 @@ export const createFx: CreateFx = (scene) => {
   };
 
   const isRobot = (ctx: EventCtx, id: string | number) => typeof id === 'number' && ctx.rs.npcs.some((n) => n.id === id);
+
+  // ---------------------------------------------------------------- gore
+
+  const BLOOD_COLS = [C.blood, 0xff2040, C.bloodD, 0x9a0820];
+  const full = () => getGore() === 'full';
+  /** Fraction of the gore effect to use: 1 full, ~0.2 low setting; halved when the particle pool is busy. */
+  const goreK = () => (full() ? 1 : 0.2) * (load() > 0.7 ? 0.5 : 1);
+
+  /** Ground blood decal that stays ~20 s then fades. grow>0: pool spreading over grow ms. */
+  const bloodDecal = (x: number, y: number, sx: number, sy: number, alpha: number, rot = Math.random() * Math.PI * 2, tint: number = C.bloodD, grow = 0) => {
+    if (destroyed || !full()) return;
+    let img: Phaser.GameObjects.Image;
+    if (blood.length >= MAX_BLOOD) {
+      img = blood.shift()!.img;
+      scene.tweens.killTweensOf(img);
+    } else img = scene.add.image(x, y, FX_ATLAS, 'splat').setBlendMode(NORMAL);
+    img.setPosition(x, y).setRotation(rot).setTint(tint).setAlpha(alpha).setDepth(FX_DEPTH.decal);
+    if (grow > 0) {
+      img.setScale(sx * 0.25, sy * 0.25);
+      scene.tweens.add({ targets: img, scaleX: sx, scaleY: sy, duration: grow, ease: 'Cubic.easeOut' });
+    } else img.setScale(sx, sy);
+    blood.push({ img, life: BLOOD_MS + rand(0, 2500), a: alpha });
+  };
+
+  /** Directional pixel blood spray: droplets fly along dir (+-spread), arc under gravity and stick. */
+  const bloodSpray = (x: number, y: number, dir: number, n: number, speed: number, spread: number, up = 50) => {
+    for (let i = 0; i < n; i++) {
+      const a = dir + rand(-spread, spread);
+      const v = rand(speed * 0.3, speed);
+      spawn({
+        frame: Math.random() < 0.3 ? 'px4' : 'px', x: x + rand(-2, 2), y: y + rand(-2, 2), z: rand(4, 10), vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        vz: rand(up * 0.2, up), g: 340, drag: 1.5, life: rand(700, 1500), s0: rand(0.8, 1.4), a0: 1, a1: 0.8, c0: 0xff3050, c1: pick(BLOOD_COLS),
+        depth: FX_DEPTH.debris,
+      });
+    }
+    // fast mist streaks
+    for (let i = 0; i < Math.ceil(n / 3); i++) {
+      const a = dir + rand(-spread * 0.6, spread * 0.6);
+      const v = rand(speed * 0.8, speed * 1.6);
+      spawn({
+        frame: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 6, life: rand(120, 260), s0: rand(0.8, 1.3), s1: 0.4,
+        a0: 0.9, a1: 0, c0: 0xff4060, c1: C.blood, stretch: 0.012, depth: FX_DEPTH.debris,
+      });
+    }
+  };
+
+  /** Meaty chunks with bounce. */
+  const gibs = (x: number, y: number, n: number, speed: number, dir?: number, spread = Math.PI) => {
+    for (let i = 0; i < n; i++) {
+      const a = dir === undefined ? Math.random() * Math.PI * 2 : dir + rand(-spread, spread);
+      const v = rand(speed * 0.35, speed);
+      spawn({
+        frame: pick<FxFrame>(['chip', 'px4', 'px4', 'shard']), x, y, z: rand(4, 10), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(60, 150),
+        g: 320, drag: 0.9, life: rand(1400, 2400), s0: rand(1, 1.8), a0: 1, a1: 0.85, c0: pick([0xa01020, 0x7a0a18, 0xd0304a, 0x5a0614]),
+        rot: Math.random() * 6, vr: rand(-14, 14), bounce: 0.3, depth: FX_DEPTH.debris,
+      });
+    }
+  };
+
+  /** Splatter decals scattered along the spray direction. */
+  const splatterTrail = (x: number, y: number, dir: number, n: number, reach: number, size: number) => {
+    for (let i = 0; i < n; i++) {
+      const d = rand(4, reach);
+      const a = dir + rand(-0.4, 0.4);
+      const s = size * rand(0.5, 1) * (1 - (d / reach) * 0.5);
+      bloodDecal(x + Math.cos(a) * d, y + Math.sin(a) * d, s * 1.4, s, rand(0.55, 0.8), a, pick([C.bloodD, 0x7a0a18]));
+    }
+  };
+
+  const hitDir = (ctx: EventCtx, by: string | number, x: number, y: number): number => {
+    const p = by === '' ? null : ctx.posOf(by);
+    if (p && (p.x !== x || p.y !== y)) return Math.atan2(y - p.y, x - p.x);
+    return Math.random() * Math.PI * 2;
+  };
+
+  const goreHit = (ctx: EventCtx, ev: { x: number; y: number; dmg: number; by: string | number; cause: DamageCause }) => {
+    const k = goreK();
+    const dir = hitDir(ctx, ev.by, ev.x, ev.y);
+    const power = clamp(ev.dmg / 25, 0.3, 1.6);
+    const radial = ev.cause === 'explosion' || ev.cause === 'grenade' || ev.cause === 'rocket';
+    bloodSpray(ev.x, ev.y, dir, Math.round((8 + 16 * power) * k), 70 + 80 * power, radial ? Math.PI : 0.45 + (ev.cause === 'shotgun' ? 0.3 : 0));
+    // a little back-spray toward the shooter
+    if (k >= 1) bloodSpray(ev.x, ev.y, dir + Math.PI, Math.round(2 + 3 * power), 40, 0.6, 30);
+    flash(ev.x, ev.y, 0.35, C.red, 80);
+    if (power >= 0.4) splatterTrail(ev.x, ev.y, dir, Math.round(1 + power * 2), 16 + 22 * power, 0.25 + 0.1 * power);
+  };
+
+  const goreKill = (ctx: EventCtx, ev: { x: number; y: number; by: string | number; cause: DamageCause; finisher?: boolean }) => {
+    const fin = !!ev.finisher;
+    const m = (fin ? 1.7 : 1) * goreK();
+    const N = (n: number) => Math.max(1, Math.round(n * m));
+    const dir = hitDir(ctx, ev.by, ev.x, ev.y);
+    const { x, y } = ev;
+    switch (ev.cause) {
+      case 'blade': {
+        // arcing slash spray: sweep the spray direction across a 140 degree arc
+        const side = dir + Math.PI / 2;
+        for (let i = 0; i < 7; i++) {
+          const t = i / 6 - 0.5;
+          bloodSpray(x, y, dir + t * 2.4, N(5), 150, 0.15, 60);
+        }
+        for (let i = 0; i < 9; i++) {
+          const t = i / 8 - 0.5;
+          const ax = x + Math.cos(dir) * 10 + Math.cos(side) * t * 36;
+          const ay = y + Math.sin(dir) * 10 + Math.sin(side) * t * 36;
+          bloodDecal(ax, ay, rand(0.3, 0.45), rand(0.15, 0.22), 0.75, side + rand(-0.2, 0.2), C.bloodD);
+        }
+        gibs(x, y, N(5), 80, dir, 0.8);
+        break;
+      }
+      case 'explosion':
+      case 'grenade':
+      case 'rocket': {
+        // radial gibs
+        bloodSpray(x, y, 0, N(36), 170, Math.PI, 110);
+        gibs(x, y, N(18), 150);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + rand(-0.3, 0.3);
+          splatterTrail(x, y, a, 1, 46, 0.45);
+        }
+        break;
+      }
+      case 'vehicle': {
+        // long smear streak along the vehicle's travel
+        bloodSpray(x, y, dir, N(26), 200, 0.35, 30);
+        gibs(x, y, N(6), 130, dir, 0.4);
+        for (let i = 0; i < 7; i++) {
+          const d = i * 9;
+          bloodDecal(x + Math.cos(dir) * d, y + Math.sin(dir) * d, 0.9 - i * 0.06, 0.32 - i * 0.025, 0.8 - i * 0.05, dir, i < 2 ? C.bloodD : 0x7a0a18);
+        }
+        break;
+      }
+      default: {
+        // blaster / smg / shotgun / npc: directional spray + chunks
+        const wide = ev.cause === 'shotgun' ? 0.7 : 0.45;
+        bloodSpray(x, y, dir, N(30), 190, wide, 70);
+        gibs(x, y, N(8), 120, dir, wide + 0.2);
+        splatterTrail(x, y, dir, 4, 56, 0.45);
+      }
+    }
+    // pool under the body
+    bloodDecal(x, y + 2, fin ? 1.15 : 0.85, fin ? 0.8 : 0.6, 0.85, rand(-0.3, 0.3), 0x5a0010, 1600);
+    if (fin) {
+      bloodDecal(x + rand(-6, 6), y + rand(-4, 4), 0.6, 0.45, 0.8, Math.random() * 6, 0x7a0a18, 900);
+      bloodSpray(x, y, -Math.PI / 2, N(18), 60, Math.PI, 160); // geyser
+      flash(x, y, 1.4, C.red, 220, 0.7);
+      shakeAt(x, y, 0.014, 260);
+    }
+  };
 
   // ---------------------------------------------------------------- composite effects
 
@@ -526,9 +682,20 @@ export const createFx: CreateFx = (scene) => {
     const mine = (by: unknown) => by !== '' && by === ctx.myId;
     switch (ev.t) {
       case 'shot': {
-        if (mine(ev.by) || !near(ev.x, ev.y)) return;
+        const special = ev.weapon === 'shotgun' || ev.weapon === 'smg' || ev.weapon === 'rocket';
+        if ((mine(ev.by) && !special) || !near(ev.x, ev.y)) return;
         const col = ev.weapon === 'npcBolt' ? C.red : colorOfActor(ctx, ev.by) ?? C.cyan;
-        muzzle(ev.x, ev.y, ev.a, col);
+        muzzle(ev.x, ev.y, ev.a, special ? C.orange : col);
+        if (ev.weapon === 'shotgun') {
+          flash(ev.x + Math.cos(ev.a) * 10, ev.y + Math.sin(ev.a) * 10, 0.9, C.orange, 90);
+          sparks(ev.x + Math.cos(ev.a) * 10, ev.y + Math.sin(ev.a) * 10, 8, [C.yellow, C.orange, C.white], 220, ev.a, 0.35);
+          puff(ev.x + Math.cos(ev.a) * 12, ev.y + Math.sin(ev.a) * 12, 2, C.smokeL, 0.35, 500);
+          if (mine(ev.by)) shake(0.004, 90);
+        } else if (ev.weapon === 'rocket') {
+          puff(ev.x - Math.cos(ev.a) * 10, ev.y - Math.sin(ev.a) * 10, 5, C.smokeL, 0.45, 900, 4, 30);
+          flash(ev.x, ev.y, 1, C.orange, 120);
+          if (mine(ev.by)) shake(0.005, 120);
+        }
         return;
       }
       case 'swing': {
@@ -545,9 +712,10 @@ export const createFx: CreateFx = (scene) => {
         const heavy = ev.cause === 'blade' || ev.dmg >= 25;
         const n = heavy ? 10 : 5;
         if (ev.kind === 'player') {
-          bits(ev.x, ev.y, n, [C.blood, 0xff3050, C.bloodD], 'px', 60, 40, 500);
-          flash(ev.x, ev.y, 0.35, C.red, 80);
-          if (heavy && Math.random() < 0.5) decal('splat', ev.x + rand(-4, 4), ev.y + rand(-4, 4), rand(0.25, 0.4), C.bloodD, 0.6);
+          if (ev.cause === 'bleed') {
+            bloodSpray(ev.x, ev.y, Math.random() * 6.28, Math.max(1, Math.round(3 * goreK())), 30, Math.PI, 20);
+            if (Math.random() < 0.3) bloodDecal(ev.x + rand(-5, 5), ev.y + rand(-3, 3), 0.2, 0.16, 0.7);
+          } else goreHit(ctx, ev);
         } else if (ev.kind === 'npc') {
           const robot = isRobot(ctx, ev.target as number);
           sparks(ev.x, ev.y, n + 2, robot ? [C.yellow, C.cyan, C.white] : [C.yellow, C.orange], 130);
@@ -578,20 +746,19 @@ export const createFx: CreateFx = (scene) => {
       case 'down':
         if (ev.victim === ctx.myId) shake(0.008, 260);
         if (!near(ev.x, ev.y)) return;
-        bits(ev.x, ev.y, 14, [C.blood, 0xff3050, C.bloodD], 'px', 70, 60);
+        bloodSpray(ev.x, ev.y, hitDir(ctx, ev.by, ev.x, ev.y), Math.round(20 * goreK()), 120, 0.6, 60);
         ring(ev.x, ev.y, 22, C.red, 360, 0.7);
-        decal('splat', ev.x, ev.y, 0.45, C.bloodD, 0.65);
+        bloodDecal(ev.x, ev.y + 2, 0.6, 0.45, 0.8, rand(-0.3, 0.3), 0x5a0010, 1200);
         return;
       case 'kill': {
         if (mine(ev.by)) punch(0.06);
         if (ev.victim === ctx.myId) shake(0.012, 380);
         if (!near(ev.x, ev.y)) return;
-        bits(ev.x, ev.y, 18, [C.blood, 0xff3050, C.bloodD, C.metal], 'px4', 80, 90);
+        goreKill(ctx, ev);
         const col = colorOfActor(ctx, ev.victim) ?? C.white;
         ring(ev.x, ev.y, 30, col, 420, 0.8);
         flash(ev.x, ev.y, 1.2, col, 180);
         sparks(ev.x, ev.y, 10, [col, C.white], 140);
-        decal('splat', ev.x, ev.y, 0.55, C.bloodD, 0.7);
         return;
       }
       case 'npcKill': {
@@ -636,8 +803,11 @@ export const createFx: CreateFx = (scene) => {
           bits(ev.x, ev.y, 8, [C.metal, 0x22252c], 'chip', 80, 70);
           decal('splat', ev.x, ev.y, 0.4, 0x101418, 0.55); // oil
         } else {
-          bits(ev.x, ev.y, 16, [C.blood, 0xff3050, C.bloodD], 'px', 90, 50);
-          decal('splat', ev.x, ev.y, 0.55, C.bloodD, 0.7);
+          const v = ctx.rs.vehicles.find((q) => q.id === ev.vid);
+          const dir = v ? Math.atan2(v.vy, v.vx) : Math.random() * 6.28;
+          bloodSpray(ev.x, ev.y, dir, Math.round(22 * goreK()), 160, 0.5, 40);
+          for (let i = 0; i < 4; i++)
+            bloodDecal(ev.x + Math.cos(dir) * i * 8, ev.y + Math.sin(dir) * i * 8, 0.7 - i * 0.08, 0.26, 0.75 - i * 0.08, dir);
         }
         return;
       }
@@ -688,6 +858,20 @@ export const createFx: CreateFx = (scene) => {
       case 'buildingDestroyed':
         collapse(ctx, ev.id, ev.x, ev.y);
         return;
+      case 'pickup': {
+        if (!near(ev.x, ev.y)) return;
+        const col = pickupColor(ev.kind);
+        ring(ev.x, ev.y, 22, col, 320, 0.9);
+        ring(ev.x, ev.y, 34, C.white, 420, 0.4);
+        flash(ev.x, ev.y, 0.9, col, 160, 0.8);
+        for (let i = 0; i < 10; i++) {
+          spawn({
+            frame: ev.kind === 'med' ? 'plus' : 'px', x: ev.x + rand(-8, 8), y: ev.y + rand(-4, 4), vx: rand(-12, 12), vy: -rand(30, 80),
+            drag: 1.5, life: rand(450, 800), s0: ev.kind === 'med' ? 0.6 : 1, s1: 0.3, a0: 1, a1: 0, c0: C.white, c1: col, blend: ADD, depth: FX_DEPTH.top,
+          });
+        }
+        return;
+      }
       case 'mapReset':
         clearAll();
         return;
@@ -858,6 +1042,21 @@ export const createFx: CreateFx = (scene) => {
 
     updateParticles(dt);
 
+    // blood decals: hold ~20 s, then fade over 5 s
+    let bw = 0;
+    for (let i = 0; i < blood.length; i++) {
+      const b = blood[i];
+      b.life -= dtMs;
+      if (b.life <= 0) {
+        scene.tweens.killTweensOf(b.img);
+        b.img.destroy();
+        continue;
+      }
+      if (b.life < BLOOD_FADE_MS) b.img.setAlpha((b.a * b.life) / BLOOD_FADE_MS);
+      blood[bw++] = b;
+    }
+    blood.length = bw;
+
     // shake bookkeeping
     if (shakeLeft > 0) {
       shakeLeft -= dtMs;
@@ -882,6 +1081,11 @@ export const createFx: CreateFx = (scene) => {
     live.length = 0;
     for (const d of decals) d.destroy();
     decals.length = 0;
+    for (const b of blood) {
+      scene.tweens.killTweensOf(b.img);
+      b.img.destroy();
+    }
+    blood.length = 0;
     burning.clear();
     vehicleBurn.clear();
     fountains.length = 0;

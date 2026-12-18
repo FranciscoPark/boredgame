@@ -259,6 +259,7 @@ class Client implements NetClient {
         dodgeDx: h?.dodgeDx ?? prevM?.dodgeDx ?? 0,
         dodgeDy: h?.dodgeDy ?? prevM?.dodgeDy ?? 0,
         regenWait: h?.regenWait ?? 0,
+        speedMul: 1 + (me.speedUp ?? 0) * 0.12,
       };
       const downed = me.life === 'downed';
       for (const f of this.pending) stepCharacter(m, f, TICK_DT, this.collider, downed);
@@ -358,7 +359,7 @@ class Client implements NetClient {
     if (Math.abs(this.offY) < 0.01) this.offY = 0;
 
     const renderT = (nowMs + this.clockOffset - INTERP_DELAY_MS) / 1000;
-    const empty: RenderState = { serverTime: renderT, me: null, players: [], vehicles: [], npcs: [], projectiles: [] };
+    const empty: RenderState = { serverTime: renderT, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [] };
     if (!this.snaps.length || !this.latest) return empty;
 
     // bracket snapshots
@@ -459,7 +460,7 @@ class Client implements NetClient {
       }
     }
 
-    return { serverTime: renderT, me, players, vehicles, npcs, projectiles };
+    return { serverTime: renderT, me, players, vehicles, npcs, projectiles, pickups: this.latest?.pickups ?? [] };
   }
 }
 

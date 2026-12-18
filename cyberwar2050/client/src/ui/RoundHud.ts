@@ -25,13 +25,14 @@ const REASON: Record<ScoreReason, string> = {
   robot: '로봇 처치',
   suicide: '자폭',
   bountyHold: '현상금 생존',
+  finisher: '마무리!',
+  coin: '코인',
 };
 
-const AWARD_ICON: Record<RoundAward['key'], string> = {
+const AWARD_ICON: Partial<Record<RoundAward['key'], string>> = {
   winner: '★',
   wrecker: '✸',
   hunter: '◎',
-  angel: '✚',
   bountyHunter: '$',
   stuntman: '☠',
 };
@@ -56,7 +57,7 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
   const wrap = el('div', 'rhud', root);
   const panel = el('div', 'rh-panel', wrap);
   panel.innerHTML = `<div class="rh-clock"><span class="rh-no"></span><span class="rh-time"></span></div><div class="rh-rank"></div>`;
-  panel.title = '라운드 동안 점수 1등이 우승. 처치·파괴·구조가 점수가 되고, 1등은 현상금 표적이 된다.';
+  panel.title = '라운드 동안 점수 1등이 우승. 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수 · 마지막 1분은 2배. 1등은 현상금 표적.';
   const rhNo = panel.querySelector('.rh-no') as HTMLElement;
   const rhTime = panel.querySelector('.rh-time') as HTMLElement;
   const rhRank = panel.querySelector('.rh-rank') as HTMLElement;
@@ -69,6 +70,8 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
   let lastEnd: { no: number; results: RoundResult[]; awards: RoundAward[] } | null = null;
   let resultsShown = false;
   let lastClock = '';
+  /** Kill-streak score multiplier per player (from 'streak' events; reset when the streak ends). */
+  const mults = new Map<string, number>();
 
   const pop = (pts: number, reason: ScoreReason, big: boolean) => {
     const p = el('div', `rh-pop${pts < 0 ? ' neg' : ''}${big ? ' big' : ''}`, pops, `${pts > 0 ? '+' : ''}${pts} <small>${REASON[reason]}</small>`);
@@ -87,13 +90,14 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
     const rows = lastEnd.results
       .map(
         (r, i) => `<tr class="${r.id === net.myId ? 'me' : ''}"><td class="rk">${i + 1}</td><td><span class="nm" style="--c:${colorOf(r.color)}">${esc(r.name)}</span></td>
-        <td class="sc">${r.score}</td><td>${r.kills}</td><td>${r.deaths}</td><td>${r.revives}</td><td>${r.destruction}</td></tr>`,
+        <td class="sc">${r.score}</td><td>${r.kills}</td><td>${r.deaths}</td><td>${r.destruction}</td></tr>`,
       )
       .join('');
     const awards = lastEnd.awards
+      .filter((a) => a.key !== 'angel')
       .map((a) => {
         const r = nameOf(a.id);
-        return `<div class="aw aw-${a.key}"><span class="aw-i">${AWARD_ICON[a.key]}</span><span class="aw-t">${esc(a.title)}</span><span class="nm" style="--c:${r ? colorOf(r.color) : '#fff'}">${esc(r?.name ?? a.id)}</span><span class="aw-v">${a.value}</span></div>`;
+        return `<div class="aw aw-${a.key}"><span class="aw-i">${AWARD_ICON[a.key] ?? '★'}</span><span class="aw-t">${esc(a.title)}</span><span class="nm" style="--c:${r ? colorOf(r.color) : '#fff'}">${esc(r?.name ?? a.id)}</span><span class="aw-v">${a.value}</span></div>`;
       })
       .join('');
     const win = lastEnd.results[0];
@@ -101,7 +105,7 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
       <div class="rr-head"><span class="rr-tag">ROUND ${lastEnd.no} RESULT</span></div>
       <div class="rr-win">${win && win.score > 0 ? `<span class="nm" style="--c:${colorOf(win.color)}">${esc(win.name)}</span> 우승!` : '무승부'}</div>
       <div class="rr-awards">${awards}</div>
-      <table class="rr-table"><thead><tr><th></th><th>이름</th><th>점수</th><th>처치</th><th>사망</th><th>구조</th><th>파괴</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="rr-table"><thead><tr><th></th><th>이름</th><th>점수</th><th>처치</th><th>사망</th><th>파괴</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="rr-next">새 도시에서 다음 라운드 <b class="rr-count"></b>초</div></div>`;
   };
 
@@ -122,10 +126,27 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
         lastEnd = { no: ev.no, results: ev.results, awards: ev.awards };
         renderResults();
         break;
+      case 'streak':
+        mults.set(ev.id, ev.mult);
+        if (ev.id === net.myId && ev.mult > 1) toast(`연속 처치 ×${ev.n}! 점수 ×${ev.mult}`, 'start');
+        break;
+      case 'lastMinute':
+        toast('마지막 1분! 점수 2배', 'warn');
+        break;
       case 'roundStart':
+        mults.clear();
         toast(`ROUND ${ev.no} 시작! ${Math.round(ev.seconds / 60)}분 동안 점수 1등을 노려라`, 'start');
         break;
     }
+  };
+
+  const streakBadge = (id: string, streak: number): string => {
+    if (!streak) {
+      mults.delete(id);
+      return '';
+    }
+    const m = mults.get(id) ?? 1;
+    return m > 1 ? `<span class="rh-streak">×${m}</span>` : '';
   };
 
   const update = (rs: RenderState, nowMs: number, project: ProjectRaw) => {
@@ -138,13 +159,14 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
       rhNo.textContent = `ROUND ${info.no}`;
       rhTime.textContent = info.phase === 'results' ? '결과 발표' : mmss(info.left);
       panel.classList.toggle('hurry', info.phase === 'play' && info.left <= 30);
+      panel.classList.toggle('double', info.phase === 'play' && !!info.double);
     }
     // ranking
     const sorted = [...rs.players].sort((a, b) => b.score - a.score);
     const rank = sorted
       .map(
         (p, i) =>
-          `<span class="rh-chip${p.id === net.myId ? ' me' : ''}${p.id === info.leader ? ' bounty' : ''}" style="--c:${colorOf(p.color)}"><i>${i + 1}</i><b>${esc(p.name)}</b><em>${p.score}</em>${p.id === info.leader ? '<span class="rh-b">현상금</span>' : ''}</span>`,
+          `<span class="rh-chip${p.id === net.myId ? ' me' : ''}${p.id === info.leader ? ' bounty' : ''}" style="--c:${colorOf(p.color)}"><i>${i + 1}</i><b>${esc(p.name)}</b><em>${p.score}</em>${streakBadge(p.id, p.streak)}${p.id === info.leader ? '<span class="rh-b">현상금</span>' : ''}</span>`,
       )
       .join('');
     if (rank !== lastRank) {
@@ -156,6 +178,7 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
     const leader = info.leader && info.phase === 'play' ? rs.players.find((p) => p.id === info.leader) : undefined;
     let b = '';
     if (leader && me && leader.id === me.id) b = `<b>현상금 표적!</b> 모두가 너를 노린다 · 살아남으면 10초마다 +5`;
+    if (info.phase === 'play' && info.double) b = `<b>마지막 1분 · 점수 2배</b>${b ? ' · ' + b : ''}`;
     if (b !== lastBanner) {
       lastBanner = b;
       banner.innerHTML = b;

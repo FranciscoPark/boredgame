@@ -34,6 +34,7 @@ import {
   PROP_GRIDS,
   TRUCK,
 } from './sprites.ts';
+import { PICKUP_SPRITES } from './pickupSprites.ts';
 
 export const ATLAS = 'sprites';
 export const MERC_W = 24;
@@ -444,6 +445,7 @@ export function generateAllTextures(scene: Phaser.Scene) {
   // projectiles
   atlas.add('bolt', gridCanvas(BOLT, { a: [0x22e6ff, 0.6], A: 0x52f5ff, W: 0xeaffff }));
   atlas.add('npcbolt', gridCanvas(BOLT, { a: [0xff2a3a, 0.6], A: 0xff5a5a, W: 0xffe0e0 }));
+  for (const [name, sp] of Object.entries(PICKUP_SPRITES)) atlas.add(name, gridCanvas(sp.grid, sp.pal));
   atlas.add('grenade', gridCanvas(GRENADE, { k: 0x0a0912, g: 0x3c4a3c, G: 0x6c8a5c, r: 0xff3030 }));
   {
     const [c, ctx] = makeCanvas(4, 2);

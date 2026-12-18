@@ -27,6 +27,7 @@ import type {
   InputFrame,
   NpcState,
   PlayerId,
+  PickupState,
   PlayerState,
   ProjectileState,
   VehicleState,
@@ -67,7 +68,14 @@ export interface ServerNpc extends NpcState {
 export interface ServerProjectile extends ProjectileState {
   life: number; // seconds left
   damage: number;
+  cause?: DamageCause; // what hit events say (default: blaster / npc)
   traveled: number;
+}
+
+export interface ServerPickup extends PickupState {
+  spot: number; // index of the fixed spot it belongs to, -1 for a drop
+  ammo: number; // weapons: ammo left (a dropped weapon keeps its ammo)
+  life: number; // drops vanish when this runs out (Infinity for spot pickups)
 }
 
 export interface DamageSource {
@@ -90,6 +98,7 @@ export interface World {
   vehicles: Map<EntityId, ServerVehicle>;
   npcs: Map<EntityId, ServerNpc>;
   projectiles: Map<EntityId, ServerProjectile>;
+  pickups: Map<EntityId, ServerPickup>;
   /** hp of every building and prop by map id. Write only through setDestructibleHp. */
   readonly destr: Map<number, number>;
 

@@ -5,7 +5,9 @@
 export type PlayerId = string; // short id like "p3"
 export type EntityId = number; // vehicles, npcs, projectiles (>= 100000); destructibles use map ids
 
-export type WeaponId = 'blaster' | 'blade' | 'nano';
+export type SpecialWeapon = 'shotgun' | 'smg' | 'rocket';
+// 'nano' (heal beam) was removed after play test; slot 3 is now the found weapon
+export type WeaponId = 'blaster' | 'blade' | 'nano' | SpecialWeapon;
 export type PlayerLife = 'alive' | 'downed' | 'dead';
 
 export interface PlayerState {
@@ -41,6 +43,22 @@ export interface PlayerState {
   chaos: number; // destruction score
   score: number; // round score (see server/sim/round.ts for the point table)
   host: boolean;
+  special: SpecialWeapon | ''; // found weapon in slot 4 ('' = none)
+  specialAmmo: number;
+  dmgUp: number; // power-up stacks (lost on death)
+  speedUp: number;
+  armor: number; // absorbs damage before hp
+  streak: number; // kills since last death (score multiplier)
+}
+
+export type PickupKind = SpecialWeapon | 'dmg' | 'speed' | 'armor' | 'med' | 'coin';
+
+export interface PickupState {
+  id: EntityId;
+  kind: PickupKind;
+  x: number;
+  y: number;
+  value?: number; // coins: points
 }
 
 export type RoundPhase = 'play' | 'results';
@@ -51,10 +69,11 @@ export interface RoundInfo {
   phase: RoundPhase;
   left: number; // seconds left in this phase
   leader: PlayerId | ''; // current bounty holder
+  double: boolean; // last minute: all points doubled
 }
 
 export type ScoreReason =
-  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold';
+  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold' | 'finisher' | 'coin';
 
 export interface RoundResult {
   id: PlayerId;
@@ -110,7 +129,7 @@ export interface NpcState {
   variant: number; // visual variant 0..3
 }
 
-export type ProjectileKind = 'bolt' | 'npcBolt' | 'grenade';
+export type ProjectileKind = 'bolt' | 'npcBolt' | 'grenade' | 'rocket';
 
 export interface ProjectileState {
   id: EntityId;

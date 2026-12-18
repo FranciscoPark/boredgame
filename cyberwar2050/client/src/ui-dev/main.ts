@@ -52,7 +52,7 @@ if (view === 'lobby') {
 
 function mkPlayer(id: string, name: string, color: number, x: number, y: number, patch: Partial<PlayerState> = {}): PlayerState {
   return {
-    id, name, color, score: 0, x, y, vx: 0, vy: 0, aim: 0, hp: PLAYER_MAX_HP, life: 'alive', downHp: DOWNED_HP, downT: 0, respawnT: 0, protectT: 0,
+    id, name, color, score: 0, special: '', specialAmmo: 0, dmgUp: 0, speedUp: 0, armor: 0, streak: 0,  x, y, vx: 0, vy: 0, aim: 0, hp: PLAYER_MAX_HP, life: 'alive', downHp: DOWNED_HP, downT: 0, respawnT: 0, protectT: 0,
     stamina: STAMINA_MAX, sprinting: false, dodgeT: 0, weapon: 'blaster', ammo: WEAPONS.blaster.mag, reloadT: 0, grenades: GRENADE.maxCharges,
     grenadeT: 0, vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, host: false, ...patch,
   };
@@ -103,7 +103,7 @@ function startGame() {
   }
   if (state === 'protect') Object.assign(me, { protectT: 2.2, hp: 100 });
 
-  const rs: RenderState = { serverTime: 0, me, players, vehicles, npcs, projectiles: [] };
+  const rs: RenderState = { serverTime: 0, me, players, vehicles, npcs, projectiles: [], pickups: [] };
 
   const net = {
     myId: 'p1',
@@ -124,7 +124,7 @@ function startGame() {
       queue.push({ t: 'mapReset', by: 'p1' });
     },
     debug_() {},
-    roundInfo: { no: 1, phase: 'play', left: 187, leader: 'p2' },
+    roundInfo: { no: 1, phase: 'play', left: 187, leader: 'p2', double: false },
   } satisfies NetClient;
 
   const queue: GameEvent[] = [];

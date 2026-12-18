@@ -5,6 +5,7 @@ import { Ground, groundAt, type CityMap } from '../../shared/map.ts';
 import type { NpcKind, PlayerId } from '../../shared/types.ts';
 import type { DamageSource, ServerNpc, ServerPlayer, World } from './types.ts';
 import { addChaos, damagePlayer, isPlayerId, spawnBolt } from './combat.ts';
+import { dropFromRobot } from './pickups.ts';
 
 // ---- local tuning ----
 const RESPAWN_DELAY = 10;
@@ -17,8 +18,10 @@ const FLEE_TIME = 3.5;
 const RETARGET_EVERY = 0.35;
 const LOSE_LOS_AFTER = 2.5;
 const DRONE_KEEP = 90;
-const DRONE_SPREAD = 0.08;
-const DRONE_FIRST_SHOT = 0.7;
+const DRONE_SPREAD = 0.16; // was 0.08
+const DRONE_FIRST_SHOT = 1.4; // was 0.7
+const DRONE_WINDUP = 0.5; // visible charge (mode 'attack') before each shot
+const DRONE_GRACE = 8; // a freshly (re)spawned player is ignored by drones for this long
 const DRONE_BOLT_RANGE = 260;
 const ENF_WINDUP = 0.32;
 const ENF_KNOCKBACK = 230;
@@ -165,6 +168,7 @@ export function damageNpc(world: World, n: ServerNpc, amount: number, src: Damag
     n.vx *= 0.3;
     n.vy *= 0.3;
     n.scratch.deadT = CORPSE_TIME;
+    if (n.kind !== 'civ') dropFromRobot(world, n.x, n.y);
     world.emit({ t: 'npcKill', id: n.id, kind: n.kind, by: src.by, x: Math.round(n.x * 10) / 10, y: Math.round(n.y * 10) / 10 });
     addChaos(world, src.by, 1);
     const s = st(world);
@@ -184,6 +188,11 @@ function lineOfSight(world: World, x0: number, y0: number, x1: number, y1: numbe
 
 function targetable(p: ServerPlayer): boolean {
   return p.life === 'alive' && p.protectT <= 0;
+}
+
+let nowT = 0;
+function droneTargetable(p: ServerPlayer): boolean {
+  return targetable(p) && nowT - (p.scratch.respawnAt ?? -99) > DRONE_GRACE;
 }
 
 function acquire(world: World, n: ServerNpc, range: number): void {
@@ -322,6 +331,7 @@ function updateCiv(world: World, n: ServerNpc, dt: number): void {
 
 function updateDrone(world: World, n: ServerNpc, dt: number): void {
   const spec = NPC.drone;
+  nowT = world.time;
   acquire(world, n, spec.aggroRange);
   const t = n.target ? world.players.get(n.target) : undefined;
   if (!t) {
@@ -341,7 +351,11 @@ function updateDrone(world: World, n: ServerNpc, dt: number): void {
     } else steer(n, 0, 0, 0, dt);
     return;
   }
-  n.mode = 'attack';
+  if (!droneTargetable(t)) {
+    n.target = '';
+    return;
+  }
+  n.mode = (n.scratch.windT ?? 0) > 0 ? 'attack' : 'chase';
   const dx = t.x - n.x;
   const dy = t.y - n.y;
   const d = Math.hypot(dx, dy) || 1;
@@ -359,6 +373,16 @@ function updateDrone(world: World, n: ServerNpc, dt: number): void {
   steer(n, mx, my, spec.speed, dt);
 
   n.cd -= dt;
+  // wind-up: the drone glows (mode 'attack') for DRONE_WINDUP s, then fires; dodge on the glow
+  if ((n.scratch.windT ?? 0) > 0) {
+    n.scratch.windT -= dt;
+    if (n.scratch.windT > 0) return;
+    n.scratch.windT = 0;
+  } else if (n.cd <= DRONE_WINDUP && n.cd > 0 && d < spec.aggroRange * 1.3) {
+    n.scratch.windT = n.cd;
+    n.mode = 'attack';
+    return;
+  }
   if (n.cd <= 0 && d < spec.aggroRange * 1.3 && lineOfSight(world, n.x, n.y, t.x, t.y)) {
     n.cd = spec.fireInterval * (0.9 + world.rng() * 0.5);
     const a = n.angle + (world.rng() * 2 - 1) * DRONE_SPREAD;

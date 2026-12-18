@@ -29,11 +29,21 @@ function typingInDom(): boolean {
 
 const GAME_CODES = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyH', 'KeyQ', 'Digit1', 'Digit2', 'Digit3',
+  'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyH', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4',
   'KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'KeyX', 'KeyC',
 ]);
 // Keys that mean "I am aiming with the keyboard": attack, grenade, melee on the right hand.
 const KEYBOARD_AIM_CODES = new Set(['KeyZ', 'KeyX', 'KeyC', 'KeyJ', 'KeyK', 'KeyL']);
+
+// Slots sent to the server: 1 blaster, 2 blade, 4 found weapon (keys 3 and 4). The heal beam is gone.
+const SPECIAL_SLOT = 3; // server and net client accept slots 1..3; 3 = the found weapon
+/** Cycle 1 -> 2 -> found weapon, skipping the found weapon while the player has none. */
+function nextSlot(cur: number, dir: 1 | -1): number {
+  const hasSpecial = !!window.__cw?.state().me?.special;
+  const order = hasSpecial ? [1, 2, SPECIAL_SLOT] : [1, 2];
+  const i = Math.max(0, order.indexOf(cur));
+  return order[(i + dir + order.length) % order.length];
+}
 
 /**
  * @param anchor world position of the local player (aim origin), or null when not spawned
@@ -98,7 +108,7 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
         edges.horn = true;
         break;
       case 'KeyQ':
-        slot = (slot % 3) + 1;
+        slot = nextSlot(slot, 1);
         break;
       case 'Digit1':
         slot = 1;
@@ -107,7 +117,8 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
         slot = 2;
         break;
       case 'Digit3':
-        slot = 3;
+      case 'Digit4':
+        slot = SPECIAL_SLOT;
         break;
     }
   };
@@ -142,7 +153,7 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
     const now = performance.now();
     if (now - lastWheel < 110 || dy === 0) return;
     lastWheel = now;
-    slot = dy > 0 ? (slot % 3) + 1 : ((slot + 1) % 3) + 1;
+    slot = nextSlot(slot, dy > 0 ? 1 : -1);
   };
   // 'auto' only: a deliberate movement (not a resting palm or a brushed trackpad) switches to mouse aiming.
   // Travel decays fast, so only ~150 px within a fraction of a second counts.

@@ -138,6 +138,43 @@ export class Minimap {
       g.fillStyle = '#ff2a3a';
       g.fillRect(X(n.x) - 1.5, Y(n.y) - 1.5, 3, 3);
     }
+    // pickups (under players): med = green cross, coin = yellow dot, weapon = orange square, power-up = cyan diamond
+    const k = big ? 1.25 : 1;
+    for (const pk of rs.pickups ?? []) {
+      if (pk.x < vx || pk.y < vy || pk.x > vx + vw || pk.y > vy + vh) continue;
+      const px = X(pk.x);
+      const py = Y(pk.y);
+      switch (pk.kind) {
+        case 'med':
+          g.fillStyle = '#3dff8a';
+          g.fillRect(px - 3 * k, py - 1 * k, 6 * k, 2 * k);
+          g.fillRect(px - 1 * k, py - 3 * k, 2 * k, 6 * k);
+          break;
+        case 'coin': {
+          const r = (pk.value ?? 0) >= 50 ? 3.2 : (pk.value ?? 0) >= 20 ? 2.4 : 1.6;
+          g.fillStyle = '#ffd23f';
+          g.beginPath();
+          g.arc(px, py, r * k, 0, Math.PI * 2);
+          g.fill();
+          break;
+        }
+        case 'shotgun':
+        case 'smg':
+        case 'rocket':
+          g.fillStyle = '#ff8a1a';
+          g.fillRect(px - 2.5 * k, py - 2.5 * k, 5 * k, 5 * k);
+          break;
+        default:
+          g.fillStyle = '#3ae8ff';
+          g.beginPath();
+          g.moveTo(px, py - 3.5 * k);
+          g.lineTo(px + 3 * k, py);
+          g.lineTo(px, py + 3.5 * k);
+          g.lineTo(px - 3 * k, py);
+          g.closePath();
+          g.fill();
+      }
+    }
 
     // players: others first, me, then the bounty ring on top
     const font = big ? 'bold 14px Galmuri11, Galmuri9, monospace' : 'bold 10px Galmuri9, Galmuri11, monospace';

@@ -2077,3 +2077,46 @@ body.cw-modal .rh-arrow,
 body.cw-modal .rh-banner {
   opacity: 0.25;
 }
+
+/* slot 3: found weapon (greyed when empty) */
+.wslot.empty {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.ws-name b {
+  color: var(--or);
+  font-weight: normal;
+}
+/* loot strip: power-up stacks + armour */
+.loot {
+  display: none;
+  gap: 4px;
+  font-size: 11px;
+}
+.loot.on {
+  display: flex;
+}
+.loot .lt {
+  position: relative;
+  padding: 2px 6px;
+  background: rgba(10, 8, 24, 0.75);
+  border: 1px solid var(--cy);
+  color: #fff;
+  overflow: hidden;
+}
+.loot .lt.dmg {
+  border-color: var(--rd);
+}
+.loot .lt.spd {
+  border-color: var(--cy);
+}
+.loot .lt.arm {
+  border-color: #9ab0ff;
+}
+.loot .lt.arm i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: #9ab0ff;
+}

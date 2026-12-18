@@ -14,6 +14,7 @@ import { installGestureGuard, type GestureGuard } from '../gestureGuard.ts';
 import { Atmosphere } from '../render/Atmosphere.ts';
 import { CityView } from '../render/CityView.ts';
 import { EntityViews } from '../render/EntityViews.ts';
+import { PickupViews } from '../render/PickupViews.ts';
 
 export interface HookState {
   rs: RenderState;
@@ -31,7 +32,7 @@ export interface GameDeps {
   hook: HookState;
 }
 
-const EMPTY_RS: RenderState = { serverTime: 0, me: null, players: [], vehicles: [], npcs: [], projectiles: [] };
+const EMPTY_RS: RenderState = { serverTime: 0, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [] };
 const SLOT_WEAPON = ['blaster', 'blaster', 'blade', 'nano'] as const;
 
 /** Wrap a module so one throwing method logs once instead of killing the render loop. */
@@ -65,6 +66,7 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud;
   private city!: CityView;
   private views!: EntityViews;
+  private pickupViews!: PickupViews;
   private atmo!: Atmosphere;
   private ctrl!: InputController;
   private pendingReset: CityMap | null = null;
@@ -107,6 +109,7 @@ export class GameScene extends Phaser.Scene {
     this.city.setFx(this.fx);
     this.views = new EntityViews(this, this.city);
     this.views.myId = net.myId;
+    this.pickupViews = new PickupViews(this);
     this.views.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
     this.atmo = new Atmosphere(this);
     this.ctrl = createInput(this, () => this.anchor);
@@ -270,6 +273,7 @@ export class GameScene extends Phaser.Scene {
   private rebuild(map: CityMap) {
     this.fx.clearAll();
     this.views.clear();
+    this.pickupViews.clear();
     this.city.build(map, this.net.destr);
     this.hud.setMapReset(map);
     this.makeCollider();
@@ -340,6 +344,7 @@ export class GameScene extends Phaser.Scene {
 
     // 5. views + camera
     this.views.sync(rs, delta, time);
+    this.pickupViews.sync(rs.pickups ?? [], time);
     this.updateCamera(focus, vel, speedF, delta);
     this.city.update(time, delta, this.cameras.main, focus);
 

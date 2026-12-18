@@ -9,8 +9,9 @@ import {
   GRENADE,
   PLAYER_COLORS,
   PLAYER_MAX_HP,
-  REVIVE_RANGE,
+  POWERUP,
   SPAWN_PROTECTION,
+  SPECIALS,
   STAMINA_MAX,
   VEHICLES,
   WEAPONS,
@@ -20,7 +21,7 @@ import { CAUSE_ICON, CAUSE_KO, icon } from './icons.ts';
 import type { IconName } from './icons.ts';
 import { Minimap } from './minimap.ts';
 import { uiSound } from '../audio/engine.ts';
-import { AIM_LABEL, cycleAimSetting, getAimSetting } from '../settings.ts';
+import { AIM_LABEL, GORE_LABEL, cycleAimSetting, getAimSetting, getGore, setGore } from '../settings.ts';
 
 const FEED_MAX = 7;
 const FEED_LIFE = 6000;
@@ -32,11 +33,12 @@ const CONTROLS: [string, string][] = [
   ['Z', '공격 / 사용 — 자동 조준 (꾹 누르기) · J도 됨'],
   ['X', '수류탄 · K도 됨'],
   ['C', '빠른 근접 베기 · L도 됨'],
-  ['Q · 1 2 3', '무기: 블래스터 · 블레이드 · 나노 치유 빔'],
+  ['Q · 1 2 3', '무기: 블래스터 · 블레이드 · 주운 무기 (4도 됨)'],
   ['Shift', '달리기'],
   ['Space', '회피 구르기 · 차에서는 드리프트'],
   ['차 운전', '방향키(또는 WASD)를 누른 쪽으로 차가 돌아서 달린다 · 떼면 멈춘다'],
-  ['E', '차량 탑승 / 하차 · 길게: 쓰러진 친구 구조'],
+  ['E', '차량 탑승 / 하차'],
+  ['줍기', '무기 · 강화 · 회복 키트 · 코인은 걸어가면 자동으로 줍는다'],
   ['R', '재장전'],
   ['H', '경적'],
   ['Tab', '점수판 (누르고 있기)'],
@@ -95,15 +97,18 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
   const stamFill = h('div', 'stam-fill', stam);
 
   const loadout = h('div', 'loadout', bl);
-  const slotDefs: { id: 'blaster' | 'blade' | 'nano'; ic: IconName; name: string }[] = [
+  const slotDefs: { id: 'blaster' | 'blade' | 'special'; ic: IconName; name: string }[] = [
     { id: 'blaster', ic: 'blaster', name: '블래스터' },
     { id: 'blade', ic: 'blade', name: '블레이드' },
-    { id: 'nano', ic: 'nano', name: '나노 빔' },
+    { id: 'special', ic: 'blaster', name: '빈 슬롯' },
   ];
   const slots = slotDefs.map((d, i) => {
     const el = h('div', 'wslot', loadout, `<span class="ws-key">${i + 1}</span>${icon(d.ic)}<span class="ws-name">${d.name}</span>`);
     return el;
   });
+  const specName = slots[2].querySelector('.ws-name') as HTMLElement;
+  // power-up stacks and armour picked up this life
+  const loot = h('div', 'loot', bl);
   const ammo = h('div', 'ammo', loadout);
   const ammoMain = h('div', 'ammo-main', ammo);
   const ammoSub = h('div', 'ammo-sub', ammo);
@@ -131,16 +136,13 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
 
   const downed = h('div', 'overlay downed', hud);
   downed.innerHTML = `<div class="ov-title">다운!</div>
-    <div class="ov-sub">친구가 <span class="kcap">E</span>를 길게 눌러 구조할 수 있다</div>
+    <div class="ov-sub">회복 키트로 기어가면 일어난다 · 5초 뒤 사망</div>
     <div class="bar-label"><span>출혈</span><span class="dn-t"></span></div><div class="bar bleed"><div class="fill"></div></div>
-    <div class="bar-label"><span>버티기</span><span class="dn-hp"></span></div><div class="bar dhp"><div class="fill"></div></div>
-    <div class="dn-revive"><span>구조 중</span><div class="bar rv"><div class="fill"></div></div></div>`;
+    <div class="bar-label"><span>버티기</span><span class="dn-hp"></span></div><div class="bar dhp"><div class="fill"></div></div>`;
   const dnT = downed.querySelector('.dn-t') as HTMLElement;
   const dnHp = downed.querySelector('.dn-hp') as HTMLElement;
   const dnBleed = downed.querySelector('.bleed .fill') as HTMLElement;
   const dnDhp = downed.querySelector('.dhp .fill') as HTMLElement;
-  const dnRevive = downed.querySelector('.dn-revive') as HTMLElement;
-  const dnRvFill = downed.querySelector('.rv .fill') as HTMLElement;
 
   const dead = h('div', 'overlay dead', hud);
   dead.innerHTML = `<div class="ov-title">사망</div><div class="dd-killer"></div>
@@ -269,7 +271,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     help.innerHTML = `<div class="panel modal help">
       <div class="modal-title"><span class="en">CONTROLS</span> 조작법</div>
       <div class="help-grid">${CONTROLS.map(([k, d]) => `<div class="kc">${k.split(' · ').map((x) => `<span class="kcap">${esc(x)}</span>`).join('')}</div><div class="kd">${esc(d)}</div>`).join('')}</div>
-      <div class="help-tip">목표: 5분 라운드 동안 점수 1등. 처치·파괴·구조가 점수, 1등은 현상금 표적이 된다. 연료 탱크는 연쇄 폭발한다.</div>
+      <div class="help-tip">목표: 5분 라운드 동안 점수 1등. 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수 · 마지막 1분은 2배. 1등은 현상금 표적이 된다.</div>
       <button class="btn clickable" data-act="close">알겠다 <span class="kcap">Enter</span> <span class="kcap">Esc</span> <span class="kcap">/</span></button></div>`;
   };
 
@@ -298,6 +300,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       <button class="btn clickable" data-act="resume">계속하기</button>
       <button class="btn ghost clickable" data-act="help">조작법</button>
       <button class="btn ghost clickable" data-act="aim">조준: ${esc(AIM_LABEL[getAimSetting()])}</button>
+      <button class="btn ghost clickable" data-act="gore">유혈 효과: ${GORE_LABEL[getGore()]}</button>
       <button class="btn ghost clickable" data-act="mute">${sfx.muted ? '소리 켜기' : '소리 끄기'}</button>
       ${resetBlock}
       <button class="btn ghost clickable" data-act="invite">초대 링크 복사 · ${esc(net.roomCode)}</button>
@@ -364,6 +367,11 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         cycleAimSetting();
         renderMenu();
         focusMenu('aim');
+        break;
+      case 'gore':
+        setGore(getGore() === 'full' ? 'low' : 'full');
+        renderMenu();
+        focusMenu('gore');
         break;
       case 'reset':
         confirmReset = true;
@@ -479,12 +487,12 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     if (!rs) return;
     const rows = [...rs.players].sort((a, b) => b.kills - a.kills || b.chaos - a.chaos || a.deaths - b.deaths);
     board.innerHTML = `<div class="modal-title"><span class="en">SCOREBOARD</span> 점수판 <small>ROOM ${esc(net.roomCode)} · ${rs.players.length}/5</small></div>
-      <table><thead><tr><th></th><th class="l">이름</th><th>처치</th><th>사망</th><th>구조</th><th>파괴</th></tr></thead><tbody>
+      <table><thead><tr><th></th><th class="l">이름</th><th>처치</th><th>사망</th><th>연속</th><th>파괴</th></tr></thead><tbody>
       ${rows
         .map(
           (p, i) => `<tr class="${p.id === myId ? 'me' : ''}"><td class="rank">${i + 1}</td>
           <td class="l"><span class="sw" style="background:${hex(PLAYER_COLORS[p.color % PLAYER_COLORS.length])}"></span>${esc(p.name)}${p.host ? ` ${icon('crown', 'crown')}` : ''}</td>
-          <td>${p.kills}</td><td>${p.deaths}</td><td>${p.revives}</td><td class="chaos">${p.chaos}</td></tr>`,
+          <td>${p.kills}</td><td>${p.deaths}</td><td>${p.streak || ''}</td><td class="chaos">${p.chaos}</td></tr>`,
         )
         .join('')}</tbody></table>`;
   };
@@ -522,7 +530,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         const cause = CAUSE_ICON[ev.cause] ?? 'skull';
         const by = ev.by === ev.victim ? '' : ev.by;
         const mine = ev.by === myId || ev.victim === myId;
-        pushFeed(`${by !== '' ? actor(ctx, by) : ''}<span class="cause">${icon(cause)}</span>${actor(ctx, ev.victim)}<span class="tag kill">${icon('skull')}</span>`, mine ? 'mine' : '');
+        pushFeed(`${by !== '' ? actor(ctx, by) : ''}<span class="cause">${icon(cause)}</span>${actor(ctx, ev.victim)}<span class="tag kill">${icon('skull')}</span>${ev.finisher ? '<span class="tag orange">마무리</span>' : ''}`, mine ? 'mine' : '');
         if (ev.by === myId && ev.victim !== myId) {
           flashHit(true);
           killBanner.innerHTML = `<span class="kb-en">ELIMINATED</span><span class="kb-name">${icon('skull')} ${actor(ctx, ev.victim)}</span>`;
@@ -542,10 +550,22 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         if (ev.victim === myId) lastDeath = { by: String(by), cause: ev.cause, name: by === '' ? '도시' : ctx.nameOf(by), color: colorOf(by) };
         return;
       }
-      case 'revive':
-        pushFeed(`${actor(ctx, ev.by)}<span class="cause green">${icon('cross')}</span>${actor(ctx, ev.target)}<span class="tag rescue">구조</span>`, ev.by === myId || ev.target === myId ? 'mine' : '');
-        if (ev.target === myId) toast(`<span class="en">REVIVED</span> ${actor(ctx, ev.by)} 덕분에 살아났다`, 'good', 1800);
-        if (ev.by === myId) toast(`<span class="en">RESCUE</span> 구조 성공 ${icon('cross')} ${actor(ctx, ev.target)}`, 'good', 1600);
+      case 'streak':
+        if (ev.n >= 2) pushFeed(`${actor(ctx, ev.id)}<span class="tag orange">×${ev.n} 연속 처치!</span>`, ev.id === myId ? 'mine' : '');
+        return;
+      case 'lastMinute':
+        pushFeed(`<span class="cause yellow">${icon('crown')}</span><span class="tag orange">마지막 1분! 점수 2배</span>`, 'sys');
+        toast(`<span class="en">LAST MINUTE</span>마지막 1분! 점수 2배`, 'big orange', 2400);
+        return;
+      case 'pickup':
+        if (ev.kind === 'coin' && (ev.value ?? 0) >= 50) {
+          pushFeed(`${actor(ctx, ev.by)}<span class="cause yellow">$</span><span class="tag">코인 +${ev.value}</span>`, ev.by === myId ? 'mine' : '');
+        }
+        if (ev.by === myId && ev.kind !== 'coin') {
+          const label =
+            ev.kind === 'med' ? '회복 키트' : ev.kind === 'dmg' ? '공격력 강화' : ev.kind === 'speed' ? '속도 강화' : ev.kind === 'armor' ? '방어구' : SPECIALS[ev.kind].name;
+          toast(`<span class="en">PICKUP</span>${esc(label)}${ev.kind in SPECIALS ? ' · 3번 슬롯' : ''}`, 'small', 1300);
+        }
         return;
       case 'npcKill':
         if (typeof ev.by === 'string' && ev.by !== '' && ev.kind !== 'civ') {
@@ -681,9 +701,26 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       setStyle(protect, '--p', String(Math.min(1, me.protectT / SPAWN_PROTECTION)));
     }
 
-    // weapons
-    slotDefs.forEach((d, i) => toggle(slots[i], 'active', me.weapon === d.id));
-    if (me.weapon === 'blaster') {
+    // weapons: slot 3 is the found weapon (or an empty slot)
+    const special = me.weapon === 'shotgun' || me.weapon === 'smg' || me.weapon === 'rocket';
+    toggle(slots[0], 'active', me.weapon === 'blaster');
+    toggle(slots[1], 'active', me.weapon === 'blade');
+    toggle(slots[2], 'active', special);
+    toggle(slots[2], 'empty', !me.special);
+    setHtml(specName, me.special ? `${SPECIALS[me.special].name} <b>${me.specialAmmo}</b>` : '빈 슬롯');
+    // loot strip: power-up stacks and armour
+    const lootBits: string[] = [];
+    if (me.dmgUp > 0) lootBits.push(`<span class="lt dmg">공격력 ×${me.dmgUp}</span>`);
+    if (me.speedUp > 0) lootBits.push(`<span class="lt spd">속도 ×${me.speedUp}</span>`);
+    if (me.armor > 0) lootBits.push(`<span class="lt arm">방어구 ${Math.round(me.armor)}<i style="width:${Math.round((me.armor / POWERUP.armorMax) * 100)}%"></i></span>`);
+    setHtml(loot, lootBits.join(''));
+    toggle(loot, 'on', lootBits.length > 0);
+    if (special && me.special) {
+      toggle(reload, 'on', false);
+      toggle(ammo, 'empty', me.specialAmmo <= 2);
+      setHtml(ammoMain, `${me.specialAmmo}<small>/${SPECIALS[me.special].ammo}</small>`);
+      setText(ammoSub, SPECIALS[me.special].name);
+    } else if (me.weapon === 'blaster') {
       const reloading = me.reloadT > 0;
       setHtml(ammoMain, reloading ? '<span class="rl">재장전</span>' : `${me.ammo}<small>/${WEAPONS.blaster.mag}</small>`);
       setText(ammoSub, reloading ? 'RELOADING' : me.ammo === 0 ? 'R 재장전' : 'BLASTER');
@@ -693,14 +730,8 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     } else {
       toggle(reload, 'on', false);
       toggle(ammo, 'empty', false);
-      if (me.weapon === 'blade') {
-        setHtml(ammoMain, '<span class="inf">∞</span>');
-        setText(ammoSub, 'ENERGY BLADE');
-      } else {
-        const tgt = me.healing ? rs.players.find((p) => p.id === me.healing) : undefined;
-        setHtml(ammoMain, tgt ? `<span class="heal">+ ${esc(tgt.name)}</span>` : '<span class="inf">NANO</span>');
-        setText(ammoSub, tgt ? '치유 중' : '다친 친구 옆에서 사용');
-      }
+      setHtml(ammoMain, '<span class="inf">∞</span>');
+      setText(ammoSub, 'ENERGY BLADE');
     }
     for (let i = 0; i < pips.length; i++) {
       const full = i < me.grenades;
@@ -724,31 +755,12 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       toggle(vpanel, 'burning', v.cond === 'burning');
     }
 
-    // context prompt
-    let promptText = '';
-    let reviving = 0;
-    if (alive) {
-      if (!me.vehicle) {
-        for (const p of rs.players) {
-          if (p.id === me.id || p.life !== 'downed') continue;
-          const d = Math.hypot(p.x - me.x, p.y - me.y);
-          if (d < REVIVE_RANGE + 6) {
-            // the "E 길게 눌러 구조" prompt sits over the friend (Coach); here only the progress
-            promptText = p.reviveT > 0 ? `구조 중… ${Math.round(p.reviveT * 100)}%` : '';
-            reviving = Math.max(reviving, p.reviveT);
-            break;
-          }
-        }
-      } else {
-        promptText = '';
-      }
-    }
-    setHtml(prompt, promptText);
-    toggle(prompt, 'on', !!promptText);
-    setStyle(chRing, 'stroke-dashoffset', String(Math.round(94.2 * (1 - reviving))));
-    toggle(cross, 'reviving', reviving > 0);
+    // context prompt (unused since the friend revive was removed; kept for future prompts)
+    setHtml(prompt, '');
+    toggle(prompt, 'on', false);
+    setStyle(chRing, 'stroke-dashoffset', '94.2');
+    toggle(cross, 'reviving', false);
     toggle(cross, 'blade', me.weapon === 'blade');
-    toggle(cross, 'nano', me.weapon === 'nano');
     toggle(cross, 'reload', me.weapon === 'blaster' && me.reloadT > 0);
 
     // downed / dead overlays
@@ -758,8 +770,6 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       setText(dnHp, String(Math.max(0, Math.round(me.downHp))));
       setStyle(dnBleed, 'width', `${Math.max(0, (me.downT / DOWNED_BLEED_TIME) * 100).toFixed(1)}%`);
       setStyle(dnDhp, 'width', `${Math.max(0, (me.downHp / DOWNED_HP) * 100).toFixed(1)}%`);
-      toggle(dnRevive, 'on', me.reviveT > 0);
-      setStyle(dnRvFill, 'width', `${Math.round(me.reviveT * 100)}%`);
     }
     toggle(dead, 'on', me.life === 'dead');
     toggle(hud, 'is-dead', me.life === 'dead');

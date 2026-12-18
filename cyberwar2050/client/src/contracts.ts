@@ -13,7 +13,7 @@
 import type Phaser from 'phaser';
 import type { CityMap } from '../../shared/map.ts';
 import type { GameEvent } from '../../shared/protocol.ts';
-import type { NpcState, PlayerId, PlayerState, ProjectileState, RoundInfo, VehicleKind, VehicleState } from '../../shared/types.ts';
+import type { PickupState, NpcState, PlayerId, PlayerState, ProjectileState, RoundInfo, VehicleKind, VehicleState } from '../../shared/types.ts';
 
 /** What the player is pressing right now. Edge flags are latched by NetClient until the next 30 Hz sample. */
 export interface InputIntent {
@@ -40,6 +40,7 @@ export interface RenderState {
   vehicles: VehicleState[]; // interpolated; the vehicle I drive is predicted
   npcs: NpcState[];
   projectiles: ProjectileState[];
+  pickups: PickupState[];
 }
 
 export interface JoinRequest {

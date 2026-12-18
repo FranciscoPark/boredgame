@@ -6,6 +6,8 @@ import type {
   InputFrame,
   NpcState,
   PlayerId,
+  PickupKind,
+  PickupState,
   PlayerState,
   ProjectileState,
   RoundAward,
@@ -89,6 +91,7 @@ export interface SnapshotMsg {
   destr: DestructibleHp[]; // only those whose hp changed since the previous snapshot
   events: GameEvent[]; // everything that happened since the previous snapshot, in order
   round: RoundInfo;
+  pickups: PickupState[];
 }
 
 export interface ErrorMsg {
@@ -109,21 +112,21 @@ export type ServerMsg = WelcomeMsg | MapResetMsg | SnapshotMsg | ErrorMsg | Pong
 // `by` is who caused it (player id, npc/vehicle entity id, or '' for the world).
 
 export type Actor = PlayerId | EntityId | '';
-export type DamageCause = 'blaster' | 'blade' | 'grenade' | 'explosion' | 'vehicle' | 'npc' | 'bleed' | 'debug';
+export type DamageCause = 'blaster' | 'blade' | 'grenade' | 'explosion' | 'vehicle' | 'npc' | 'bleed' | 'debug' | 'shotgun' | 'smg' | 'rocket';
 export type TargetKind = 'player' | 'npc' | 'vehicle' | 'prop' | 'building';
 
 export type GameEvent =
   | { t: 'join'; id: PlayerId; name: string }
   | { t: 'leave'; id: PlayerId; name: string }
   | { t: 'host'; id: PlayerId } // host changed
-  | { t: 'shot'; by: Actor; x: number; y: number; a: number; weapon: 'blaster' | 'npcBolt' }
+  | { t: 'shot'; by: Actor; x: number; y: number; a: number; weapon: 'blaster' | 'npcBolt' | 'shotgun' | 'smg' | 'rocket' }
   | { t: 'swing'; by: PlayerId | EntityId; x: number; y: number; a: number } // blade / enforcer swing (hit or miss)
   | { t: 'throw'; by: PlayerId; x: number; y: number; a: number } // grenade thrown
   | { t: 'hit'; target: Actor | number; kind: TargetKind; x: number; y: number; dmg: number; by: Actor; cause: DamageCause }
   | { t: 'heal'; by: PlayerId; target: PlayerId; amount: number; x: number; y: number }
   | { t: 'blocked'; target: PlayerId; x: number; y: number } // damage absorbed by spawn protection / dodge
   | { t: 'down'; victim: PlayerId; by: Actor; cause: DamageCause; x: number; y: number }
-  | { t: 'kill'; victim: PlayerId; by: Actor; cause: DamageCause; x: number; y: number }
+  | { t: 'kill'; victim: PlayerId; by: Actor; cause: DamageCause; x: number; y: number; finisher?: boolean } // finisher: a hit on a downed player
   | { t: 'npcKill'; id: EntityId; kind: 'civ' | 'drone' | 'enforcer'; by: Actor; x: number; y: number }
   | { t: 'revive'; target: PlayerId; by: PlayerId; x: number; y: number }
   | { t: 'respawn'; id: PlayerId; x: number; y: number }
@@ -142,6 +145,9 @@ export type GameEvent =
   | { t: 'score'; id: PlayerId; pts: number; reason: ScoreReason; x: number; y: number }
   | { t: 'bounty'; id: PlayerId | ''; prev: PlayerId | '' } // new bounty holder ('' = nobody)
   | { t: 'roundEnd'; no: number; results: RoundResult[]; awards: RoundAward[]; next: number } // next = seconds to the next round
-  | { t: 'roundStart'; no: number; seconds: number };
+  | { t: 'roundStart'; no: number; seconds: number }
+  | { t: 'pickup'; id: EntityId; kind: PickupKind; by: PlayerId; x: number; y: number; value?: number }
+  | { t: 'streak'; id: PlayerId; n: number; mult: number } // kill streak changed (n kills, score multiplier)
+  | { t: 'lastMinute' } // final minute: points doubled
 
 export type { WeaponId };

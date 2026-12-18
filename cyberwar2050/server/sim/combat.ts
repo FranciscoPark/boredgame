@@ -25,6 +25,8 @@ import type { DamageSource, ServerPlayer, ServerProjectile, World } from './type
 import { damageDestructible, explode } from './destruction.ts';
 import { damageVehicle, ejectPlayer } from './vehicles.ts';
 import { alarmNpcs, damageNpc } from './npc.ts';
+import { dmgMul, dropOnDeath, resetLoot } from './pickups.ts';
+import { SPECIALS } from '../../shared/constants.ts';
 
 // ---- local tuning ----
 const MUZZLE = 9;
@@ -95,6 +97,16 @@ export function damagePlayer(world: World, p: ServerPlayer, amount: number, src:
     p.lastAttackerAt = world.time;
   }
   p.scratch.combat_lastDmgAt = world.time;
+  // armour (power-up) soaks damage first
+  if (p.armor > 0 && p.life === 'alive' && src.cause !== 'bleed' && src.cause !== 'debug') {
+    const soak = Math.min(p.armor, amount);
+    p.armor -= soak;
+    amount -= soak;
+    if (amount <= 0) {
+      world.emit({ t: 'blocked', target: p.id, x: round1(p.x), y: round1(p.y) });
+      return;
+    }
+  }
 
   if (src.knockback && p.vehicle === 0) {
     let dx = p.x - src.x;
@@ -111,8 +123,9 @@ export function damagePlayer(world: World, p: ServerPlayer, amount: number, src:
     p.hp -= amount;
     if (p.hp <= 0) goDown(world, p, src.by, src.cause);
   } else {
-    p.downHp -= amount;
-    if (p.downHp <= 0) killPlayer(world, p, src.by, src.cause);
+    // any real hit on a downed player finishes them (finisher)
+    p.downHp = 0;
+    killPlayer(world, p, src.by, src.cause, true);
   }
 }
 
@@ -145,7 +158,7 @@ function creditFor(world: World, p: ServerPlayer, by: Actor): Actor {
   return by;
 }
 
-function killPlayer(world: World, p: ServerPlayer, by: Actor, cause: DamageCause): void {
+function killPlayer(world: World, p: ServerPlayer, by: Actor, cause: DamageCause, finisher = false): void {
   if (p.vehicle !== 0) ejectPlayer(world, p);
   const credit = creditFor(world, p, by);
   p.life = 'dead';
@@ -156,8 +169,9 @@ function killPlayer(world: World, p: ServerPlayer, by: Actor, cause: DamageCause
   p.respawnT = RESPAWN_DELAY;
   p.healing = '';
   p.deaths++;
+  dropOnDeath(world, p);
   if (credit !== p.id && isPlayerId(world, credit)) world.players.get(credit)!.kills++;
-  world.emit({ t: 'kill', victim: p.id, by: credit, cause, x: round1(p.x), y: round1(p.y) });
+  world.emit({ t: 'kill', victim: p.id, by: credit, cause, x: round1(p.x), y: round1(p.y), ...(finisher && credit !== p.id ? { finisher: true } : {}) });
 }
 
 function revivePlayer(world: World, target: ServerPlayer, by: ServerPlayer): void {
@@ -195,6 +209,8 @@ export function respawnPlayer(world: World, p: ServerPlayer): void {
   p.sprinting = false;
   p.dodgeT = 0;
   p.ammo = WEAPONS.blaster.mag;
+  resetLoot(p);
+  p.scratch.respawnAt = world.time;
   p.reloadT = 0;
   p.grenades = GRENADE.maxCharges;
   p.grenadeT = 0;
@@ -256,7 +272,8 @@ export function updatePlayerActions(world: World, p: ServerPlayer, dt: number): 
 
   const input = p.input;
   const slot = Number.isFinite(input.slot) ? Math.round(input.slot) : 1;
-  p.weapon = SLOT_WEAPON[slot] ?? p.weapon;
+  // slot 4 = the found weapon (if any)
+  p.weapon = slot >= 3 ? p.special || 'blaster' : SLOT_WEAPON[slot] ?? p.weapon;
   if (Number.isFinite(input.aim)) p.aim = input.aim;
   if (p.life !== 'alive') {
     p.scratch.combat_healAcc = 0;
@@ -267,15 +284,7 @@ export function updatePlayerActions(world: World, p: ServerPlayer, dt: number): 
   if (driving) return; // drivers drive
   const passenger = p.vehicle !== 0;
 
-  // revive takes the hands
-  if (!passenger && b & BTN.INTERACT) {
-    const target = nearestDowned(world, p, REVIVE_RANGE);
-    if (target) {
-      addReviveProgress(world, target, p, dt / REVIVE_TIME);
-      flushHeal(world, p);
-      return;
-    }
-  }
+  // (friend revive was removed: a downed player gets up only by crawling onto a med kit)
 
   if (b & BTN.RELOAD && p.ammo < WEAPONS.blaster.mag && p.reloadT <= 0) p.reloadT = WEAPONS.blaster.reload;
 
@@ -284,7 +293,7 @@ export function updatePlayerActions(world: World, p: ServerPlayer, dt: number): 
 
   if (b & BTN.FIRE) {
     if (p.weapon === 'blaster') fireBlaster(world, p);
-    else if (p.weapon === 'nano' && !passenger) nanoBeam(world, p, dt);
+    else if (p.weapon === 'shotgun' || p.weapon === 'smg' || p.weapon === 'rocket') fireSpecial(world, p);
   }
   if (p.healing === '') flushHeal(world, p);
 
@@ -320,14 +329,41 @@ function fireBlaster(world: World, p: ServerPlayer): void {
   const x = p.x + Math.cos(p.aim) * off;
   const y = p.y + Math.sin(p.aim) * off;
   const a = p.aim + (world.rng() * 2 - 1) * w.spread;
-  spawnBolt(world, 'bolt', p.id, x, y, a, w.speed, w.range / w.speed, w.damage);
+  spawnBolt(world, 'bolt', p.id, x, y, a, w.speed, w.range / w.speed, w.damage * dmgMul(p));
   world.emit({ t: 'shot', by: p.id, x: round1(x), y: round1(y), a: Math.round(a * 1000) / 1000, weapon: 'blaster' });
   alarmNpcs(world, p.x, p.y, BOLT_ALARM_RADIUS);
   if (p.ammo <= 0) p.reloadT = w.reload;
 }
 
+/** Found weapons: shotgun spread, SMG stream, rocket. Damage scales with the damage power-up. */
+function fireSpecial(world: World, p: ServerPlayer): void {
+  const kind = p.weapon as 'shotgun' | 'smg' | 'rocket';
+  const w = SPECIALS[kind];
+  if (p.fireCd > 0 || p.specialAmmo <= 0 || p.special !== kind) return;
+  endProtection(p);
+  p.specialAmmo--;
+  p.fireCd = Math.max(0, p.fireCd) + w.fireInterval;
+  const off = muzzleOffset(world, p);
+  const x = p.x + Math.cos(p.aim) * off;
+  const y = p.y + Math.sin(p.aim) * off;
+  const dmg = w.damage * dmgMul(p);
+  for (let i = 0; i < w.pellets; i++) {
+    const fan = w.pellets > 1 ? (i / (w.pellets - 1) - 0.5) * 2 * w.spread : 0;
+    const a = p.aim + fan + (world.rng() * 2 - 1) * (w.pellets > 1 ? 0.04 : w.spread);
+    const pr = spawnBolt(world, kind === 'rocket' ? 'rocket' : 'bolt', p.id, x, y, a, w.speed * (w.pellets > 1 ? 0.9 + world.rng() * 0.2 : 1), w.range / w.speed, dmg);
+    pr.cause = kind;
+  }
+  world.emit({ t: 'shot', by: p.id, x: round1(x), y: round1(y), a: Math.round(p.aim * 1000) / 1000, weapon: kind });
+  alarmNpcs(world, p.x, p.y, BOLT_ALARM_RADIUS);
+  if (p.specialAmmo <= 0) {
+    // out of ammo: the found weapon is used up
+    p.special = '';
+    p.weapon = 'blaster';
+  }
+}
+
 /** Shared by players and drones. */
-export function spawnBolt(world: World, kind: 'bolt' | 'npcBolt', owner: Actor | number, x: number, y: number, a: number, speed: number, life: number, damage: number): ServerProjectile {
+export function spawnBolt(world: World, kind: 'bolt' | 'npcBolt' | 'rocket', owner: Actor | number, x: number, y: number, a: number, speed: number, life: number, damage: number): ServerProjectile {
   const pr: ServerProjectile = {
     id: world.nextId(),
     kind,
@@ -346,7 +382,7 @@ export function spawnBolt(world: World, kind: 'bolt' | 'npcBolt', owner: Actor |
 }
 
 function swingBlade(world: World, p: ServerPlayer): void {
-  const w = WEAPONS.blade;
+  const w = { ...WEAPONS.blade, damage: WEAPONS.blade.damage * dmgMul(p) };
   endProtection(p);
   p.meleeCd = w.cooldown;
   world.emit({ t: 'swing', by: p.id, x: round1(p.x), y: round1(p.y), a: Math.round(p.aim * 1000) / 1000 });
@@ -557,14 +593,22 @@ function updateBolt(world: World, pr: ServerProjectile, dt: number): void {
     pr.y += dy;
     pr.traveled += Math.hypot(dx, dy);
     pr.life -= dt;
-    if (pr.life <= 0) world.projectiles.delete(pr.id);
+    if (pr.life <= 0) {
+      world.projectiles.delete(pr.id);
+      if (pr.kind === 'rocket') explode(world, pr.x, pr.y, SPECIALS.rocket.radius, pr.damage, pr.owner as Actor, 'grenade');
+    }
     return;
   }
   world.projectiles.delete(pr.id);
   const hx = x0 + dx * bestT;
   const hy = y0 + dy * bestT;
   const by = pr.owner as Actor;
-  const cause: DamageCause = isNpcBolt ? 'npc' : 'blaster';
+  if (pr.kind === 'rocket') {
+    // rockets explode on whatever they touch
+    explode(world, hx - Math.cos(Math.atan2(dy, dx)) * 2, hy - Math.sin(Math.atan2(dy, dx)) * 2, SPECIALS.rocket.radius, pr.damage, by, 'grenade');
+    return;
+  }
+  const cause: DamageCause = isNpcBolt ? 'npc' : pr.cause ?? 'blaster';
   const src: DamageSource = { by, cause, x: x0, y: y0, knockback: isNpcBolt ? 40 : 55 };
   if (hitKind === 'player') damagePlayer(world, hitRef as ServerPlayer, pr.damage, src);
   else if (hitKind === 'npc') damageNpc(world, hitRef as Parameters<typeof damageNpc>[1], pr.damage, src);

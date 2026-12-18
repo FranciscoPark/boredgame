@@ -1,9 +1,9 @@
 // Teaches the game while it is being played (DOM overlay, Korean):
 //  - a short first-join walkthrough that advances as the player does each thing (Enter skips)
-//  - prompts anchored in the world: enter a nearby car, revive a downed friend, "that barrel explodes"
+//  - prompts anchored in the world: enter a nearby car, med kit when hurt, "that barrel explodes"
 //  - an always-visible key hint bar for the current weapon/state, matching keyboard or mouse aiming
 //  - a small "해볼 것" list that ticks off as the player does fun things
-import { REVIVE_RANGE, VEHICLES, VEHICLE_ENTER_RANGE, WEAPONS } from '../../../shared/constants.ts';
+import { PLAYER_MAX_HP, SPECIALS, VEHICLES, VEHICLE_ENTER_RANGE } from '../../../shared/constants.ts';
 import { PROP_SPECS } from '../../../shared/map.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { PlayerState } from '../../../shared/types.ts';
@@ -42,7 +42,7 @@ const STEPS: Step[] = [
     id: 'attack',
     text: (m) => (m === 'keyboard' ? `${K.fire(m)} 꾹 눌러 공격! 가까운 적을 자동으로 조준한다` : `${K.fire(m)} 사격! 마우스로 조준한다`),
   },
-  { id: 'weapon', text: () => `${kc('Q')} 또는 ${kc('1')}${kc('2')}${kc('3')} 무기 교체 · 3번 나노빔은 친구 치료` },
+  { id: 'weapon', text: () => `${kc('Q')} 또는 ${kc('1')}${kc('2')}${kc('3')} 무기 교체 · 3번은 길에서 주운 무기` },
   { id: 'grenade', text: (m) => `${K.grenade(m)} 수류탄! 빨간 통과 연료 탱크는 터진다` },
   { id: 'vehicle', text: () => `차 옆에서 ${kc('E')} 탑승 · 방향키를 누른 쪽으로 차가 달린다 · ${kc('Space')} 드리프트` },
 ];
@@ -50,7 +50,7 @@ const STEPS: Step[] = [
 const TRIES: { id: string; label: string }[] = [
   { id: 'drive', label: '차 몰기' },
   { id: 'boom', label: '뭔가 터뜨리기' },
-  { id: 'help', label: '친구 치료 / 구조' },
+  { id: 'loot', label: '무기 줍기' },
   { id: 'building', label: '건물 무너뜨리기' },
   { id: 'robot', label: '적대 로봇 처치' },
 ];
@@ -88,7 +88,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
   const walk = el('div', 'coach-walk', wrap);
   walk.innerHTML = `<div class="cw-top"><span class="cw-tag">TUTORIAL</span><span class="cw-count"></span>
     <button class="cw-skip clickable" data-act="skip" tabindex="-1">건너뛰기 <span class="kcap">Enter</span></button></div>
-    <div class="cw-goal">목표: 5분 동안 점수 1등 · 처치·파괴·구조 = 점수 · 1등은 현상금 표적</div>
+    <div class="cw-goal">목표: 5분 동안 점수 1등 · 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수 · 마지막 1분은 2배</div>
     <div class="cw-text"></div><div class="cw-dots"></div>`;
   const wCount = walk.querySelector('.cw-count') as HTMLElement;
   const wText = walk.querySelector('.cw-text') as HTMLElement;
@@ -193,9 +193,8 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
       case 'explosion':
         if (ev.by === me) tick('boom');
         break;
-      case 'heal':
-      case 'revive':
-        if (ev.by === me) tick('help');
+      case 'pickup':
+        if (ev.by === me && (ev.kind === 'shotgun' || ev.kind === 'smg' || ev.kind === 'rocket')) tick('loot');
         break;
       case 'buildingDestroyed':
         if (ev.by === me) tick('building');
@@ -209,7 +208,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
   // ---------------------------------------------------------------- per frame
   const hintFor = (me: PlayerState, rs: RenderState, slot: number, m: AimMode): string => {
     if (me.life === 'dead') return '';
-    if (me.life === 'downed') return `<b class="warn">다운!</b> ${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 기어서 숨기 · 친구가 ${kc('E')}를 길게 눌러 살려줄 수 있다`;
+    if (me.life === 'downed') return `<b class="warn">다운!</b> ${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 회복 키트로 기어가면 일어난다 · 5초 뒤 사망`;
     if (me.vehicle) {
       const v = rs.vehicles.find((q) => q.id === me.vehicle);
       const out = v?.cond === 'burning' ? `<b class="warn">불탄다! ${kc('E')} 탈출</b>` : `${kc('E')} 내리기`;
@@ -219,8 +218,10 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
     const weapon =
       slot === 2
         ? `${K.fire(m)} 블레이드 베기`
-        : slot === 3
-          ? `${K.fire(m)} 나노빔 치료${m === 'keyboard' ? ' (다친 친구 자동 조준)' : ''}`
+        : slot >= 3
+          ? me.special
+            ? `${K.fire(m)} ${SPECIALS[me.special].name} 사격 (탄 ${me.specialAmmo})`
+            : `3번 슬롯 비어 있음 — 길에 떨어진 무기를 걸어가서 줍자`
           : `${K.fire(m)} 사격${m === 'keyboard' ? '(자동 조준)' : ''} ${kc('R')} 재장전`;
     return `${weapon} · ${K.grenade(m)} 수류탄 · ${K.melee(m)} 근접 · ${kc('Q')} 무기`;
   };
@@ -246,7 +247,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
         const c = `${stepIdx + 1}/${STEPS.length}`;
         if (wCount.textContent !== c) wCount.textContent = c;
       } else {
-        html = `끝! 이제 마음대로 — 쏘든, 살리든, 도시를 부수든.`;
+        html = `끝! 이제 마음대로 — 쏘고, 줍고, 도시를 부수자.`;
         wDots.innerHTML = '';
         wCount.textContent = '';
         walk.classList.add('final');
@@ -274,33 +275,16 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
     const want: { x: number; y: number; html: string; cls: string }[] = [];
     if (me && me.life === 'alive' && project) {
       if (me.vehicle === 0) {
-        // downed friend nearby
-        let downed: PlayerState | null = null;
-        let dd = Infinity;
-        for (const p of rs.players) {
-          if (p.id === me.id || p.life !== 'downed') continue;
-          const d = Math.hypot(p.x - me.x, p.y - me.y);
-          if (d < 90 && d < dd) {
-            dd = d;
-            downed = p;
+        // med kit nearby while hurt
+        if (me.hp < PLAYER_MAX_HP * 0.7) {
+          let med: { x: number; y: number; d: number } | null = null;
+          for (const pk of rs.pickups ?? []) {
+            if (pk.kind !== 'med') continue;
+            const d = Math.hypot(pk.x - me.x, pk.y - me.y);
+            if (d < 140 && (!med || d < med.d)) med = { x: pk.x, y: pk.y, d };
           }
-        }
-        if (downed) {
-          const close = dd <= REVIVE_RANGE + 4;
-          want.push({
-            x: downed.x,
-            y: downed.y - 16,
-            html: close ? `${kc('E')} 길게 눌러 구조` : `쓰러진 친구! 다가가서 구조`,
-            cls: 'good',
-          });
-        } else if (intent.slot === 3) {
-          // hurt friend in heal range
-          for (const p of rs.players) {
-            if (p.id === me.id || p.life !== 'alive' || p.hp >= 90 || p.vehicle) continue;
-            if (Math.hypot(p.x - me.x, p.y - me.y) < WEAPONS.nano.range * 1.6) {
-              want.push({ x: p.x, y: p.y - 16, html: `${K.fire(m)} 치료`, cls: 'good' });
-              break;
-            }
+          if (med) {
+            want.push({ x: med.x, y: med.y - 12, html: `회복 키트`, cls: 'good' });
           }
         }
         // nearest enterable vehicle
@@ -310,7 +294,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
           const d = Math.hypot(v.x - me.x, v.y - me.y);
           if (d < VEHICLE_ENTER_RANGE + VEHICLES[v.kind].radius + 10 && (!best || d < best.d)) best = { x: v.x, y: v.y, d };
         }
-        if (best && !downed) want.push({ x: best.x, y: best.y - 18, html: `${kc('E')} 탑승`, cls: '' });
+        if (best) want.push({ x: best.x, y: best.y - 18, html: `${kc('E')} 탑승`, cls: '' });
       } else {
         const v = rs.vehicles.find((q) => q.id === me.vehicle);
         if (v?.cond === 'burning') want.push({ x: v.x, y: v.y - 20, html: `탈출! ${kc('E')}`, cls: 'warn' });

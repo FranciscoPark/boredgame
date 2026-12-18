@@ -62,7 +62,7 @@ export const createLobby: CreateLobby = (root) => {
       ['Q', '무기'],
       ['Shift', '달리기'],
       ['Space', '구르기'],
-      ['E', '탑승 · 구조'],
+      ['E', '차 탑승'],
       ['/', '전체 조작법'],
       ['마우스', '없어도 된다'],
     ]

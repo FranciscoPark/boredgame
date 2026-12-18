@@ -25,7 +25,7 @@ function mkPlayer(id: string, i: number, x: number, y: number): PlayerState {
   return {
     id, name: NAMES[i], color: i, x, y, vx: 0, vy: 0, aim: 0, hp: PLAYER_MAX_HP, life: 'alive', downHp: 40, downT: 0, respawnT: 0,
     protectT: 0, stamina: 100, sprinting: false, dodgeT: 0, weapon: 'blaster', ammo: 16, reloadT: 0, grenades: 2, grenadeT: 0,
-    vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, host: i === 0,
+    vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, special: '', specialAmmo: 0, dmgUp: 0, speedUp: 0, armor: 0, streak: 0,  host: i === 0,
   };
 }
 
@@ -162,6 +162,7 @@ export class FakeNet implements NetClient {
       vehicles: this.vehicles,
       npcs: this.npcs,
       projectiles: this.projs,
+      pickups: [],
     };
   }
 

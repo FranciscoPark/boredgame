@@ -20,7 +20,7 @@ declare global {
 
 export function launchGame(parent: HTMLElement, d: LaunchDeps): Phaser.Game {
   const hook: HookState = {
-    rs: { serverTime: 0, me: null, players: [], vehicles: [], npcs: [], projectiles: [] },
+    rs: { serverTime: 0, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [] },
     events: [],
     override: null,
     aimMode: 'keyboard',

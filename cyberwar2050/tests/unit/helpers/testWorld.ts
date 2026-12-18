@@ -5,11 +5,12 @@ import { PLAYER_COLORS, PLAYER_MAX_HP, PLAYER_RADIUS, STAMINA_MAX, WEAPONS, GREN
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { EntityId, InputFrame, PlayerId } from '../../../shared/types.ts';
 import { stepCharacter } from '../../../shared/movement.ts';
-import type { ServerNpc, ServerPlayer, ServerProjectile, ServerVehicle, World } from '../../../server/sim/types.ts';
+import type { ServerPickup, ServerNpc, ServerPlayer, ServerProjectile, ServerVehicle, World } from '../../../server/sim/types.ts';
 import * as combat from '../../../server/sim/combat.ts';
 import * as vehicles from '../../../server/sim/vehicles.ts';
 import * as destruction from '../../../server/sim/destruction.ts';
 import * as npc from '../../../server/sim/npc.ts';
+import * as pickups from '../../../server/sim/pickups.ts';
 
 const EDGE_BITS = 4 | 16 | 32 | 64 | 128 | 256;
 
@@ -31,6 +32,7 @@ export class TestWorld implements World {
   vehicles = new Map<EntityId, ServerVehicle>();
   npcs = new Map<EntityId, ServerNpc>();
   projectiles = new Map<EntityId, ServerProjectile>();
+  pickups = new Map<EntityId, ServerPickup>();
   readonly destr = new Map<number, number>();
   events: GameEvent[] = [];
   private idSeq = DYNAMIC_ID_MIN;
@@ -87,7 +89,7 @@ export class TestWorld implements World {
       id, name: id, color: this.players.size % PLAYER_COLORS.length, x: 0, y: 0, vx: 0, vy: 0, aim: 0,
       hp: PLAYER_MAX_HP, life: 'alive', downHp: 0, downT: 0, respawnT: 0, protectT: 0, stamina: STAMINA_MAX,
       sprinting: false, dodgeT: 0, weapon: 'blaster', ammo: WEAPONS.blaster.mag, reloadT: 0, grenades: GRENADE.maxCharges,
-      grenadeT: 0, vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, host: false,
+      grenadeT: 0, vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, special: '', specialAmmo: 0, dmgUp: 0, speedUp: 0, armor: 0, streak: 0,  host: false,
       input: { seq: 0, mx: 0, my: 0, aim: 0, b: 0, slot: 1 }, prevButtons: 0, dodgeCd: 0, dodgeDx: 0, dodgeDy: 0,
       fireCd: 0, meleeCd: 0, lastAttacker: '', lastAttackerAt: -999, scratch: {},
     };
@@ -133,6 +135,7 @@ export class TestWorld implements World {
     combat.updateProjectiles(this, dt);
     destruction.updateDestruction(this, dt);
     combat.updateLife(this, dt);
+    pickups.updatePickups(this, dt);
   }
 
   run(seconds: number): void {

@@ -469,51 +469,54 @@ async function main() {
     return `blaster hp→${afterBlaster[0].toFixed(0)} on all 5; blade hp→${hpBlade.hp.toFixed(0)}`;
   });
 
-  // 4. heal --------------------------------------------------------------------
-  await scenario('4 heal: P3 nano beam heals the victim', async () => {
-    const v0 = await pstate(pages[2], ids[vic]);
-    assert(v0.hp < 95, 'victim not damaged, hp=' + v0.hp);
-    await teleport(pages[2], ids[2], v0.x - 30, v0.y, [pages[3]]);
-    const ph = await pstate(pages[3], ids[2]);
-    await waitPlayer(pages[2], ids[vic], 'Math.hypot(p.vx,p.vy)<1', 4000, 'victim at rest');
-    const v1 = await pstate(pages[2], ids[vic]);
-    const aim = Math.atan2(v1.y - ph.y, v1.x - ph.x);
-    const marks = await Promise.all(pages.map(mark));
-    await setIntent(pages[2], { slot: 3, fire: true, aim });
-    await sleep(1200);
-    await shot(pages[2], '05-heal-beam');
-    await setIntent(pages[2], { slot: 3, fire: false, aim });
-    for (let i = 0; i < 5; i++) await waitEv(pages[i], marks[i], { t: 'heal', by: ids[2], target: ids[vic] });
-    const v2 = await waitPlayer(pages[4], ids[vic], `p.hp > ${v1.hp + 15}`, 3000);
-    return `hp ${v1.hp.toFixed(0)} → ${v2.hp.toFixed(0)}`;
+  // 4. pickups ------------------------------------------------------------------
+  await scenario('4 pickups: a weapon and a med kit picked up, seen on other sessions', async () => {
+    const i = 2;
+    const pg = pages[i];
+    const pid = ids[i];
+    await waitPlayer(pg, pid, "p.life==='alive'", 15000, 'alive');
+    const list = await pg.evaluate(() => window.__cw.state().pickups);
+    const weapon = list.find((k) => k.kind === 'shotgun' || k.kind === 'smg' || k.kind === 'rocket');
+    const med = list.find((k) => k.kind === 'med');
+    assert(weapon && med, 'no weapon / med pickup in the city: ' + JSON.stringify(list.map((k) => k.kind)));
+    // a pickup in the world (stand next to it first)
+    await teleport(pg, pid, weapon.x - 30, weapon.y);
+    await sleep(400);
+    await shot(pg, '33-pickup-in-world');
+    let m = await Promise.all(pages.map(mark));
+    await teleport(pg, pid, weapon.x, weapon.y);
+    for (let k = 0; k < 5; k++) await waitEv(pages[k], m[k], { t: 'pickup', by: pid, kind: weapon.kind });
+    const seen = await waitPlayer(pages[0], pid, `p.special==='${weapon.kind}'`, 3000, 'special on another session');
+    await pages[0].waitForFunction((id) => !window.__cw.state().pickups.some((k) => k.id === id), weapon.id, { timeout: 3000 });
+    // med kit heals
+    await dbg(pg, { op: 'setHp', hp: 40 });
+    await waitPlayer(pages[1], pid, 'p.hp<=41', 3000);
+    m = await Promise.all(pages.map(mark));
+    await teleport(pg, pid, med.x, med.y);
+    for (let k = 0; k < 5; k++) await waitEv(pages[k], m[k], { t: 'pickup', by: pid, kind: 'med' });
+    const healed = await waitPlayer(pages[3], pid, 'p.hp>=75', 3000, 'healed by med kit on another session');
+    await pg.keyboard.press('Digit3');
+    await sleep(400);
+    await shot(pg, '34-hud-found-weapon');
+    return `took ${weapon.kind} (seen on P1: special=${seen.special}, ammo ${seen.specialAmmo}) and a med kit (hp 40 → ${healed.hp.toFixed(0)} on P4)`;
   });
 
-  // 5. down -> revive ----------------------------------------------------------
+  // 5. finisher on a downed player --------------------------------------------------
   const D = 3; // GHOST gets downed
-  await scenario('5 downed → revive by a friend holding E', async () => {
+  await scenario('5 downed → finisher kill (no friend revive any more)', async () => {
     const { x, y } = A();
     await fresh(D, 4);
-    const pd = await teleport(pages[D], ids[D], x + 150, y);
+    await teleport(pages[D], ids[D], x + 150, y);
     await waitPlayer(pages[D], ids[D], 'p.protectT<=0', 5000);
     const marks = await Promise.all(pages.map(mark));
-    await dbg(pages[D], { op: 'setHp', hp: 0 });
+    await dbg(pages[4], { op: 'damage', target: ids[D], amount: 300 });
     for (let i = 0; i < 5; i++) await waitEv(pages[i], marks[i], { t: 'down', victim: ids[D] });
-    await waitPlayer(pages[0], ids[D], "p.life==='downed'", 3000);
     await shot(pages[D], '06-downed');
-    await teleport(pages[4], ids[4], pd.x + 12, pd.y);
-    const m2 = await Promise.all(pages.map(mark));
-    await pages[4].keyboard.down('KeyE'); // P5 plays keyboard-only
-    await sleep(1200);
-    await shot(pages[4], '07-reviving');
-    try {
-      await waitEv(pages[4], m2[4], { t: 'revive', target: ids[D], by: ids[4] }, { timeout: 6000 });
-    } catch (e) {
-      throw new Error(e.message + ' | downed=' + JSON.stringify(await pstate(pages[0], ids[D])) + ' | reviver=' + JSON.stringify(await pstate(pages[0], ids[4])));
-    }
-    for (let i = 0; i < 5; i++) await waitEv(pages[i], m2[i], { t: 'revive', target: ids[D], by: ids[4] }, { timeout: 6000 });
-    await pages[4].keyboard.up('KeyE');
-    const p = await waitPlayer(pages[1], ids[D], "p.life==='alive' && p.hp>0", 3000);
-    return `revived after ~2.2 s, hp=${p.hp.toFixed(0)}`;
+    await dbg(pages[4], { op: 'damage', target: ids[D], amount: 20 });
+    for (let i = 0; i < 5; i++) await waitEv(pages[i], marks[i], { t: 'kill', victim: ids[D], by: ids[4], finisher: true });
+    await sleep(350);
+    await shot(pages[2], '35-gory-finisher');
+    return 'downed, then a finishing hit → kill with finisher on all 5';
   });
 
   // 6. death -> respawn with protection ---------------------------------------
@@ -810,29 +813,7 @@ async function main() {
     assert(lock && lock.id === tid, 'aim assist did not lock the target: ' + JSON.stringify(lock));
     for (let i = 0; i < 5; i++) await waitEv(pages[i], m[i], { t: 'hit', target: tid, by: kid, cause: 'blaster' });
     const hurt = await waitPlayer(pages[0], tid, 'p.hp<95', 3000);
-    // heal: switch to 3, the friend stands BEHIND the player; the beam finds them anyway
-    await teleport(pages[T], tid, me.x - 40, me.y, [pages[0]]);
-    await pk.keyboard.press('Digit3');
-    m = await Promise.all(pages.map(mark));
-    await pk.keyboard.down('KeyJ');
-    await sleep(1000);
-    await shot(pk, '19-keyboard-heal');
-    await pk.keyboard.up('KeyJ');
-    for (let i = 0; i < 5; i++) await waitEv(pages[i], m[i], { t: 'heal', by: kid, target: tid });
-    const healed = await waitPlayer(pages[0], tid, `p.hp > ${hurt.hp + 10}`, 3000);
-    // downed friend: prompt appears, holding E revives
-    m = await Promise.all(pages.map(mark));
-    await dbg(pages[T], { op: 'setHp', hp: 0 });
-    await waitEv(pk, m[K], { t: 'down', victim: tid });
-    await waitFn(pk, () => [...document.querySelectorAll('.coach-prompt.on')].some((e) => /구조/.test(e.textContent)), 3000, "() => [...document.querySelectorAll('.coach-prompt.on')].som");
-    // step next to them: the prompt turns into "E 길게 눌러 구조"
-    const down = await pstate(pages[0], tid);
-    await teleport(pk, kid, down.x + 12, down.y);
-    await waitFn(pk, () => [...document.querySelectorAll('.coach-prompt.on')].some((e) => /길게/.test(e.textContent)), 3000, 'revive prompt (E hold)');
-    await shot(pk, '20-prompt-revive');
-    await pk.keyboard.down('KeyE');
-    await waitEv(pk, m[K], { t: 'revive', target: tid, by: kid }, { timeout: 6000 });
-    await pk.keyboard.up('KeyE');
+    const healed = hurt; // (heal beam and friend revive were removed)
     // grenade: K throws toward the facing direction (east, away from the friend)
     await teleport(pages[T], tid, me.x - 120, me.y, [pages[0]]);
     await pk.keyboard.press('Digit1');
@@ -850,9 +831,9 @@ async function main() {
     await pk.keyboard.press('KeyE');
     const [ent] = await waitEv(pk, m[K], { t: 'enter', pid: kid }, { timeout: 4000 });
     const v0 = await pages[0].evaluate((id) => window.__cw.state().vehicles.find((v) => v.id === id), ent.vid);
-    await pk.keyboard.down('KeyW');
+    await pk.keyboard.down('ArrowRight'); // direction driving: the car drives the way the key points
     await sleep(1100);
-    await pk.keyboard.up('KeyW');
+    await pk.keyboard.up('ArrowRight');
     await pk.keyboard.down('Space'); // handbrake
     await sleep(900);
     await pk.keyboard.up('Space');
@@ -877,7 +858,7 @@ async function main() {
       await waitFn(pk, () => [...document.querySelectorAll('.coach-prompt.on')].some((e) => /폭발물/.test(e.textContent)), 4000, "() => [...document.querySelectorAll('.coach-prompt.on')].som");
       await shot(pk, '23-prompt-explosive');
     }
-    return `moved ${moved.toFixed(0)}, assist locked ${lock.id}, hp ${hurt.hp.toFixed(0)}→heal ${healed.hp.toFixed(0)}, revive, grenade, drove ${drove.toFixed(0)}, ${walkState.done} tries ticked, prompts: 구조/탑승${prop ? '/폭발물' : ''}`;
+    return `moved ${moved.toFixed(0)}, assist locked ${lock.id}, hp ${hurt.hp.toFixed(0)} (healed ${healed === hurt}), grenade, drove ${drove.toFixed(0)}, ${walkState.done} tries ticked, prompts: 탑승${prop ? '/폭발물' : ''}`;
   });
 
   // 9. map reset ---------------------------------------------------------------
@@ -927,6 +908,10 @@ async function main() {
 
   // 12. score rounds + bounty ---------------------------------------------------
   await scenario('12 round: scoring (kill, destruction, revive), bounty moves, results, auto reset', async () => {
+    // start from a fresh round (scores 0) so earlier scenarios' points do not hold the bounty
+    const rPrev = await pages[0].evaluate(() => window.__cw.net.round);
+    await pages[0].evaluate(() => window.__cw.net.resetMap());
+    for (const pg of pages) await pg.waitForFunction((r) => window.__cw.net.round === r + 1 && window.__cw.state().players.every((p) => p.score === 0), rPrev, { timeout: 5000 });
     const r0 = await pages[0].evaluate(() => window.__cw.net.roundInfo.no);
     const mark0 = await mark(pages[0]);
     const sc = (i) => pstate(pages[0], ids[i]).then((p) => p.score);
@@ -951,17 +936,6 @@ async function main() {
     m = await Promise.all(pages.map(mark));
     await dbg(pages[2], { op: 'damage', target: prop, amount: 999 });
     await waitEv(pages[0], m[0], { t: 'score', id: ids[2], reason: 'prop' });
-    // revive: P4 goes down (no attacker), P3 holds E next to them
-    await waitPlayer(pages[3], ids[3], 'p.protectT<=0', 6000);
-    const p4 = await pstate(pages[3], ids[3]);
-    m = await Promise.all(pages.map(mark));
-    await dbg(pages[3], { op: 'setHp', hp: 0 });
-    await waitPlayer(pages[2], ids[3], "p.life==='downed'", 3000);
-    await teleport(pages[2], ids[2], p4.x + 12, p4.y);
-    await setIntent(pages[2], { interact: true, mx: 0, my: 0 });
-    await waitEv(pages[2], m[2], { t: 'revive', target: ids[3], by: ids[2] }, { timeout: 6000 });
-    await setIntent(pages[2], { interact: false });
-    await waitEv(pages[0], m[0], { t: 'score', id: ids[2], reason: 'revive' });
     await sleep(400);
     await shot(pages[2], '24-ranking-bounty');
     // bounty moves: P2 (respawned) takes down the bounty holder P1 -> bounty bonus and P2 leads

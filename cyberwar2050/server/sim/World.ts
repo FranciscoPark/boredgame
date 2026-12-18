@@ -23,11 +23,13 @@ import * as destruction from './destruction.ts';
 import * as npc from './npc.ts';
 import * as vehicles from './vehicles.ts';
 import { RoundSystem } from './round.ts';
+import * as pickups from './pickups.ts';
 import type {
   CombatModule,
   DestructionModule,
   NpcModule,
   ServerNpc,
+  ServerPickup,
   ServerPlayer,
   ServerProjectile,
   ServerVehicle,
@@ -71,6 +73,7 @@ function pickPlayer(p: ServerPlayer) {
     dodgeT: p.dodgeT, weapon: p.weapon, ammo: p.ammo, reloadT: p.reloadT, grenades: p.grenades, grenadeT: p.grenadeT,
     vehicle: p.vehicle, seat: p.seat, reviveT: p.reviveT, healing: p.healing, kills: p.kills, deaths: p.deaths,
     revives: p.revives, chaos: p.chaos, score: p.score, host: p.host,
+    special: p.special, specialAmmo: p.specialAmmo, dmgUp: p.dmgUp, speedUp: p.speedUp, armor: p.armor, streak: p.streak,
   };
 }
 function pickVehicle(v: ServerVehicle) {
@@ -112,6 +115,7 @@ export class World implements WorldApi {
   vehicles = new Map<EntityId, ServerVehicle>();
   npcs = new Map<EntityId, ServerNpc>();
   projectiles = new Map<EntityId, ServerProjectile>();
+  pickups = new Map<EntityId, ServerPickup>();
   readonly destr = new Map<number, number>();
 
   private idCounter = DYNAMIC_ID_MIN;
@@ -165,10 +169,16 @@ export class World implements WorldApi {
     this.safe('destruction.initDestructibles', () => destruction.initDestructibles(this));
     this.safe('vehicles.spawnInitialVehicles', () => vehicles.spawnInitialVehicles(this));
     this.safe('npc.spawnInitialNpcs', () => npc.spawnInitialNpcs(this));
+    this.safe('pickups.initPickups', () => pickups.initPickups(this));
     this.dirty.clear(); // clients get the full list in welcome / mapReset
   }
 
   // ---------------- World API ----------------
+
+  /** RoundHost: the round system drops a victim's coins through this. */
+  dropCoins(x: number, y: number, value: number): void {
+    pickups.dropCoins(this, x, y, value);
+  }
 
   nextId(): EntityId {
     return this.idCounter++;
@@ -251,7 +261,7 @@ export class World implements WorldApi {
       hp: PLAYER_MAX_HP, life: 'alive', downHp: 0, downT: 0, respawnT: 0, protectT: 0,
       stamina: STAMINA_MAX, sprinting: false, dodgeT: 0,
       weapon: 'blaster', ammo: WEAPONS.blaster.mag, reloadT: 0, grenades: GRENADE.maxCharges, grenadeT: 0,
-      vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, host: false,
+      vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, special: '', specialAmmo: 0, dmgUp: 0, speedUp: 0, armor: 0, streak: 0,  host: false,
       input: { seq: 0, mx: 0, my: 0, aim: 0, b: 0, slot: 1 },
       prevButtons: 0, dodgeCd: 0, dodgeDx: 0, dodgeDy: 0,
       fireCd: 0, meleeCd: 0, lastAttacker: '', lastAttackerAt: -999, scratch: {},
@@ -342,6 +352,8 @@ export class World implements WorldApi {
     this.safe('destruction.updateDestruction', () => destruction.updateDestruction(this, dt));
     this.safe('combat.updateLife', () => combat.updateLife(this, dt));
 
+    this.safe('pickups.updatePickups', () => pickups.updatePickups(this, dt));
+
     // 9b. round clock, bounty, results, automatic reset request
     this.safe('rounds.update', () => {
       if (this.rounds.update(dt)) this.autoResetPending = true;
@@ -418,6 +430,7 @@ export class World implements WorldApi {
       destr,
       events: this.events,
       round: this.rounds.info(this.round),
+      pickups: [...this.pickups.values()].map((k) => (k.kind === 'coin' ? { id: k.id, kind: k.kind, x: k.x, y: k.y, value: k.value } : { id: k.id, kind: k.kind, x: k.x, y: k.y })),
     };
     const json = JSON.stringify(body, roundReplacer);
     this.events = [];
