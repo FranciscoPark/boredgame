@@ -253,6 +253,30 @@ export class GameScene extends Phaser.Scene {
     this.bountyTag.setPosition(Math.round(x), Math.round(y - 22)).setVisible(true);
   }
 
+  /** Recent velocity of players / robots (from rendered positions) for aim-assist lead. */
+  private lastPos = new Map<string | number, { x: number; y: number; t: number; vx: number; vy: number }>();
+  private trackVelocities(rs: RenderState, now: number) {
+    const upd = (id: string | number, x: number, y: number) => {
+      const o = this.lastPos.get(id);
+      if (o && now - o.t > 30) {
+        const dt = (now - o.t) / 1000;
+        const k = 0.5; // smooth
+        o.vx = o.vx * (1 - k) + ((x - o.x) / dt) * k;
+        o.vy = o.vy * (1 - k) + ((y - o.y) / dt) * k;
+        o.x = x;
+        o.y = y;
+        o.t = now;
+      } else if (!o) this.lastPos.set(id, { x, y, t: now, vx: 0, vy: 0 });
+    };
+    for (const p of rs.players) upd(p.id, p.x, p.y);
+    for (const n of rs.npcs) upd(n.id, n.x, n.y);
+    if (this.lastPos.size > 200) this.lastPos.clear();
+  }
+  private velOf = (id: string | number) => {
+    const o = this.lastPos.get(id);
+    return o ? { vx: o.vx, vy: o.vy } : null;
+  };
+
   private makeCollider() {
     this.collider = new CityCollider(this.net.map);
     this.collider.hpOf = (id) => this.net.destr.get(id) ?? 1;
@@ -265,7 +289,7 @@ export class GameScene extends Phaser.Scene {
     const use = intent.grenade ? 'grenade' : intent.melee ? 'blade' : useForSlot(intent.slot);
     // a passenger is a gunner: auto-aim all around the car
     const gunner = me.vehicle !== 0 && me.seat > 0;
-    const res = keyboardAim(me, this.ctrl.facing, use, rs.players, rs.npcs, this.collider, gunner);
+    const res = keyboardAim(me, this.ctrl.facing, use, rs.players, rs.npcs, this.collider, gunner, this.velOf);
     const acting = intent.fire || intent.grenade || intent.melee;
     intent.aim = acting ? res.aim : this.ctrl.facing;
     return res.target;
@@ -363,6 +387,7 @@ export class GameScene extends Phaser.Scene {
     // 2. render state
     const rs = net.getRenderState(now) ?? EMPTY_RS;
     hook.rs = rs;
+    this.trackVelocities(rs, now);
     const me = rs.me;
     let focus: { x: number; y: number } | null = null;
     let speedF = 0;

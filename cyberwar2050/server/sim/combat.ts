@@ -43,6 +43,10 @@ const GRENADE_VZ = 125;
 const GRENADE_BOUNCE = 0.45;
 const BOLT_ALARM_RADIUS = 90;
 
+/** Drone hitbox: matches the hovering sprite (centre 9 above the ground point, radius 10). */
+export const DRONE_HOVER = 9;
+export const DRONE_HIT_R = 10;
+
 const SLOT_WEAPON: Record<number, WeaponId> = { 1: 'blaster', 2: 'blade', 3: 'nano' };
 
 /** Extra per-grenade state that does not fit ProjectileState. */
@@ -578,7 +582,14 @@ function updateBolt(world: World, pr: ServerProjectile, dt: number): void {
   if (!isNpcBolt) {
     for (const n of world.npcs.values()) {
       if (n.mode === 'dead') continue;
-      const t = segCircleT(x0, y0, dx, dy, n.x, n.y, NPC[n.kind].radius + 1);
+      let t = segCircleT(x0, y0, dx, dy, n.x, n.y, NPC[n.kind].radius + 1);
+      if (n.kind === 'drone') {
+        // drones are drawn hovering ~9 units above their ground point: the hitbox covers both
+        const t2 = segCircleT(x0, y0, dx, dy, n.x, n.y - DRONE_HOVER, DRONE_HIT_R);
+        if (t2 >= 0 && (t < 0 || t2 < t)) t = t2;
+        const t3 = segCircleT(x0, y0, dx, dy, n.x, n.y, DRONE_HIT_R);
+        if (t3 >= 0 && (t < 0 || t3 < t)) t = t3;
+      }
       if (t >= 0 && t < bestT) { bestT = t; hitKind = 'npc'; hitRef = n; }
     }
   }

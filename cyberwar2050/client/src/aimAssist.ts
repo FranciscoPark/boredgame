@@ -56,6 +56,7 @@ export function keyboardAim(
   npcs: NpcState[],
   collider: CityCollider | null,
   anyDirection = false,
+  velOf?: (id: string | number) => { vx: number; vy: number } | null,
 ): AimResult {
   const range = RANGE[use];
   let best: AimTarget | null = null;
@@ -95,7 +96,17 @@ export function keyboardAim(
   }
   const t = best as AimTarget | null;
   if (!t) return { aim: facing, target: null };
-  return { aim: Math.atan2(t.y - me.y, t.x - me.x), target: t };
+  // lead moving targets so the shot meets them (bolt speed), e.g. strafing drones
+  let ax = t.x;
+  let ay = t.y;
+  const v = velOf?.(t.id);
+  if (v && (use === 'blaster' || use === 'grenade')) {
+    const speed = use === 'grenade' ? GRENADE.speed : WEAPONS.blaster.speed;
+    const lead = Math.min(0.8, Math.hypot(t.x - me.x, t.y - me.y) / speed);
+    ax += v.vx * lead;
+    ay += v.vy * lead;
+  }
+  return { aim: Math.atan2(ay - me.y, ax - me.x), target: t };
 }
 
 export function useForSlot(slot: number): AimUse {

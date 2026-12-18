@@ -289,6 +289,15 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
             want.push({ x: med.x, y: med.y - 12, html: `회복 키트`, cls: 'good' });
           }
         }
+        // standing on a med kit at full health: say why it is not picked up (it stays for later)
+        if (me.hp >= PLAYER_MAX_HP) {
+          for (const pk of rs.pickups ?? []) {
+            if (pk.kind === 'med' && Math.hypot(pk.x - me.x, pk.y - me.y) < 26) {
+              want.push({ x: pk.x, y: pk.y - 12, html: `체력이 가득 차서 못 줍는다 · 다치면 와서 줍기`, cls: '' });
+              break;
+            }
+          }
+        }
         // nearest enterable vehicle
         let best: { x: number; y: number; d: number; driven: boolean } | null = null;
         for (const v of rs.vehicles) {

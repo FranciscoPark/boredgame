@@ -328,7 +328,9 @@ export class EntityViews {
       else {
         const walking = speed > 8;
         const f = walking ? 1 + (Math.floor(v.dist / (p.sprinting ? 7 : 5.5)) % 4) : 0;
-        v.body.setFrame(F.merc(ci, p.weapon, f));
+        const fr = F.merc(ci, p.weapon, f);
+        // never pick a frame that does not exist: Phaser would draw nothing (an invisible player)
+        v.body.setFrame(this.scene.textures.get(ATLAS).has(fr) ? fr : F.merc(ci, 'blaster', f));
       }
       if (p.protectT > 0) {
         v.shield

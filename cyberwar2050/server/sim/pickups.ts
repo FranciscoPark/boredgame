@@ -219,13 +219,16 @@ export function dropCoins(world: World, x: number, y: number, value: number): vo
 /** A smashed crate sometimes holds a weapon or a power-up. */
 export function dropFromCrate(world: World, x: number, y: number): void {
   if (world.rng() >= PICKUP.crateDropChance) return;
+  ({ x, y } = world.findFreeSpot(x, y, 6));
   add(world, world.rng() < 0.5 ? pick(world, WEAPONS) : pick(world, POWERS), x, y, -1, PICKUP.droppedLife);
 }
 
 /** A destroyed hostile robot sometimes drops a med kit. */
 export function dropFromRobot(world: World, x: number, y: number): void {
   if (world.rng() >= PICKUP.robotMedChance) return;
-  add(world, 'med', x, y, -1, PICKUP.droppedLife);
+  // land on reachable ground: a robot can die against a wall, a prop or a wreck
+  const s = world.findFreeSpot(x, y, 6);
+  add(world, 'med', s.x, s.y, -1, PICKUP.droppedLife);
 }
 
 /** Damage multiplier from power-ups. */

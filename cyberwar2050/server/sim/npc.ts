@@ -21,7 +21,20 @@ const DRONE_KEEP = 90;
 const DRONE_SPREAD = 0.16; // was 0.08
 const DRONE_FIRST_SHOT = 1.4; // was 0.7
 const DRONE_WINDUP = 0.5; // visible charge (mode 'attack') before each shot
-const DRONE_GRACE = 8; // a freshly (re)spawned player is ignored by drones for this long
+const DRONE_GRACE = 8;
+const DRONE_CHASE_MAX = 8; // s a drone keeps after one player
+const DRONE_IGNORE = 6; // s it then leaves that player alone
+const DRONE_PER_TARGET = 1; // drones that may attack the same player at once
+const droneIgnore = new WeakMap<ServerNpc, { id: string; until: number }>();
+/** True when this drone should leave player `id` alone (ignored after a chase, or enough drones on them). */
+function droneBlocked(world: World, n: ServerNpc, id: string): boolean {
+  if (rampage.get(world)) return false; // robot rampage: everyone hunts the leader
+  const ig = droneIgnore.get(n);
+  if (ig && ig.id === id && world.time < ig.until) return true;
+  let others = 0;
+  for (const o of world.npcs.values()) if (o !== n && o.kind === 'drone' && o.mode !== 'dead' && o.target === id && (o.mode === 'chase' || o.mode === 'attack')) others++;
+  return others >= DRONE_PER_TARGET;
+} // a freshly (re)spawned player is ignored by drones for this long
 const DRONE_BOLT_RANGE = 260;
 const ENF_WINDUP = 0.32;
 const ENF_KNOCKBACK = 230;
@@ -366,8 +379,18 @@ function updateDrone(world: World, n: ServerNpc, dt: number): void {
     } else steer(n, 0, 0, 0, dt);
     return;
   }
-  if (!droneTargetable(t)) {
+  if (!droneTargetable(t) || droneBlocked(world, n, t.id)) {
     n.target = '';
+    n.scratch.chaseT = 0;
+    return;
+  }
+  // chase limit: after DRONE_CHASE_MAX s on one player the drone gives up on them for a while
+  n.scratch.chaseT = (n.scratch.chaseT ?? 0) + dt;
+  if (n.scratch.chaseT > DRONE_CHASE_MAX && !rampage.get(world)) {
+    droneIgnore.set(n, { id: t.id, until: world.time + DRONE_IGNORE });
+    n.target = '';
+    n.scratch.chaseT = 0;
+    n.scratch.windT = 0;
     return;
   }
   n.mode = (n.scratch.windT ?? 0) > 0 ? 'attack' : 'chase';
@@ -383,8 +406,10 @@ function updateDrone(world: World, n: ServerNpc, dt: number): void {
   }
   const radial = Math.max(-1, Math.min(1, (d - DRONE_KEEP) / 30));
   const sd = n.scratch.strafeDir ?? 1;
-  const mx = (dx / d) * radial + (-dy / d) * sd * 0.8;
-  const my = (dy / d) * radial + (dx / d) * sd * 0.8;
+  // steadier: gentle strafe, and hold still while charging a shot (easier to hit back)
+  const winding = (n.scratch.windT ?? 0) > 0;
+  const mx = winding ? 0 : (dx / d) * radial + (-dy / d) * sd * 0.45;
+  const my = winding ? 0 : (dy / d) * radial + (dx / d) * sd * 0.45;
   steer(n, mx, my, spec.speed, dt);
 
   n.cd -= dt;

@@ -68,7 +68,9 @@ export const BUILDING_STAGES = 4; // 0 intact, 1 cracked, 2 burning, 3 rubble
 // ---- npc ----
 export const NPC = {
   civ: { maxHp: 30, radius: 5, speed: 34, fleeSpeed: 78, count: 22 },
-  drone: { maxHp: 45, radius: 6, speed: 60, aggroRange: 130, fireInterval: 1.7, damage: 4, boltSpeed: 165, count: 4 }, // nerfed after play test (was dmg 7, every 0.9 s, bolt 240, 5 drones)
+  // nerfed twice after play tests: dmg 7 -> 4 -> 3, every 0.9 -> 1.7 s, bolt 240 -> 165, hp 45 -> 30, 5 -> 4 drones,
+  // aggro 150 -> 130 -> 110; plus (npc.ts) one drone attacking a player at a time and an 8 s chase limit
+  drone: { maxHp: 30, radius: 6, speed: 60, aggroRange: 110, fireInterval: 1.7, damage: 3, boltSpeed: 165, count: 4 },
   enforcer: { maxHp: 140, radius: 8, speed: 52, aggroRange: 130, meleeRange: 16, damage: 18, cooldown: 1.1, count: 3 },
 } as const;
 
@@ -92,7 +94,7 @@ export const POWERUP = {
 } as const;
 export const MED_HEAL = 40;
 export const PICKUP = {
-  radius: 12, // walk within this to pick up
+  radius: 16, // walk within this to pick up (was 12: dropped med kits felt unreachable)
   weaponSpots: 6,
   powerSpots: 6,
   medSpots: 8,

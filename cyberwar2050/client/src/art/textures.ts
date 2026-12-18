@@ -41,7 +41,8 @@ export const MERC_W = 24;
 export const MERC_H = 16;
 export const MERC_PIVOT_X = 8 / 24;
 
-export const WEAPON_KEYS = ['blaster', 'blade', 'nano'] as const;
+// every WeaponId needs merc frames: a missing frame renders nothing (players turned invisible holding found weapons)
+export const WEAPON_KEYS = ['blaster', 'blade', 'nano', 'shotgun', 'smg', 'rocket'] as const;
 
 /** Frame-name helpers shared by the views. */
 export const F = {
@@ -376,7 +377,7 @@ export function generateAllTextures(scene: Phaser.Scene) {
   const atlas = new AtlasBuilder();
 
   // mercenaries
-  const armsFor: Record<string, readonly string[]> = { blaster: MERC_ARMS_BLASTER, blade: MERC_ARMS_BLADE, nano: MERC_ARMS_NANO };
+  const armsFor: Record<string, readonly string[]> = { blaster: MERC_ARMS_BLASTER, blade: MERC_ARMS_BLADE, nano: MERC_ARMS_NANO, shotgun: MERC_ARMS_BLASTER, smg: MERC_ARMS_BLASTER, rocket: MERC_ARMS_BLASTER };
   for (let ci = 0; ci < PLAYER_COLORS.length; ci++) {
     const pal = mercPalette(ci);
     const bladePal = { ...pal, ...BLADE_PAL_OVERRIDE };
