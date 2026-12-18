@@ -77,6 +77,8 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
   const rhNo = panel.querySelector('.rh-no') as HTMLElement;
   const rhTime = panel.querySelector('.rh-time') as HTMLElement;
   const rhRank = panel.querySelector('.rh-rank') as HTMLElement;
+  const standing = el('div', 'rh-standing', wrap);
+  let lastStanding = '';
   const banner = el('div', 'rh-banner', wrap);
   const arrow = el('div', 'rh-arrow', wrap);
   const pops = el('div', 'rh-pops', wrap);
@@ -134,8 +136,17 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
         if (!ev.id) break;
         const rs = (window.__cw?.state() ?? null) as RenderState | null;
         const p = rs?.players.find((q) => q.id === ev.id);
-        if (ev.id === net.myId) toast('현상금이 너에게 걸렸다! 모두가 너를 노린다', 'warn');
-        else toast(`현상금 표적: <span class="nm" style="--c:${p ? colorOf(p.color) : '#fff'}">${esc(p?.name ?? ev.id)}</span> · 잡으면 +150`, '');
+        if (ev.id === net.myId) toast('왕관은 너의 것! 1등 · 현상금 표적 · 모두가 너를 노린다', 'warn');
+        else toast(`👑 1등 <span class="nm" style="--c:${p ? colorOf(p.color) : '#fff'}">${esc(p?.name ?? ev.id)}</span> · 잡으면 +150`, '');
+        break;
+      }
+      case 'leadChange': {
+        const rs = (window.__cw?.state() ?? null) as RenderState | null;
+        const p = rs?.players.find((q) => q.id === ev.id);
+        const nm = `<span class="nm" style="--c:${p ? colorOf(p.color) : '#fff'}">${esc(p?.name ?? ev.id)}</span>`;
+        if (ev.id === net.myId) toast(`역전! <b>네가</b> 1등`, 'lead me');
+        else if (ev.prev === net.myId) toast(`역전당했다! ${nm} 1등`, 'lead lost');
+        else toast(`역전! ${nm} 1등`, 'lead');
         break;
       }
       case 'roundEnd':
@@ -188,6 +199,23 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
     if (rank !== lastRank) {
       lastRank = rank;
       rhRank.innerHTML = rank;
+    }
+    // my standing in plain words: gap to first, or my lead over second
+    let st = '';
+    const myIdx = sorted.findIndex((p) => p.id === net.myId);
+    if (info.phase === 'play' && myIdx >= 0 && sorted.length > 1) {
+      const mine = sorted[myIdx].score;
+      if (myIdx === 0) {
+        const gap = mine - sorted[1].score;
+        st = gap > 0 ? `<b>1등</b> · 2등보다 <b>${gap}</b>점 앞섬` : `<b>공동 1등</b> · 한 점이라도 더!`;
+      } else {
+        st = `<b>${myIdx + 1}등</b> · 1등까지 <b>${sorted[0].score - mine + 1}</b>점`;
+      }
+    }
+    if (st !== lastStanding) {
+      lastStanding = st;
+      standing.innerHTML = st;
+      standing.classList.toggle('on', !!st);
     }
     // bounty banner (me) / edge arrow (someone else, off screen)
     const me = rs.me;

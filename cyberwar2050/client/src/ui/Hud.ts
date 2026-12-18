@@ -279,7 +279,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     help.innerHTML = `<div class="panel modal help">
       <div class="modal-title"><span class="en">CONTROLS</span> 조작법</div>
       <div class="help-grid">${CONTROLS.map(([k, d]) => `<div class="kc">${k.split(' · ').map((x) => `<span class="kcap">${esc(x)}</span>`).join('')}</div><div class="kd">${esc(d)}</div>`).join('')}</div>
-      <div class="help-tip">목표: 5분 라운드 동안 점수 1등. 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수 · 마지막 1분은 2배. 1등은 현상금 표적이 된다.</div>
+      <div class="help-tip">목표: 5분 라운드 동안 점수 1등. 쓰러뜨리고 떨어진 코인을 주워라 · 연속 처치는 점수 배수 · 마지막 1분은 2배. 1등(100점 이상)은 왕관을 쓰고 현상금 표적이 된다. 역전되면 모두에게 알림, 화면 위에 1등까지 남은 점수가 보인다.</div>
       <button class="btn clickable" data-act="close">알겠다 <span class="kcap">Enter</span> <span class="kcap">Esc</span> <span class="kcap">/</span></button></div>`;
   };
 

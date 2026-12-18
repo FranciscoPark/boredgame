@@ -76,7 +76,7 @@ export function createPlayerArrows(root: HTMLElement, net: NetClient): PlayerArr
           el.style.setProperty('--c', col);
           el.className = `parrow ${special}${p.life === 'downed' ? ' downed' : ''}`;
           (el.firstChild as HTMLElement).style.transform = `rotate(${a}rad)`;
-          const tag = special === 'bounty' ? '현상금 ' : special === 'killer' ? '복수 ' : '';
+          const tag = special === 'bounty' ? '👑 ' : special === 'killer' ? '복수 ' : '';
           const txt = `${tag}${esc(p.name)} ${Math.round(dist)}m`;
           const span = el.lastChild as HTMLElement;
           if (span.innerHTML !== txt) span.innerHTML = txt;

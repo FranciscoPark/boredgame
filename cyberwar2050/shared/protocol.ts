@@ -149,6 +149,7 @@ export type GameEvent =
   | { t: 'mapReset'; by: PlayerId } // by '' = automatic reset after a round
   | { t: 'score'; id: PlayerId; pts: number; reason: ScoreReason; x: number; y: number }
   | { t: 'bounty'; id: PlayerId | ''; prev: PlayerId | '' } // new bounty holder ('' = nobody)
+  | { t: 'leadChange'; id: PlayerId; prev: PlayerId } // the crown changed hands (announced; quiet window against ping-pong)
   | { t: 'roundEnd'; no: number; results: RoundResult[]; awards: RoundAward[]; next: number } // next = seconds to the next round
   | { t: 'roundStart'; no: number; seconds: number }
   | { t: 'pickup'; id: EntityId; kind: PickupKind; by: PlayerId; x: number; y: number; value?: number }

@@ -21,6 +21,7 @@ export const ROUND = {
   results: 12, // results screen before the automatic reset
   bountyMin: 100, // the leader needs at least this many points to carry the bounty
   holdEvery: 10, // the bounty holder earns POINTS.bountyHold every this many seconds alive
+  leadQuiet: 6, // s: lead-change announcements at most this often (two players trading the lead by a few points)
 } as const;
 
 export const POINTS = {
@@ -103,6 +104,9 @@ export class RoundSystem {
   private fun = new Map<PlayerId, Fun>();
   private repeat = new Map<string, { n: number; at: number }>(); // `${killer}>${victim}` kill streaks
   private holdT = 0;
+  /** Crown holder last announced to everyone, and when (lead-change hysteresis). */
+  private announced: PlayerId | '' = '';
+  private announcedAt = -1e9;
   private lastMinuteSaid = false;
   private resetRequested = false;
 
@@ -119,6 +123,8 @@ export class RoundSystem {
     this.phase = 'play';
     this.left = ROUND.seconds;
     this.leader = '';
+    this.announced = '';
+    this.announcedAt = -1e9;
     this.stats.clear();
     this.fun.clear();
     this.repeat.clear();
@@ -141,9 +147,28 @@ export class RoundSystem {
     if (this.leader === id) this.updateLeader();
   }
 
+  /**
+   * Lead-change banner with hysteresis: the first crowning and losing the crown are silent (the bounty
+   * toast covers them); a takeover is announced at once unless the last announcement was less than
+   * ROUND.leadQuiet s ago, in which case only the state after the quiet window is announced (A->B->A
+   * within a few seconds says nothing).
+   */
+  private announceLead(): void {
+    if (this.leader === this.announced) return;
+    if (!this.leader || !this.announced || !this.host.players.has(this.announced)) {
+      this.announced = this.leader;
+      return;
+    }
+    if (this.host.time - this.announcedAt < ROUND.leadQuiet) return;
+    this.host.emit({ t: 'leadChange', id: this.leader, prev: this.announced });
+    this.announced = this.leader;
+    this.announcedAt = this.host.time;
+  }
+
   /** Advance the clock. Returns true once when the World should do the automatic map reset. */
   update(dt: number): boolean {
     this.left -= dt;
+    if (this.phase === 'play') this.announceLead();
     if (this.phase === 'play' && this.left <= POINTS.lastMinute && !this.lastMinuteSaid) {
       this.lastMinuteSaid = true;
       this.host.emit({ t: 'lastMinute' });
@@ -238,6 +263,7 @@ export class RoundSystem {
       this.leader = next;
       this.holdT = 0;
       this.host.emit({ t: 'bounty', id: next, prev });
+      if (this.phase === 'play') this.announceLead();
     }
   }
 

@@ -478,6 +478,21 @@ export const createSfx: CreateSfx = () => {
       tone(s, 'sawtooth', 294, 277, 0.22, 0.07, { at: 0.24, lp: 1400 });
       tone(s, 'sawtooth', 277, 220, 0.5, 0.07, { at: 0.48, lp: 1200 });
     },
+    /** The crown changed hands: a short brass fanfare (rising for me, falling when I lost it). */
+    leadChange(mine: boolean, lost: boolean) {
+      if (!engine.claim(1.2, 2)) return;
+      const notes = lost ? [784, 659, 523] : [523, 659, 784, 1046];
+      notes.forEach((f, i) => {
+        tone(ME, 'sawtooth', f, f, 0.2, mine || lost ? 0.09 : 0.06, { at: i * 0.11, lp: 2400, attack: 0.01 });
+        tone(ME, 'square', f / 2, f / 2, 0.2, 0.03, { at: i * 0.11, lp: 1200 });
+      });
+    },
+    /** Crown knocked off: a metallic ping and a clatter. */
+    crownDrop(s: Spot) {
+      if (!engine.claim(0.4)) return;
+      clank(s, 1400, 0.2, 0.18);
+      clank(s, 900, 0.16, 0.12);
+    },
     alarm() {
       if (!engine.claim(2.2, 3)) return;
       for (let i = 0; i < 4; i++) {
@@ -765,6 +780,15 @@ export const createSfx: CreateSfx = () => {
         return;
       case 'lastMinute':
         S.alarm();
+        return;
+      case 'score': {
+        if (ev.reason !== 'bountyKill') return;
+        const s = spot(ev.x, ev.y, 900);
+        if (s) S.crownDrop(s);
+        return;
+      }
+      case 'leadChange':
+        S.leadChange(ev.id === me, ev.prev === me);
         return;
       case 'capsuleIncoming':
         S.alarm();

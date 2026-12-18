@@ -98,6 +98,7 @@ export class GameScene extends Phaser.Scene {
   private slowMo = false;
   private guardG!: GestureGuard;
   private bountyG!: Phaser.GameObjects.Graphics;
+  private crown!: Phaser.GameObjects.Image;
   private blackout!: Phaser.GameObjects.Image;
   private zoneG!: Phaser.GameObjects.Graphics;
   private zoneText!: Phaser.GameObjects.Text;
@@ -147,6 +148,36 @@ export class GameScene extends Phaser.Scene {
     });
     (window as unknown as { __cwAllowLeave?: () => void }).__cwAllowLeave = () => this.guardG.allowLeave();
     this.bountyG = this.add.graphics().setDepth(3950);
+    // the leader's crown (the bounty marker): a small pixel-art crown floating over their head
+    if (!this.textures.exists('cw_crown')) {
+      const cv = document.createElement('canvas');
+      cv.width = 15;
+      cv.height = 11;
+      const c2 = cv.getContext('2d')!;
+      const rows = [
+        '...y...y...y...',
+        '..yyy.yyy.yyy..',
+        '..yyy.yyy.yyy..',
+        '..yyyyyyyyyyy..',
+        '.yyyyyyyyyyyyy.',
+        '.yyrryybbyyrry.',
+        '.yyrryybbyyrry.',
+        '.yyyyyyyyyyyyy.',
+        '.ooooooooooooo.',
+        '.ooooooooooooo.',
+        '...............',
+      ];
+      const col: Record<string, string> = { y: '#ffd23f', r: '#ff3b4e', b: '#22e6ff', o: '#c0841a' };
+      rows.forEach((r, y) => [...r].forEach((ch, x) => {
+        if (ch === '.') return;
+        c2.fillStyle = '#000';
+        c2.fillRect(x, y + 1, 1, 1);
+        c2.fillStyle = col[ch];
+        c2.fillRect(x, y, 1, 1);
+      }));
+      this.textures.addCanvas('cw_crown', cv);
+    }
+    this.crown = this.add.image(0, 0, 'cw_crown').setOrigin(0.5, 1).setDepth(3951).setVisible(false);
     // blackout: darkness with a small light around the player; above the world (depth = y), below fx
     if (!this.textures.exists('cw_blackout')) {
       const S = 1800;
@@ -254,6 +285,7 @@ export class GameScene extends Phaser.Scene {
     const p = info && info.phase === 'play' && info.leader ? rs.players.find((q) => q.id === info.leader) : undefined;
     if (!p || p.life === 'dead') {
       this.bountyTag.setVisible(false);
+      this.crown.setVisible(false);
       return;
     }
     let x = p.x;
@@ -265,17 +297,23 @@ export class GameScene extends Phaser.Scene {
         y = v.y;
       }
     }
-    const r = 13 + Math.sin(time / 160) * 1.5;
-    g.lineStyle(1.5, 0xff3b4e, 0.95);
-    for (let k = 0; k < 4; k++) {
-      const a0 = time / 500 + k * (Math.PI / 2);
-      g.beginPath();
-      g.arc(x, y, r, a0, a0 + 0.9);
-      g.strokePath();
-    }
-    g.lineStyle(1, 0xff3b4e, 0.35);
-    g.strokeCircle(x, y, r + 4);
-    this.bountyTag.setPosition(Math.round(x), Math.round(y - 22)).setVisible(true);
+    // crown over the leader's head (bobbing), the red bounty tag above it
+    const bob = Math.round(Math.sin(time / 260) * 1.5);
+    const top = p.vehicle ? y - 16 : y - 20;
+    this.crown.setPosition(Math.round(x), Math.round(top + bob)).setScale(1.4).setVisible(true);
+    this.bountyTag.setText('1등 · 현상금').setPosition(Math.round(x), Math.round(top - 16 + bob)).setVisible(true);
+  }
+
+  /** Whoever killed the crowned player knocks the crown off: it tumbles away and fades. */
+  private crownTumble(x: number, y: number) {
+    const c = this.add.image(x, y - 20, 'cw_crown').setOrigin(0.5, 0.5).setScale(1.4).setDepth(3952);
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    this.tweens.add({ targets: c, x: x + dir * 34, duration: 900, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: c, y: y - 44, duration: 280, ease: 'Quad.easeOut', yoyo: false, onComplete: () => {
+      this.tweens.add({ targets: c, y: y + 6, duration: 420, ease: 'Bounce.easeOut' });
+    } });
+    this.tweens.add({ targets: c, angle: dir * 300, duration: 800, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: c, alpha: 0, delay: 1300, duration: 600, onComplete: () => c.destroy() });
   }
 
   /** Recent velocity of players / robots (from rendered positions) for aim-assist lead. */
@@ -449,6 +487,7 @@ export class GameScene extends Phaser.Scene {
       this.pickupViews.onEvent(ev, time);
       this.roundHud.onEvent(ev);
       this.arrows.onEvent(ev);
+      if (ev.t === 'score' && ev.reason === 'bountyKill') this.crownTumble(ev.x, ev.y);
       this.emoteViews.onEvent(ev);
       this.killCard.onEvent(ev, this.ctx);
     }
