@@ -22,6 +22,7 @@ const CAUSE: Record<DamageCause, string> = {
   bleed: '출혈',
   debug: '디버그',
   zone: '구역 밖',
+  drop: '헬기 낙하',
 };
 
 export interface KillCard {

@@ -165,6 +165,7 @@ export function ejectPlayer(world: World, p: ServerPlayer): void {
 
 export function handleEnterExit(world: World, p: ServerPlayer): void {
   if (!(p.input.b & BTN.INTERACT_PRESSED)) return;
+  if (p.heli || p.carried || (p.lift ?? 0) > 0) return;
   if (p.life !== 'alive') return;
   if (p.vehicle !== 0) {
     const v = world.vehicles.get(p.vehicle);
@@ -273,6 +274,7 @@ export function updateVehicles(world: World, dt: number): void {
         continue;
       }
     }
+    if (v.carried || (v.lift ?? 0) > 0) continue; // hanging from / dropped by the claw helicopter
     if ((v.scratch.hornT ?? 0) > 0) v.scratch.hornT -= dt;
 
     // seats: drop anyone who no longer belongs here
@@ -352,8 +354,10 @@ function collideVehicles(world: World): void {
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     const sa = VEHICLES[a.kind];
+    if (a.carried || (a.lift ?? 0) > 0) continue;
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j];
+      if (b.carried || (b.lift ?? 0) > 0) continue;
       const sb = VEHICLES[b.kind];
       const dx = b.x - a.x;
       const dy = b.y - a.y;
@@ -398,11 +402,12 @@ function collideVehicles(world: World): void {
 
 function hitCharacters(world: World): void {
   for (const v of world.vehicles.values()) {
+    if (v.carried || (v.lift ?? 0) > 0) continue;
     const spec = VEHICLES[v.kind];
     const speed = Math.hypot(v.vx, v.vy);
     const by: Actor = v.seats[0] || v.lastDriver;
     for (const p of world.players.values()) {
-      if (p.vehicle !== 0 || p.life === 'dead') continue;
+      if (p.vehicle !== 0 || p.life === 'dead' || p.heli || p.carried || (p.lift ?? 0) > 0) continue;
       const res = touch(v, spec.radius, p.x, p.y, PLAYER_RADIUS);
       if (!res) continue;
       const closing = v.vx * res.nx + v.vy * res.ny;

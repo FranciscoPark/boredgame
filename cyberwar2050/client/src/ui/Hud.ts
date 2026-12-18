@@ -49,6 +49,7 @@ const CONTROLS: [string, string][] = [
   ['T', '해볼 것 목록 접기/펴기'],
   ['/ · F1', '조작법'],
   ['도시 재난', '라운드마다 1~2번, 5초 전 경고: 정전(화면 어둡고 지도 꺼짐 25초) · 궤도 폭격(1등 주변 반경 110, 10초 뒤 전부 파괴) · 로봇 폭주(적대 로봇이 20초간 1등 사냥)'],
+  ['헬기', '헬기 착륙장(노란 H)에 서 있는 집게 헬기에 E로 탑승 · 방향키로 건물 위를 날고 E로 집게를 내려 그림자 아래의 차·드럼통·로봇·상자·사람을 집는다 · 다시 E로 떨어뜨리면 착지 피해(공은 조종사) · Space 뛰어내리기 · 무기는 없고 체력 90이라 총과 로켓에 잘 떨어진다 · 잡힌 사람은 Space 연타로 탈출'],
   ['같이 타기', '친구가 운전 중인 쿠페(2인)·트럭(3인)에 E로 동승 → 동승자는 Z로 모든 방향 자동 조준 사격, X 수류탄'],
   ['금고 건물', '금빛 VAULT 간판 건물 5곳(큰 지도 금색 표시)은 문으로 들어갈 수 있다 · 안쪽 방의 금고 옆에서 E를 4초 길게(움직이거나 공격하거나 맞으면 취소) → RPG 8발·방어구 최대·공격력·속도, +30점 · 120초 뒤 다시 채워짐'],
   ['건물 전리품', '건물을 무너뜨리면 잔해에서 아이템이 튀어나온다 · 큰 건물일수록 많고 좋다'],
@@ -588,6 +589,20 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       case 'vaultStart':
         pushFeed(`${actor(ctx, ev.by)}<span class="cause yellow">▣</span><span class="tag orange">금고 여는 중!</span>`, ev.by === myId ? 'mine' : '');
         return;
+      case 'heli': {
+        const KO: Record<string, string> = { player: '사람', vehicle: '차', npc: '로봇', prop: '물건' };
+        if (ev.phase === 'board') pushFeed(`${actor(ctx, ev.by)}<span class="cause yellow">✈</span><span class="tag">헬기 이륙</span>`, ev.by === myId ? 'mine' : '');
+        else if (ev.phase === 'grab' && ev.kind === 'player' && ev.target) {
+          pushFeed(`${actor(ctx, ev.by)}<span class="cause yellow">✈</span><span class="tag orange">집게로 ${actor(ctx, ev.target)} 납치!</span>`, ev.by === myId || ev.target === myId ? 'mine' : '');
+          if (ev.target === myId) toast(`<span class="en">GRABBED</span>헬기 집게에 잡혔다! Space 연타로 탈출`, 'big orange', 2200);
+        } else if (ev.phase === 'grab' && ev.by === myId) toast(`${KO[ev.kind ?? ''] ?? '물건'}을(를) 집었다 · E로 떨어뜨리기`, '', 1400);
+        else if (ev.phase === 'breakFree' && ev.target) pushFeed(`${actor(ctx, ev.target)}<span class="cause yellow">✈</span><span class="tag">집게에서 탈출</span>`, ev.target === myId ? 'mine' : '');
+        else if (ev.phase === 'crash') {
+          pushFeed(`${ev.by ? actor(ctx, ev.by) : ''}<span class="cause red">✈</span><span class="tag red">헬기 격추!</span>`, ev.by === myId ? 'mine' : 'sys');
+          toast(`<span class="en">MAYDAY</span>헬기가 추락한다!`, 'big orange', 1800);
+        } else if (ev.phase === 'spawn') pushFeed(`<span class="cause yellow">✈</span><span class="tag">헬기 착륙장에 새 헬기</span>`, 'sys');
+        return;
+      }
       case 'vaultOpen':
         pushFeed(`${actor(ctx, ev.by)}<span class="cause yellow">▣</span><span class="tag orange">금고 털기 성공!</span>`, ev.by === myId ? 'mine' : '');
         if (ev.by === myId) toast(`<span class="en">VAULT</span>RPG-9 로켓 8발 + 방어구 최대 + 공격력·속도`, 'big orange', 2600);

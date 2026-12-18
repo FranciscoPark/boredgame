@@ -10,6 +10,7 @@ import { ATLAS, F, MERC_PIVOT_X } from '../art/textures.ts';
 import type { CityView } from './CityView.ts';
 import { AIR_BIAS, DEPTH } from './depth.ts';
 import { TAG_FONT } from './fonts.ts';
+import { CARGO_LIFT, FLY_DEPTH } from './HeliViews.ts';
 
 type Img = Phaser.GameObjects.Image;
 
@@ -297,7 +298,7 @@ export class EntityViews {
     v.swingT = Math.max(0, v.swingT - dtMs);
     // the driver is hidden inside; a passenger shows as a gunner standing up out of the car
     const gunner = p.vehicle !== 0 && p.seat > 0 && p.life === 'alive';
-    const hidden = p.vehicle !== 0 && !gunner;
+    const hidden = (p.vehicle !== 0 && !gunner) || !!p.heli; // a helicopter pilot is inside it
     v.body.setVisible(!hidden);
     v.shadow.setVisible(!hidden && p.life !== 'dead');
     v.ring.setVisible(!hidden && p.life !== 'dead').setPosition(p.x, p.y + 2);
@@ -324,7 +325,9 @@ export class EntityViews {
     // blasted by an explosion: lift along an arc and tumble while airborne (shadow stays on the ground)
     const air = p.air ?? 0;
     const lift = air > 0 ? Math.sin(Math.min(1, air / 0.75) * Math.PI) * 16 : 0;
-    v.body.setPosition(p.x, p.y - lift).setDepth(p.y).setRotation(air > 0 ? p.aim + timeMs / 55 : p.aim);
+    // hanging from a helicopter claw / falling from it: up in the air, above the roofs, legs kicking
+    const cl = (p.lift ?? 0) * CARGO_LIFT;
+    v.body.setPosition(p.x, p.y - lift - cl).setDepth(cl > 0 ? FLY_DEPTH : p.y).setRotation(cl > 0 ? Math.sin(timeMs / 90) * 0.5 + Math.PI / 2 : air > 0 ? p.aim + timeMs / 55 : p.aim);
     v.shadow.setPosition(p.x + 1, p.y + 3).setScale(air > 0 ? 1 - lift / 40 : 1);
     v.name.setPosition(Math.round(p.x), Math.round(p.y - 12));
     let alpha = 1;
@@ -539,7 +542,8 @@ export class EntityViews {
     const lean = v.steer * 0.07 * sf;
     const vair = v.air ?? 0;
     const vlift = vair > 0 ? Math.sin(Math.min(1, vair / 0.7) * Math.PI) * 14 : 0;
-    vv.body.setPosition(v.x, v.y - vlift).setRotation(v.angle + lean).setDepth(v.y).setScale(1 + vlift / 60);
+    const vcl = (v.lift ?? 0) * CARGO_LIFT; // hanging from a helicopter claw / falling
+    vv.body.setPosition(v.x, v.y - vlift - vcl).setRotation(v.angle + lean).setDepth(vcl > 0 ? FLY_DEPTH - 1 : v.y).setScale(1 + vlift / 60);
     if (v.kind === 'bike') vv.body.setScale(1, 1 - Math.abs(v.steer) * 0.22 * sf);
     vv.shadow.setPosition(v.x + 2, v.y + 3).setRotation(v.angle);
     const flash = this.flashes.has(`e:${v.id}`);
@@ -665,6 +669,12 @@ export class EntityViews {
       v.body.setFrame(dead ? 'scrap_civ' : F.civ(n.variant % 4, moved > 0.05 ? Math.floor(v.dist / 5) % 2 : 0));
       v.body.setPosition(n.x, n.y).setRotation(n.angle).setDepth(n.y);
       v.shadow.setPosition(n.x + 1, n.y + 3).setAlpha(dead ? 0 : 1);
+    }
+    // hanging from a helicopter claw / falling from it
+    const ncl = (n.lift ?? 0) * CARGO_LIFT;
+    if (ncl > 0) {
+      v.body.setPosition(n.x, v.body.y - ncl).setDepth(FLY_DEPTH).setRotation(Math.sin(timeMs / 80) * 0.6);
+      v.eye?.setVisible(false);
     }
     if (dead) {
       v.deadT += dtMs;

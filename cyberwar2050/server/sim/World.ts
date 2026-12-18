@@ -26,6 +26,7 @@ import { RoundSystem } from './round.ts';
 import * as pickups from './pickups.ts';
 import * as disasters from './disasters.ts';
 import * as zone from './zone.ts';
+import * as heli from './heli.ts';
 import * as emotes from './emotes.ts';
 import * as vaults from './vaults.ts';
 import * as rampage from './rampage.ts';
@@ -85,16 +86,25 @@ function pickPlayer(p: ServerPlayer) {
     revives: p.revives, chaos: p.chaos, score: p.score, host: p.host,
     special: p.special, specialAmmo: p.specialAmmo, dmgUp: p.dmgUp, speedUp: p.speedUp, armor: p.armor, streak: p.streak, air: p.air ?? 0, rampage: Math.round((p.rampage ?? 0) * 10) / 10,
     ...(p.chicken ? { chicken: true } : {}),
+    ...(p.heli ? { heli: p.heli } : {}),
+    ...(p.carried ? { carried: p.carried } : {}),
+    ...((p.lift ?? 0) > 0 ? { lift: Math.round((p.lift ?? 0) * 100) / 100 } : {}),
   };
 }
 function pickVehicle(v: ServerVehicle) {
   return {
     id: v.id, kind: v.kind, x: v.x, y: v.y, angle: v.angle, vx: v.vx, vy: v.vy, steer: v.steer, hp: v.hp, cond: v.cond,
     burnT: v.burnT, seats: v.seats, skid: v.skid, color: v.color, air: v.air ?? 0, spin: v.spin ?? 0,
+    ...(v.carried ? { carried: v.carried } : {}),
+    ...((v.lift ?? 0) > 0 ? { lift: Math.round((v.lift ?? 0) * 100) / 100 } : {}),
   };
 }
 function pickNpc(n: ServerNpc) {
-  return { id: n.id, kind: n.kind, x: n.x, y: n.y, angle: n.angle, hp: n.hp, mode: n.mode, variant: n.variant };
+  return {
+    id: n.id, kind: n.kind, x: n.x, y: n.y, angle: n.angle, hp: n.hp, mode: n.mode, variant: n.variant,
+    ...(n.carried ? { carried: n.carried } : {}),
+    ...((n.lift ?? 0) > 0 ? { lift: Math.round((n.lift ?? 0) * 100) / 100 } : {}),
+  };
 }
 function pickProjectile(q: ServerProjectile) {
   return { id: q.id, kind: q.kind, x: q.x, y: q.y, vx: q.vx, vy: q.vy, z: q.z, owner: q.owner };
@@ -187,6 +197,7 @@ export class World implements WorldApi {
     this.safe('rampage.reset', () => rampage.resetRampage(this));
     this.safe('disasters.reset', () => disasters.resetDisasters(this, ROUND.seconds));
     this.safe('zone.reset', () => zone.resetZone(this));
+    this.safe('heli.reset', () => heli.resetHelis(this));
     this.dirty.clear(); // clients get the full list in welcome / mapReset
   }
 
@@ -369,12 +380,13 @@ export class World implements WorldApi {
       if (p.life !== 'dead') p.aim = p.input.aim;
     }
 
-    // 2. enter / exit
+    // 2. enter / exit (the claw helicopter first: it consumes the keys it uses)
+    for (const p of this.players.values()) this.safe('heli.handleHeliInput', () => heli.handleHeliInput(this, p));
     for (const p of this.players.values()) this.safe('vehicles.handleEnterExit', () => vehicles.handleEnterExit(this, p));
 
     // 3. on-foot movement
     for (const p of this.players.values()) {
-      if (p.vehicle !== 0 || p.life === 'dead') continue;
+      if (p.vehicle !== 0 || p.life === 'dead' || heli.playerHeld(p)) continue;
       this.safe('movement', () => stepCharacter(p, p.input, dt, this.collider, p.life === 'downed'));
     }
 
@@ -383,6 +395,7 @@ export class World implements WorldApi {
     // 5..9
     this.safe('vehicles.updateVehicles', () => vehicles.updateVehicles(this, dt));
     this.safe('npc.updateNpcs', () => npc.updateNpcs(this, dt));
+    this.safe('heli.updateHelis', () => heli.updateHelis(this, dt));
     this.safe('combat.updateProjectiles', () => combat.updateProjectiles(this, dt));
     this.safe('destruction.updateDestruction', () => destruction.updateDestruction(this, dt));
     this.safe('combat.updateLife', () => combat.updateLife(this, dt));
@@ -430,8 +443,8 @@ export class World implements WorldApi {
 
   private separate(): void {
     const bodies: { o: { x: number; y: number }; r: number; moved: boolean }[] = [];
-    for (const p of this.players.values()) if (p.vehicle === 0 && p.life !== 'dead') bodies.push({ o: p, r: PLAYER_RADIUS, moved: false });
-    for (const n of this.npcs.values()) if (n.mode !== 'dead') bodies.push({ o: n, r: NPC[n.kind]?.radius ?? 6, moved: false });
+    for (const p of this.players.values()) if (p.vehicle === 0 && p.life !== 'dead' && !heli.playerHeld(p)) bodies.push({ o: p, r: PLAYER_RADIUS, moved: false });
+    for (const n of this.npcs.values()) if (n.mode !== 'dead' && !heli.npcHeld(n)) bodies.push({ o: n, r: NPC[n.kind]?.radius ?? 6, moved: false });
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i];
       for (let j = i + 1; j < bodies.length; j++) {
@@ -472,6 +485,7 @@ export class World implements WorldApi {
       events: this.events,
       round: { ...this.rounds.info(this.round), disaster: disasters.disasterInfo(this), zone: zone.zoneInfo(this, this.rounds.left) },
       vaults: vaults.vaultInfo(this),
+      helis: heli.heliInfo(this),
       pickups: [...this.pickups.values()].map((k) => (k.kind === 'coin' || k.kind === 'capsuleDrop' ? { id: k.id, kind: k.kind, x: k.x, y: k.y, value: k.value } : { id: k.id, kind: k.kind, x: k.x, y: k.y })),
     };
     const json = JSON.stringify(body, roundReplacer);
@@ -548,6 +562,14 @@ export class World implements WorldApi {
         }
         return;
       }
+      case 'spawnHeli': {
+        // a fresh claw helicopter at (x, y) (or the pad); replaces the current one
+        this.safe('heli.spawn', () => {
+          heli.resetHelisOnly(this);
+          heli.spawnHeli(this, fin(m.x) ? m.x : undefined, fin(m.y) ? m.y : undefined);
+        });
+        return;
+      }
       case 'spawnVehicle': {
         const kind = m.kind as VehicleKind;
         if (typeof kind !== 'string' || !Object.hasOwn(VEHICLES, kind) || !fin(m.x) || !fin(m.y)) return;
@@ -569,7 +591,9 @@ export class World implements WorldApi {
           } else {
             const v = this.vehicles.get(t);
             const n = this.npcs.get(t);
-            if (v) this.safe('vehicles.damageVehicle', () => vehicles.damageVehicle(this, v, amount, src));
+            const hl = heli.helis(this).find((q) => q.id === t);
+            if (hl) this.safe('heli.damageHeli', () => heli.damageHeli(this, hl, amount, pid));
+            else if (v) this.safe('vehicles.damageVehicle', () => vehicles.damageVehicle(this, v, amount, src));
             else if (n) this.safe('npc.damageNpc', () => npc.damageNpc(this, n, amount, src));
           }
         }

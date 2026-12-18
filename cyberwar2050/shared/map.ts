@@ -479,3 +479,55 @@ export function vaultWalls(b: Building): Rect[] {
 export function vaultChest(b: Building): { x: number; y: number } {
   return { x: Math.round(b.x + b.w * 0.72), y: Math.round(b.y + b.h * 0.22) };
 }
+
+/**
+ * The helipad: the middle of a depot yard (open LOT ground with hazard paint, not under a building),
+ * deterministic per map so the client can paint the pad. Falls back to a plaza, then the map centre.
+ */
+export function heliPad(map: CityMap): { x: number; y: number } {
+  const under = (tx: number, ty: number) => {
+    const x = (tx + 0.5) * TILE;
+    const y = (ty + 0.5) * TILE;
+    for (const b of map.buildings) if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return true;
+    return false;
+  };
+  const clearOfProps = (x: number, y: number) => {
+    for (const p of map.props) if (Math.hypot(p.x - x, p.y - y) < 26 + PROP_SPECS[p.kind].radius) return false;
+    // and room around it: not against a building wall
+    for (const b of map.buildings) {
+      const cx = Math.max(b.x, Math.min(x, b.x + b.w));
+      const cy = Math.max(b.y, Math.min(y, b.y + b.h));
+      if (Math.hypot(cx - x, cy - y) < 36) return false;
+    }
+    return true;
+  };
+  const yards: { x: number; y: number; n: number }[] = [];
+  for (const d of map.districts) {
+    if (d.type !== 'depot') continue;
+    const tiles: [number, number][] = [];
+    let sx = 0;
+    let sy = 0;
+    for (let ty = Math.floor(d.y / TILE); ty < Math.floor((d.y + d.h) / TILE); ty++)
+      for (let tx = Math.floor(d.x / TILE); tx < Math.floor((d.x + d.w) / TILE); tx++) {
+        if (map.ground[ty * map.cols + tx] !== Ground.LOT || under(tx, ty)) continue;
+        tiles.push([tx, ty]);
+        sx += tx;
+        sy += ty;
+      }
+    if (tiles.length <= 6) continue;
+    const cx = sx / tiles.length;
+    const cy = sy / tiles.length;
+    // the yard tile nearest its middle with no barrel / crate / tank on the pad
+    tiles.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy));
+    const t = tiles.find(([tx, ty]) => clearOfProps((tx + 0.5) * TILE, (ty + 0.5) * TILE)) ?? tiles[0];
+    yards.push({ x: (t[0] + 0.5) * TILE, y: (t[1] + 0.5) * TILE, n: tiles.length });
+  }
+  if (yards.length) {
+    // the yard nearest the map centre (a pad far in a corner makes for long flights)
+    yards.sort((a, b) => Math.hypot(a.x - map.width / 2, a.y - map.height / 2) - Math.hypot(b.x - map.width / 2, b.y - map.height / 2));
+    return { x: Math.round(yards[0].x), y: Math.round(yards[0].y) };
+  }
+  const plaza = map.districts.find((d) => d.type === 'plaza');
+  if (plaza) return { x: Math.round(plaza.x + plaza.w / 2 + TILE * 2), y: Math.round(plaza.y + plaza.h / 2 + TILE * 2) };
+  return { x: Math.round(map.width / 2), y: Math.round(map.height / 2) };
+}

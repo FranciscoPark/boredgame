@@ -293,6 +293,7 @@ export function updateNpcs(world: World, dt: number): void {
       move(world, n, dt);
       continue;
     }
+    if (n.carried || (n.lift ?? 0) > 0) continue; // hanging from / dropped by the claw helicopter: inert
     if (n.scratch.retargetT) n.scratch.retargetT -= dt;
     if (n.kind === 'civ') updateCiv(world, n, dt);
     else if (n.kind === 'drone') updateDrone(world, n, dt);

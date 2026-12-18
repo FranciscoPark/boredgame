@@ -1,6 +1,6 @@
 // Minimap: cached base layer (ground + buildings by damage stage) + live entities drawn on top.
 import type { CityMap } from '../../../shared/map.ts';
-import { Ground, buildingStage } from '../../../shared/map.ts';
+import { Ground, buildingStage, heliPad } from '../../../shared/map.ts';
 import type { RenderState } from '../contracts.ts';
 import type { DisasterInfo, PlayerState, ZoneInfo } from '../../../shared/types.ts';
 import { PLAYER_COLORS } from '../../../shared/constants.ts';
@@ -33,7 +33,11 @@ export class Minimap {
   /** Player ids drawn on the last draw (marker or edge arrow), per canvas kind; read by tests. */
   drawn: { small: string[]; big: string[] } = { small: [], big: [] };
 
+  /** Helipad of the current map. */
+  private pad: { x: number; y: number } | null = null;
+
   setMap(map: CityMap): void {
+    this.pad = heliPad(map);
     this.map = map;
     this.dirty = true;
   }
@@ -247,6 +251,36 @@ export class Minimap {
       }
     }
 
+    // claw helicopter: pad marking + the helicopter (everyone sees it)
+    {
+      const pad = this.pad;
+      if (pad && pad.x >= vx && pad.y >= vy && pad.x <= vx + vw && pad.y <= vy + vh) {
+        g.strokeStyle = 'rgba(255,210,63,0.7)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.arc(X(pad.x), Y(pad.y), big ? 7 : 4, 0, Math.PI * 2);
+        g.stroke();
+        if (big) this.label(g, 'H', X(pad.x), Y(pad.y) + 0.5, '#ffd23f', 'bold 9px Galmuri9, monospace', false);
+      }
+      for (const h of rs.helis ?? []) {
+        if (h.x < vx || h.y < vy || h.x > vx + vw || h.y > vy + vh) continue;
+        const hx = X(h.x);
+        const hy = Y(h.y);
+        const s = big ? 9 : 6;
+        const spin = t / 60;
+        g.strokeStyle = h.crash > 0 ? '#ff3b4e' : '#ffd23f';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(hx + Math.cos(spin) * s, hy + Math.sin(spin) * s);
+        g.lineTo(hx - Math.cos(spin) * s, hy - Math.sin(spin) * s);
+        g.moveTo(hx + Math.cos(spin + 1.57) * s, hy + Math.sin(spin + 1.57) * s);
+        g.lineTo(hx - Math.cos(spin + 1.57) * s, hy - Math.sin(spin + 1.57) * s);
+        g.stroke();
+        g.fillStyle = '#ffd23f';
+        g.fillRect(hx - 2, hy - 2, 4, 4);
+        if (big) this.label(g, h.pilot ? '헬기 (비행 중)' : '헬기', hx, hy - s - 8, '#ffd23f', 'bold 12px Galmuri11, Galmuri9, monospace');
+      }
+    }
     // players: others first, me, then the bounty ring on top
     const font = big ? 'bold 17px Galmuri11, Galmuri9, monospace' : 'bold 10px Galmuri9, Galmuri11, monospace';
     const order = [...rs.players].sort((a, b) => (a.id === myId ? 1 : 0) - (b.id === myId ? 1 : 0));

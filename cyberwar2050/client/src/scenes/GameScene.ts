@@ -20,6 +20,7 @@ import { EntityViews } from '../render/EntityViews.ts';
 import { PickupViews } from '../render/PickupViews.ts';
 import { VaultViews } from '../render/VaultViews.ts';
 import { RampageViews } from '../render/RampageViews.ts';
+import { HeliViews } from '../render/HeliViews.ts';
 import { EmoteViews } from '../render/EmoteViews.ts';
 
 export interface HookState {
@@ -75,6 +76,7 @@ export class GameScene extends Phaser.Scene {
   private pickupViews!: PickupViews;
   private vaultViews!: VaultViews;
   private rampageViews!: RampageViews;
+  private heliViews!: HeliViews;
   private emoteViews!: EmoteViews;
   private atmo!: Atmosphere;
   private ctrl!: InputController;
@@ -130,12 +132,15 @@ export class GameScene extends Phaser.Scene {
     this.pickupViews = new PickupViews(this);
     this.vaultViews = new VaultViews(this);
     this.rampageViews = new RampageViews(this);
+    this.heliViews = new HeliViews(this);
+    this.heliViews.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
     this.emoteViews = new EmoteViews(this);
     this.views.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
     this.views.onCluck = (x, y) => this.sfx.cluck(x, y);
     this.atmo = new Atmosphere(this);
     this.ctrl = createInput(this, () => this.anchor);
     this.city.build(net.map, net.destr);
+    this.heliViews.setMap(net.map);
     this.hud.setMapReset(net.map);
     this.makeCollider();
     this.reticle = this.add.graphics().setDepth(3900);
@@ -511,7 +516,9 @@ export class GameScene extends Phaser.Scene {
     this.vaultViews.clear();
     this.rampageViews.clear(this.fx);
     this.emoteViews.clear();
+    this.heliViews.clear();
     this.city.build(map, this.net.destr);
+    this.heliViews.setMap(map);
     this.hud.setMapReset(map);
     this.makeCollider();
     this.camInit = false;
@@ -597,6 +604,10 @@ export class GameScene extends Phaser.Scene {
 
     // 5. views + camera
     this.views.sync(rs, delta, time);
+    {
+      const d = this.net.roundInfo?.disaster;
+      this.heliViews.sync(rs.helis ?? [], rs.players, delta, time, !!d && d.kind === 'blackout' && d.phase === 'active');
+    }
     this.pickupViews.sync(rs.pickups ?? [], time);
     this.vaultViews.sync(rs.vaults ?? [], rs.players, time);
     // which vaults have someone inside (their roofs turn half see-through for everyone)

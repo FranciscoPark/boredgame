@@ -13,8 +13,10 @@ import {
   type PlayerState,
   type ProjectileState,
   type VehicleState,
+  type HeliState,
 } from '../../../shared/types.ts';
 import { controlsFromInput, stepVehicleMotion, type VehicleMotion } from '../../../shared/vehicleMotion.ts';
+import { stepHeliMotion, type HeliMotion } from '../../../shared/heliMotion.ts';
 import type { ConnectFn, InputIntent, JoinRequest, NetClient, RenderState } from '../contracts.ts';
 
 const SNAP_ERROR_PX = 48;
@@ -36,12 +38,14 @@ interface Snap {
   vehicles: Map<number, VehicleState>;
   npcs: Map<number, NpcState>;
   projectiles: Map<number, ProjectileState>;
+  helis: Map<number, HeliState>;
 }
 
 type Pred =
   | { mode: 'none' }
   | { mode: 'foot'; m: CharacterMotion; downed: boolean }
-  | { mode: 'vehicle'; v: VehicleMotion; vid: number };
+  | { mode: 'vehicle'; v: VehicleMotion; vid: number }
+  | { mode: 'heli'; h: HeliMotion; hid: number };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerpAngle = (a: number, b: number, t: number) => a + angleDiff(a, b) * t;
@@ -214,6 +218,7 @@ class Client implements NetClient {
       vehicles: toMap(s.vehicles),
       npcs: toMap(s.npcs),
       projectiles: toMap(s.projectiles),
+      helis: toMap(s.helis ?? []),
     });
     // keep ~1.5 s of history
     while (this.snaps.length > 3 && this.snaps[0].t < s.time - 1.5) this.snaps.shift();
@@ -254,6 +259,7 @@ class Client implements NetClient {
     const p = this.pred;
     if (p.mode === 'foot') return { x: p.m.x, y: p.m.y, angle: 0 };
     if (p.mode === 'vehicle') return { x: p.v.x, y: p.v.y, angle: p.v.angle };
+    if (p.mode === 'heli') return { x: p.h.x, y: p.h.y, angle: p.h.angle };
     return null;
   }
 
@@ -273,10 +279,21 @@ class Client implements NetClient {
 
     const before = this.currentPose();
     const beforeMode = this.pred.mode;
-    const beforeVid = this.pred.mode === 'vehicle' ? this.pred.vid : 0;
+    const beforeVid = this.pred.mode === 'vehicle' ? this.pred.vid : this.pred.mode === 'heli' ? this.pred.hid : 0;
 
-    if (!me || me.life === 'dead') {
+    if (!me || me.life === 'dead' || me.carried || (me.lift ?? 0) > 0) {
+      // dead, hanging from a claw or falling: the server moves me
       this.pred = { mode: 'none' };
+    } else if (me.heli) {
+      // flying the claw helicopter: predict it like a vehicle (shared flight code)
+      const hs = (s.helis ?? []).find((x) => x.id === me.heli);
+      if (hs && hs.crash <= 0 && hs.pilot === me.id) {
+        const hm: HeliMotion = { x: hs.x, y: hs.y, vx: hs.vx, vy: hs.vy, angle: hs.angle, load: hs.load, alt: hs.alt };
+        for (const f of this.pending) stepHeliMotion(hm, f, TICK_DT, this.map.width, this.map.height);
+        this.pred = { mode: 'heli', h: hm, hid: hs.id };
+      } else {
+        this.pred = { mode: 'none' };
+      }
     } else if (me.vehicle !== 0) {
       const v = s.vehicles.find((x) => x.id === me.vehicle);
       if (me.seat === 0 && v && v.cond !== 'wreck') {
@@ -304,7 +321,7 @@ class Client implements NetClient {
     }
 
     const after = this.currentPose();
-    const sameBody = beforeMode === this.pred.mode && (this.pred.mode !== 'vehicle' || this.pred.vid === beforeVid);
+    const sameBody = beforeMode === this.pred.mode && (this.pred.mode === 'vehicle' ? this.pred.vid === beforeVid : this.pred.mode === 'heli' ? this.pred.hid === beforeVid : true);
     if (before && after && sameBody) {
       const ex = before.x - after.x;
       const ey = before.y - after.y;
@@ -365,6 +382,8 @@ class Client implements NetClient {
       }
     } else if (p.mode === 'vehicle') {
       stepVehicleMotion(p.v, controlsFromInput(f), TICK_DT, this.collider);
+    } else if (p.mode === 'heli') {
+      stepHeliMotion(p.h, f, TICK_DT, this.map.width, this.map.height);
     }
     this.lastSampleAt = performance.now();
   }
@@ -408,7 +427,7 @@ class Client implements NetClient {
     if (Math.abs(this.offY) < 0.01) this.offY = 0;
 
     const renderT = (nowMs + this.clockOffset - INTERP_DELAY_MS) / 1000;
-    const empty: RenderState = { serverTime: renderT, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [], vaults: [] };
+    const empty: RenderState = { serverTime: renderT, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [], vaults: [], helis: [] };
     if (!this.snaps.length || !this.latest) return empty;
 
     // bracket snapshots
@@ -447,6 +466,14 @@ class Client implements NetClient {
       else vehicles.push(e > 0 ? { ...vb, x: vb.x + vb.vx * e, y: vb.y + vb.vy * e } : vb);
     }
 
+    // claw helicopters (mine is predicted below)
+    const helis: HeliState[] = [];
+    for (const [id, hb] of b.helis) {
+      const ha = a.helis.get(id);
+      if (ha && ha !== hb) helis.push({ ...hb, x: lerp(ha.x, hb.x, t), y: lerp(ha.y, hb.y, t), angle: lerpAngle(ha.angle, hb.angle, t), alt: lerp(ha.alt, hb.alt, t), claw: lerp(ha.claw, hb.claw, t) });
+      else helis.push(hb);
+    }
+
     // me
     const meServer = latestPlayers.get(this.myId);
     if (meServer) {
@@ -471,6 +498,18 @@ class Client implements NetClient {
           const pv: VehicleState = { ...base, x, y, angle, vx: p.v.vx, vy: p.v.vy, steer: p.v.steer, skid: p.v.skid };
           if (idx >= 0) vehicles[idx] = pv;
           else vehicles.push(pv);
+        }
+      } else if (p.mode === 'heli') {
+        const x = lerp(this.prevPos.x, p.h.x, alpha) + this.offX;
+        const y = lerp(this.prevPos.y, p.h.y, alpha) + this.offY;
+        const angle = lerpAngle(this.prevPos.angle, p.h.angle, alpha) + this.offA;
+        me = { ...meServer, x, y, vx: p.h.vx, vy: p.h.vy, aim };
+        const idx = helis.findIndex((q) => q.id === p.hid);
+        const base = idx >= 0 ? helis[idx] : (this.latest.helis ?? []).find((q) => q.id === p.hid);
+        if (base) {
+          const ph: HeliState = { ...base, x, y, angle, vx: p.h.vx, vy: p.h.vy, alt: p.h.alt };
+          if (idx >= 0) helis[idx] = ph;
+          else helis.push(ph);
         }
       } else {
         // dead / passenger: server state (interpolated position)
@@ -509,7 +548,7 @@ class Client implements NetClient {
       }
     }
 
-    return { serverTime: renderT, me, players, vehicles, npcs, projectiles, pickups: this.latest?.pickups ?? [], vaults: this.latest?.vaults ?? [] };
+    return { serverTime: renderT, me, players, vehicles, npcs, projectiles, pickups: this.latest?.pickups ?? [], vaults: this.latest?.vaults ?? [], helis };
   }
 }
 

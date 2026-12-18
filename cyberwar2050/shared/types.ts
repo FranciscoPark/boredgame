@@ -52,6 +52,9 @@ export interface PlayerState {
   rampage?: number; // seconds of rampage left (0 / absent = none)
   air?: number; // seconds left airborne after being blasted (0 or absent = on the ground)
   chicken?: boolean; // last place of the previous match: chicken costume for round 1 (no gameplay effect)
+  heli?: EntityId; // piloting this claw helicopter (0 / absent = no)
+  carried?: EntityId; // hanging from this helicopter's claw
+  lift?: number; // 0..1 height above the ground while carried / falling (visual)
 }
 
 // capsuleDrop = marker of a supply capsule about to land (not collectable); capsule = the landed capsule
@@ -158,6 +161,8 @@ export interface VehicleState {
   color: number; // paint variant index 0..5
   air?: number; // seconds left airborne after being blasted
   spin?: number; // rad/s while airborne
+  carried?: EntityId; // hanging from this helicopter's claw
+  lift?: number; // 0..1 height while carried / falling (visual)
 }
 
 export type NpcKind = 'civ' | 'drone' | 'enforcer';
@@ -172,6 +177,30 @@ export interface NpcState {
   hp: number;
   mode: NpcMode;
   variant: number; // visual variant 0..3
+  carried?: EntityId; // hanging from this helicopter's claw
+  lift?: number; // 0..1 height while carried / falling (visual)
+}
+
+/** What a claw helicopter is holding. */
+export type HeliCargoKind = 'player' | 'vehicle' | 'npc' | 'prop';
+
+/** The claw helicopter as clients see it (flies above the city; x/y = the point under it). */
+export interface HeliState {
+  id: EntityId;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  hp: number;
+  pilot: PlayerId | '';
+  alt: number; // 0 parked .. 1 flying (visual height and hitbox height)
+  claw: number; // 0 up .. 1 fully lowered
+  cargo: HeliCargoKind | '';
+  cargoId: string; // player id / entity id / prop kind
+  load: number; // speed factor from the load (1 = empty)
+  crash: number; // >0 while falling after being shot down (seconds left)
+  mash?: number; // carried player's break-free progress 0..1
 }
 
 export type ProjectileKind = 'bolt' | 'npcBolt' | 'grenade' | 'rocket';

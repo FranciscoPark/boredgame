@@ -1,6 +1,7 @@
 // Destructible buildings and props, explosions and chain reactions.
 // Owner: agent "gameplay". Signatures follow DestructionModule in ./types.ts.
 import { CHAIN_DELAY, NPC, PLAYER_RADIUS, THROW, VEHICLES } from '../../shared/constants.ts';
+import { blastHelis } from './heli.ts';
 import {
   BUILDING_ID_MIN,
   PROP_ID_MIN,
@@ -225,8 +226,9 @@ export function explode(world: World, x: number, y: number, radius: number, dama
     };
     const cause = source === 'grenade' ? 'grenade' : source === 'debug' ? 'debug' : 'explosion';
 
+    blastHelis(world, x, y, radius, damage, by);
     for (const p of [...world.players.values()]) {
-      if (p.life === 'dead') continue;
+      if (p.life === 'dead' || p.heli || p.carried || (p.lift ?? 0) > 0) continue; // up in the air
       const d = Math.hypot(p.x - x, p.y - y) - PLAYER_RADIUS;
       const f = falloff(d);
       if (f <= 0) continue;
@@ -253,13 +255,13 @@ export function explode(world: World, x: number, y: number, radius: number, dama
       } else damagePlayer(world, p, damage * f * shield, { by, cause, x, y, knockback: KNOCKBACK * f });
     }
     for (const n of [...world.npcs.values()]) {
-      if (n.mode === 'dead') continue;
+      if (n.mode === 'dead' || n.carried) continue;
       const f = falloff(Math.hypot(n.x - x, n.y - y) - NPC[n.kind].radius);
       if (f <= 0) continue;
       damageNpc(world, n, damage * f, { by, cause, x, y, knockback: KNOCKBACK * f });
     }
     for (const v of [...world.vehicles.values()]) {
-      if (v.cond === 'wreck') continue;
+      if (v.cond === 'wreck' || v.carried || (v.lift ?? 0) > 0) continue;
       const spec = VEHICLES[v.kind];
       const dx = v.x - x;
       const dy = v.y - y;

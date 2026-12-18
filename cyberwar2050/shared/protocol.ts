@@ -10,6 +10,7 @@ import type {
   EmoteKind,
   PickupKind,
   VaultState,
+  HeliState,
   PickupState,
   PlayerState,
   ProjectileState,
@@ -59,6 +60,7 @@ export type DebugMsg = { type: 'debug' } & (
   | { op: 'clearNpcs' } // removes all npcs and stops their respawn (deterministic tests)
   | { op: 'roundTime'; seconds: number } // set the seconds left in the current round phase
   | { op: 'disaster'; kind: DisasterKind } // start a city event's warning now
+  | { op: 'spawnHeli'; x?: number; y?: number } // a fresh claw helicopter (replaces the current one)
 );
 
 export type ClientMsg = HelloMsg | InputMsg | CmdMsg | PingMsg | DebugMsg;
@@ -99,6 +101,7 @@ export interface SnapshotMsg {
   round: RoundInfo;
   pickups: PickupState[];
   vaults: VaultState[];
+  helis?: HeliState[];
 }
 
 export interface ErrorMsg {
@@ -119,7 +122,7 @@ export type ServerMsg = WelcomeMsg | MapResetMsg | SnapshotMsg | ErrorMsg | Pong
 // `by` is who caused it (player id, npc/vehicle entity id, or '' for the world).
 
 export type Actor = PlayerId | EntityId | '';
-export type DamageCause = 'blaster' | 'blade' | 'grenade' | 'explosion' | 'vehicle' | 'npc' | 'bleed' | 'debug' | 'shotgun' | 'smg' | 'rocket' | 'zone';
+export type DamageCause = 'blaster' | 'blade' | 'grenade' | 'explosion' | 'vehicle' | 'npc' | 'bleed' | 'debug' | 'shotgun' | 'smg' | 'rocket' | 'zone' | 'drop';
 export type TargetKind = 'player' | 'npc' | 'vehicle' | 'prop' | 'building';
 
 export type GameEvent =
@@ -169,6 +172,7 @@ export type GameEvent =
   | { t: 'emote'; id: PlayerId; kind: EmoteKind; x: number; y: number } // started an emote
   | { t: 'emoteEnd'; id: PlayerId } // finished or cancelled (attack, hit)
   | { t: 'tauntMark'; id: PlayerId; victim: PlayerId; x: number; y: number } // taunted next to a fresh kill
+  | { t: 'heli'; phase: 'spawn' | 'board' | 'leave' | 'grab' | 'miss' | 'drop' | 'land' | 'breakFree' | 'crash' | 'explode'; id: EntityId; by: PlayerId | ''; kind?: string; target?: string; x: number; y: number } // claw helicopter
   | { t: 'thrown'; target: PlayerId | EntityId; kind: 'player' | 'vehicle'; by: Actor; dist: number; x: number; y: number } // blasted away; dist = flight distance when it lands
   | { t: 'disaster'; kind: DisasterKind; phase: 'warn' | 'start' | 'end'; x: number; y: number; r: number; left: number }
 

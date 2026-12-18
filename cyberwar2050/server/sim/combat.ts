@@ -13,6 +13,7 @@ import {
   WEAPONS,
   NPC,
 } from '../../shared/constants.ts';
+import { damageHeli, heliRayHit, heliShields } from './heli.ts';
 import { BUILDING_ID_MIN, PROP_ID_MIN, PROP_SPECS } from '../../shared/map.ts';
 import { angleDiff } from '../../shared/physics.ts';
 import type { Actor, DamageCause } from '../../shared/protocol.ts';
@@ -88,6 +89,8 @@ function endProtection(p: ServerPlayer): void {
 /** The one entry point for hurting a player. Handles protection, dodge i-frames, downed, kill credit. */
 export function damagePlayer(world: World, p: ServerPlayer, amount: number, src: DamageSource): void {
   if (p.life === 'dead' || !(amount > 0)) return;
+  // flying in / hanging from / falling from the claw helicopter: only the zone, debug and the drop itself hurt
+  if (heliShields(p, src.cause)) return;
   if (p.protectT > 0 || p.dodgeT > 0) {
     world.emit({ t: 'blocked', target: p.id, x: round1(p.x), y: round1(p.y) });
     return;
@@ -178,6 +181,9 @@ function killPlayer(world: World, p: ServerPlayer, by: Actor, cause: DamageCause
 
 export function respawnPlayer(world: World, p: ServerPlayer): void {
   if (p.vehicle !== 0) ejectPlayer(world, p);
+  p.heli = 0;
+  p.carried = 0;
+  p.lift = 0;
   const s = world.pickSpawnPoint();
   p.x = s.x;
   p.y = s.y;
@@ -498,6 +504,7 @@ function updateBolt(world: World, pr: ServerProjectile, dt: number): void {
   }
   for (const p of world.players.values()) {
     if (p.life === 'dead' || p.id === pr.owner || p.dodgeT > 0) continue;
+    if (p.heli || p.carried || (p.lift ?? 0) > 0) continue; // up in the air: the helicopter body takes it
     if (p.vehicle !== 0) {
       const v = world.vehicles.get(p.vehicle);
       if (!v || v.kind !== 'bike' || p.vehicle === ownerVehicle) continue; // car bodies shield occupants
@@ -523,6 +530,17 @@ function updateBolt(world: World, pr: ServerProjectile, dt: number): void {
     if (v.id === ownerVehicle) continue;
     const t = segCircleT(x0, y0, dx, dy, v.x, v.y, VEHICLES[v.kind].radius);
     if (t >= 0 && t < bestT) { bestT = t; hitKind = 'vehicle'; hitRef = v; }
+  }
+
+  // the claw helicopter's body, up in the air
+  const hh = heliRayHit(world, x0, y0, dx, dy, pr.owner as Actor);
+  if (hh && hh.t < bestT) {
+    world.projectiles.delete(pr.id);
+    const hx2 = x0 + dx * hh.t;
+    const hy2 = y0 + dy * hh.t;
+    if (pr.kind === 'rocket') explode(world, hx2, hy2, SPECIALS.rocket.radius, pr.damage, pr.owner as Actor, 'grenade');
+    else damageHeli(world, hh.heli, pr.damage, pr.owner as Actor);
+    return;
   }
 
   if (hitKind === '') {

@@ -147,6 +147,7 @@ export function updatePickups(world: World, dt: number): void {
     for (const p of world.players.values()) {
       if (pk.kind === 'capsuleDrop') break;
       if (p.vehicle !== 0 || p.life === 'dead' || (p.life === 'downed' && pk.kind !== 'med')) continue;
+      if (p.heli || p.carried || (p.lift ?? 0) > 0) continue; // not from up in the air
       if (Math.hypot(p.x - pk.x, p.y - pk.y) > PICKUP.radius) continue;
       if (!applyPickup(p, pk)) continue;
       world.pickups.delete(pk.id);

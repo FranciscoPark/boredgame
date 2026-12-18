@@ -28,6 +28,8 @@ export const createSfx: CreateSfx = () => {
   let engineLoop: { o1: OscillatorNode; o2: OscillatorNode; o3: OscillatorNode; f: BiquadFilterNode; g: GainNode; lfo: OscillatorNode; lfoG: GainNode; kind: VehicleKind } | null = null;
   let skidLoop: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null;
   let fireLoop: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null;
+  // claw helicopter rotor: chopped low noise + a thump, heard positionally by everyone
+  let rotorLoop: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode; chop: OscillatorNode; chopG: GainNode; pan: StereoPannerNode } | null = null;
   const grenadeZ = new Map<number, number>();
   let recentBooms: number[] = [];
 
@@ -794,6 +796,17 @@ export const createSfx: CreateSfx = () => {
       case 'leadChange':
         S.leadChange(ev.id === me, ev.prev === me);
         return;
+      case 'heli': {
+        const s = ev.by === me ? ME : spot(ev.x, ev.y, 700);
+        if (!s) return;
+        if (ev.phase === 'grab') S.weaponGet(s);
+        else if (ev.phase === 'drop' || ev.phase === 'breakFree') noise(s, 'bandpass', 900, 300, 2, 0.35, 0.12);
+        else if (ev.phase === 'miss') tone(s, 'square', 300, 200, 0.12, 0.06, { lp: 1500 });
+        else if (ev.phase === 'land') S.rumble(s, ev.kind === 'vehicle');
+        else if (ev.phase === 'crash') S.alarm();
+        else if (ev.phase === 'board' || ev.phase === 'spawn') S.powerGet(s);
+        return;
+      }
       case 'rampage':
         if (ev.phase === 'start') S.streak(6, ev.id === me);
         else if (ev.phase === 'end' && (ev.by === me || ev.id === me)) S.weaponGet(ME);
@@ -963,6 +976,56 @@ export const createSfx: CreateSfx = () => {
       skidLoop.g.gain.setTargetAtTime(skid * 0.18, t, 0.04);
       const sb = skidKind === 'truck' ? 650 : skidKind === 'bike' ? 2100 : 1200;
       skidLoop.f.frequency.setTargetAtTime(sb + Math.random() * sb * 0.4, t, 0.05);
+    }
+    // helicopter rotor: the loudest one in earshot (mine at full volume)
+    let rot = 0;
+    let rotPan = 0;
+    let rotRate = 9;
+    for (const h of rs.helis ?? []) {
+      if (h.alt < 0.03 && !h.pilot) continue;
+      const s = me && h.pilot === me.id ? ME : spot(h.x, h.y, 900);
+      if (!s) continue;
+      const k = s.g * (0.35 + 0.65 * h.alt);
+      if (k > rot) {
+        rot = k;
+        rotPan = s.pan;
+        rotRate = h.crash > 0 ? 16 : 8 + Math.min(4, Math.hypot(h.vx, h.vy) / 60);
+      }
+    }
+    if (rot > 0.01 && !rotorLoop) {
+      const ac = engine.ctx;
+      const src = engine.noiseSrc();
+      const f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 320;
+      f.Q.value = 1.2;
+      const g = ac.createGain();
+      g.gain.value = 0;
+      const chop = ac.createOscillator();
+      chop.type = 'square';
+      chop.frequency.value = 9;
+      const chopG = ac.createGain();
+      chopG.gain.value = 0;
+      const pan = ac.createStereoPanner();
+      chop.connect(chopG).connect(g.gain);
+      src.connect(f).connect(g).connect(pan).connect(engine.sfx);
+      src.start();
+      chop.start();
+      rotorLoop = { src, f, g, chop, chopG, pan };
+    }
+    if (rotorLoop) {
+      rotorLoop.g.gain.setTargetAtTime(rot * 0.22, t, 0.1);
+      rotorLoop.chopG.gain.setTargetAtTime(rot * 0.18, t, 0.1);
+      rotorLoop.chop.frequency.setTargetAtTime(rotRate, t, 0.2);
+      rotorLoop.pan.pan.setTargetAtTime(rotPan, t, 0.1);
+      if (rot <= 0.01) {
+        const L = rotorLoop;
+        rotorLoop = null;
+        L.g.gain.setTargetAtTime(0, t, 0.1);
+        L.chop.stop(t + 0.6);
+        L.src.stop(t + 0.6);
+        setTimeout(() => L.pan.disconnect(), 800);
+      }
     }
     if (fire > 0.01 && !fireLoop) fireLoop = noiseLoop('lowpass', 900, 0.5);
     if (fireLoop) fireLoop.g.gain.setTargetAtTime(fire * 0.12 * (0.6 + Math.random() * 0.8), t, 0.03);

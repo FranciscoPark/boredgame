@@ -201,3 +201,40 @@ export const ZONE = {
   tickEvery: 0.5, // damage is applied in chunks this often
   leaderAvoid: 300, // the centre is never closer than this to the leader (if anywhere else is possible)
 } as const;
+
+// ---- claw helicopter (server/sim/heli.ts) ----
+// Stands on the helipad yard, flies over the city (no ground collision), has no weapons: its claw
+// grabs a car, a barrel, a robot, a crate or a player and drops it from height. Fragile.
+export const HELI = {
+  hp: 90, // blaster 11 -> ~9 hits; one rocket (70) plus splash, or a close grenade, brings it down
+  speed: 200, // top speed empty (sprint 175, easy-drive coupe ~205)
+  accel: 320,
+  drag: 2.2, // per second: how fast the velocity follows the wanted velocity
+  turn: 6, // facing follows the velocity (rad/s)
+  enterRange: 30, // board from this close to the point under it
+  grabRange: 24, // the claw takes what is this close to the point under it
+  clawTime: 0.35, // seconds to lower the claw
+  altRate: 1.6, // alt change per second (take-off / landing)
+  altPx: 44, // drawn height at alt 1; projectiles hit the body up there
+  hitR: 15,
+  fall: 0.55, // seconds a dropped thing falls
+  dropPlayer: 45, // fall damage to a dropped player (pilot gets the credit)
+  breakFreeFall: 12, // fall damage after wriggling free
+  dropVehicleSelf: 90, // damage to a dropped vehicle
+  dropCrush: 70, // to players / robots under a dropped vehicle
+  dropCrushR: 26,
+  dropNpc: 80, // to a dropped robot
+  dropProp: 30, // a dropped crate / bin hits this hard around where it lands
+  dropPropR: 22,
+  breakFree: 8, // key presses to wriggle free
+  breakDecay: 1.6, // presses lost per second
+  crashTime: 1.0, // falling after being shot down
+  crashRadius: 70,
+  crashDamage: 90,
+  respawn: 45, // s after a crash until a new one stands on the pad
+  homeSpeed: 70, // an empty helicopter flies itself back to its pad
+  homeAfter: 12, // s after the pilot left
+} as const;
+
+/** Speed factor while carrying (1 = empty). */
+export const HELI_LOAD: Record<string, number> = { truck: 0.5, coupe: 0.7, bike: 0.85, player: 0.85, civ: 0.9, drone: 0.9, enforcer: 0.75, prop: 0.9 };

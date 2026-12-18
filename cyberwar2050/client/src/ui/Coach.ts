@@ -3,7 +3,7 @@
 //  - prompts anchored in the world: enter a nearby car, med kit when hurt, "that barrel explodes"
 //  - an always-visible key hint bar for the current weapon/state, matching keyboard or mouse aiming
 //  - a small "해볼 것" list that ticks off as the player does fun things
-import { PLAYER_MAX_HP, SPECIALS, VEHICLES, VEHICLE_ENTER_RANGE } from '../../../shared/constants.ts';
+import { HELI, PLAYER_MAX_HP, SPECIALS, VEHICLES, VEHICLE_ENTER_RANGE } from '../../../shared/constants.ts';
 import { PROP_SPECS } from '../../../shared/map.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { PlayerState } from '../../../shared/types.ts';
@@ -211,6 +211,16 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
   const hintFor = (me: PlayerState, rs: RenderState, slot: number, m: AimMode): string => {
     if (me.life === 'dead') return '';
     if (me.life === 'downed') return `<b class="warn">다운!</b> ${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 회복 키트로 기어가면 일어난다 · 5초 뒤 사망`;
+    if (me.carried) {
+      const h = (rs.helis ?? []).find((q) => q.id === me.carried);
+      const n = Math.round((h?.mash ?? 0) * HELI.breakFree);
+      return `<b class="warn">헬기 집게에 잡혔다!</b> ${kc('Space')} 연타로 탈출 (${n}/${HELI.breakFree}) · 잡혀 있는 동안은 다치지 않는다`;
+    }
+    if (me.heli) {
+      const h = (rs.helis ?? []).find((q) => q.id === me.heli);
+      const claw = h && h.cargo ? `${kc('E')} 놓기 (떨어뜨리기)` : `${kc('E')} 집게 내리기 (그림자 아래: 차·드럼통·로봇·상자·사람)`;
+      return `<b>헬기</b> ${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 비행 (건물 위로) · ${claw} · ${kc('Space')} 뛰어내리기 · 무기 없음, 총에 약하다`;
+    }
     if (me.vehicle) {
       const v = rs.vehicles.find((q) => q.id === me.vehicle);
       const out = v?.cond === 'burning' ? `<b class="warn">불탄다! ${kc('E')} 탈출</b>` : `${kc('E')} 내리기`;
@@ -303,6 +313,13 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
           if (Math.hypot(vs.x - me.x, vs.y - me.y) > 44) continue;
           if (!vs.ready) want.push({ x: vs.x, y: vs.y - 24, html: `금고가 비었다 · ${vs.refillIn}초 뒤 다시 채워짐`, cls: '' });
           else if (!vs.by) want.push({ x: vs.x, y: vs.y - 24, html: `${kc('E')} 4초 길게 · 금고 열기 (움직이거나 공격하거나 맞으면 취소)`, cls: 'good' });
+          break;
+        }
+        // the claw helicopter, parked or hovering low
+        for (const h of rs.helis ?? []) {
+          if (h.pilot || h.crash > 0) continue;
+          if (Math.hypot(h.x - me.x, h.y - me.y) > HELI.enterRange + 14) continue;
+          want.push({ x: h.x, y: h.y - 30, html: `${kc('E')} 헬기 탑승 · 집게로 차·드럼통·로봇·사람을 들어 떨어뜨린다`, cls: 'good' });
           break;
         }
         // nearest enterable vehicle
