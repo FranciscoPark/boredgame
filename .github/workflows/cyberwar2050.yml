@@ -1,7 +1,9 @@
 name: cyberwar2050
 
 # A separate game in cyberwar2050/, checked on its own: its own package, lockfile and scripts. The board-game
-# CI (ci.yml) leaves a change only to this folder alone (scripts/ci-plan.mjs). Not a required check.
+# CI (ci.yml) leaves a change only to this folder (and this workflow) alone, and fails a pull request that
+# mixes this folder with anything else: split it into one for cyberwar2050/ and one for the rest
+# (scripts/ci-plan.mjs). Not a required check.
 on:
   pull_request:
     paths:
