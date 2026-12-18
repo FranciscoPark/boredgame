@@ -191,8 +191,15 @@ async function sampleFps(pages) {
   }
 }
 
+// E2E_ONLY="1,15,16": run only scenarios whose number is listed (1 is always needed for the lobby)
+const ONLY = process.env.E2E_ONLY ? new Set(process.env.E2E_ONLY.split(',').map((x) => x.trim())) : null;
+
 async function scenario(name, fn) {
   const t0 = Date.now();
+  if (ONLY && !ONLY.has(name.split(' ')[0]) && name.split(' ')[0] !== '1' && name.split(' ')[0] !== '10') {
+    results.push({ name, ok: true, ms: 0, detail: 'skipped (E2E_ONLY)', skipped: true });
+    return;
+  }
   log(`--- ${name}`);
   try {
     let timer;
@@ -563,11 +570,11 @@ async function main() {
     for (let i = 0; i < 5; i++) await waitEv(pages[i], marks[i], { t: 'enter', vid, pid: ids[DR] });
     await waitPlayer(pages[0], ids[DR], `p.vehicle===${vid}`, 3000);
     const v0 = await pages[3].evaluate((id) => window.__cw.state().vehicles.find((v) => v.id === id), vid);
-    await setIntent(pages[DR], { my: -1, mx: 0 });
+    await setIntent(pages[DR], { mx: 1, my: 0 }); // direction driving: hold → (east)
     await sleep(1000);
     await shot(pages[DR], '09-driving');
     await sleep(500);
-    await setIntent(pages[DR], { my: 1, mx: 0, handbrake: true });
+    await setIntent(pages[DR], { mx: 0, my: 0, handbrake: false }); // let go: brakes to a stop
     await pages[3].waitForFunction((id) => {
       const v = window.__cw.state().vehicles.find((q) => q.id === id);
       return v && Math.hypot(v.vx, v.vy) < 8;
@@ -1100,6 +1107,91 @@ async function main() {
     return `round ${info.no}, moved + fired, Tab/M/N/'/'/Esc menu by keys, pointer events on P5 page: ${ptr}`;
   });
 
+  // 15. Z X C + arrow keys ------------------------------------------------------------
+  await scenario('15 Z/X/C + arrows: attack, grenade, melee, movement; arrows drive menus, not the player', async () => {
+    const i = 2;
+    const pg = pages[i];
+    const pid = ids[i];
+    await Promise.all(pages.map((q) => q.evaluate(() => window.__cw.setIntentOverride(null))));
+    await fresh(i);
+    const cands = await pages[0].evaluate(FIND_ARENA);
+    const { x, y } = cands[Math.floor(cands.length / 2)];
+    await teleport(pg, pid, x, y, [pages[0]]);
+    const before = await pstate(pages[0], pid);
+    await pg.keyboard.down('ArrowRight');
+    await sleep(500);
+    await pg.keyboard.up('ArrowRight');
+    await waitPlayer(pages[0], pid, 'Math.hypot(p.vx,p.vy)<1', 4000, 'stopped');
+    const moved = (await pstate(pages[0], pid)).x - before.x;
+    assert(moved > 20, `ArrowRight moved only ${moved.toFixed(1)}`);
+    await pg.keyboard.press('Digit1');
+    let m = await mark(pg);
+    await pg.keyboard.down('KeyZ');
+    await waitEv(pg, m, { t: 'shot', by: pid }, { timeout: 3000 });
+    await pg.keyboard.up('KeyZ');
+    m = await mark(pg);
+    await pg.keyboard.press('KeyC');
+    await waitEv(pg, m, { t: 'swing', by: pid }, { timeout: 3000 });
+    await sleep(500);
+    m = await mark(pg);
+    await pg.keyboard.press('KeyX');
+    await waitEv(pg, m, { t: 'throw', by: pid }, { timeout: 3000 });
+    await shot(pg, '30-zxc-hint');
+    // arrows in an open menu move the menu focus, not the character
+    await sleep(1500);
+    const p0 = await pstate(pages[0], pid);
+    await pg.keyboard.press('Escape');
+    await waitFn(pg, () => document.activeElement?.dataset?.act === 'resume', 2000, 'menu open on 계속하기');
+    await pg.keyboard.down('ArrowDown');
+    await sleep(400);
+    await pg.keyboard.up('ArrowDown');
+    const focused = await pg.evaluate(() => document.activeElement?.dataset?.act);
+    await pg.keyboard.press('Escape');
+    await sleep(300);
+    const p1 = await pstate(pages[0], pid);
+    assert(focused && focused !== 'resume', 'ArrowDown did not move menu focus: ' + focused);
+    assert(Math.hypot(p1.x - p0.x, p1.y - p0.y) < 2, `player moved ${Math.hypot(p1.x - p0.x, p1.y - p0.y).toFixed(1)} while the menu was open`);
+    return `ArrowRight moved ${moved.toFixed(0)}, Z shot, C swing, X throw, menu arrows → ${focused}, player still`;
+  });
+
+  // 16. every player on every minimap and big map --------------------------------------
+  await scenario('16 maps: all five players drawn on the minimap and the big map of every session', async () => {
+    await Promise.all(pages.map((q) => q.evaluate(() => window.__cw.setIntentOverride(null))));
+    // spread players so some are off the zoomed minimap (edge arrows) and one is in a vehicle
+    const cands = await pages[0].evaluate(FIND_ARENA);
+    const { x, y } = cands[Math.floor(cands.length / 2)];
+    await teleport(pages[0], ids[0], x, y);
+    await teleport(pages[1], ids[1], x + 60, y);
+    await teleport(pages[3], ids[3], Math.max(60, x - 900), y);
+    await dbg(pages[1], { op: 'spawnVehicle', kind: 'coupe', x: x + 80, y, angle: 0 });
+    await sleep(600);
+    await pages[1].keyboard.press('KeyE');
+    await sleep(800);
+    const rows = [];
+    for (let i = 0; i < 5; i++) {
+      const pg = pages[i];
+      await pg.waitForFunction((n) => (window.__cwMap?.drawn.small.length ?? 0) >= n, 5, { timeout: 4000 }).catch(() => {});
+      await pg.keyboard.press('KeyM');
+      await pg.waitForFunction((n) => (window.__cwMap?.drawn.big.length ?? 0) >= n, 5, { timeout: 4000 }).catch(() => {});
+      const d = await pg.evaluate(() => ({ small: [...window.__cwMap.drawn.small], big: [...window.__cwMap.drawn.big] }));
+      if (i === 0) {
+        await sleep(300);
+        await shot(pg, '32-bigmap-players');
+      }
+      await pg.keyboard.press('KeyM');
+      rows.push(d);
+      for (const id of ids) {
+        assert(d.small.includes(id), `P${i + 1} minimap is missing ${id}: ${d.small}`);
+        assert(d.big.includes(id), `P${i + 1} big map is missing ${id}: ${d.big}`);
+      }
+    }
+    await sleep(300);
+    const box = await pages[0].locator('.hud-br').boundingBox();
+    await pages[0].screenshot({ path: path.join(SHOTS, 'e2e-31-minimap-players.png'), clip: { x: box.x - 10, y: box.y - 10, width: box.width + 20, height: box.height + 20 } });
+    shotCount++;
+    return `5/5 sessions show all 5 players on the minimap (markers or edge arrows) and the big map`;
+  });
+
   // 10. errors ------------------------------------------------------------------
   clearInterval(fpsTimer);
   await sampleFps(pages);
@@ -1127,7 +1219,7 @@ async function main() {
 
   // report
   console.log('\n================ CYBER WAR 2050 E2E ================');
-  for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name.padEnd(58)} ${(r.ms / 1000).toFixed(1).padStart(5)}s  ${r.detail}`);
+  for (const r of results) console.log(`${r.skipped ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name.padEnd(58)} ${(r.ms / 1000).toFixed(1).padStart(5)}s  ${r.detail}`);
   console.log('min fps per page:', fpsMin.map((f, i) => `P${i + 1}=${Number.isFinite(f) ? f.toFixed(0) : '?'}`).join(' '));
   console.log(`screenshots: ${shotCount} in ${SHOTS}`);
   console.log('videos:', videos.join(', '));

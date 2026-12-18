@@ -17,10 +17,19 @@ export interface VehicleMotion {
 }
 
 export interface DriveControls {
-  throttle: number; // -1..1, +1 = forward
+  throttle: number; // -1..1, +1 = forward (legacy tank-style control, used when dirX/dirY are absent)
   steer: number; // -1..1, +1 = turn right (clockwise on screen)
   handbrake: boolean;
+  /** Direction driving (default): the screen direction the player holds; the car turns to face it and drives. */
+  dirX?: number;
+  dirY?: number;
 }
+
+// direction driving: easy, like walking
+const EASY_SPEED = 0.82; // fraction of the vehicle's top speed
+const EASY_TURN = 1.6; // turn rate multiplier
+const EASY_MIN_AUTHORITY = 0.45; // can turn even when nearly stopped
+const EASY_BRAKE = 420; // units/s^2 when no key is held
 
 const STEER_RATE = 7; // how fast the wheel follows the input (per second)
 const BRAKE_FACTOR = 1.8; // braking is stronger than accelerating
@@ -38,14 +47,47 @@ function clamp1(v: number): number {
 
 /** InputFrame -> controls: my=-1 (W) is throttle +1, mx is steer, BTN.HANDBRAKE is the handbrake. */
 export function controlsFromInput(input: InputFrame): DriveControls {
-  const t = Number.isFinite(input.my) ? -input.my : 0;
-  const s = Number.isFinite(input.mx) ? input.mx : 0;
-  return { throttle: clamp1(t), steer: clamp1(s), handbrake: (input.b & BTN.HANDBRAKE) !== 0 };
+  const mx = Number.isFinite(input.mx) ? clamp1(input.mx) : 0;
+  const my = Number.isFinite(input.my) ? clamp1(input.my) : 0;
+  return { throttle: clamp1(-my), steer: mx, handbrake: (input.b & BTN.HANDBRAKE) !== 0, dirX: mx, dirY: my };
+}
+
+/** Direction driving: turn toward the held screen direction, drive when roughly facing it, brake when nothing is held. */
+function easyDrive(v: VehicleMotion, c: DriveControls, dt: number): DriveControls {
+  const dx = c.dirX ?? 0;
+  const dy = c.dirY ?? 0;
+  const len = Math.hypot(dx, dy);
+  const fwd = v.vx * Math.cos(v.angle) + v.vy * Math.sin(v.angle);
+  if (len < 0.1) {
+    // nothing held: brake to a stop quickly
+    const r = EASY_BRAKE * dt;
+    const k = Math.abs(fwd) <= r ? 0 : (Math.abs(fwd) - r) / Math.abs(fwd);
+    v.vx *= k;
+    v.vy *= k;
+    return { throttle: 0, steer: 0, handbrake: c.handbrake };
+  }
+  let diff = Math.atan2(dy, dx) - v.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  const spec = VEHICLES[v.kind];
+  // turn the body toward the wanted direction (works at low speed too, never overshoots)
+  const authority = Math.max(EASY_MIN_AUTHORITY, Math.min(1, Math.abs(fwd) / FULL_TURN_SPEED));
+  const maxTurn = spec.turn * EASY_TURN * authority * dt;
+  const turn = Math.max(-maxTurn, Math.min(maxTurn, diff));
+  v.angle += turn;
+  v.steer = clamp1(diff * 1.5);
+  // throttle by how well we face the target; slow down for sharp turns
+  const facing = Math.cos(diff);
+  const want = spec.maxSpeed * EASY_SPEED * Math.max(0, facing);
+  const throttle = Math.abs(diff) > 1.8 ? -0.6 : fwd < want ? Math.max(0.35, facing) : 0;
+  return { throttle, steer: 0, handbrake: c.handbrake };
 }
 
 /** Advance one tick against static obstacles only. Mutates v. impactSpeed = speed lost into a wall this tick. */
 export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number, collider: CityCollider): { impactSpeed: number; hit: Hit | null } {
   const spec = VEHICLES[v.kind];
+  const easy = c.dirX !== undefined || c.dirY !== undefined;
+  if (easy) c = easyDrive(v, c, dt);
   const throttle = clamp1(c.throttle);
 
   // steering wheel follows input smoothly
@@ -71,13 +113,17 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
     fwd = Math.abs(fwd) <= r ? 0 : fwd - Math.sign(fwd) * r;
   }
   fwd -= fwd * spec.drag * dt;
+  if (easy) {
+    const cap = spec.maxSpeed * EASY_SPEED;
+    if (fwd > cap) fwd = cap;
+  }
   if (c.handbrake) {
     const r = HANDBRAKE_DECEL * dt;
     fwd = Math.abs(fwd) <= r ? 0 : fwd - Math.sign(fwd) * r;
   }
 
   // lateral grip (handbrake cuts it -> drift)
-  const grip = spec.grip * (c.handbrake ? HANDBRAKE_GRIP : 1);
+  const grip = spec.grip * (c.handbrake ? HANDBRAKE_GRIP : easy ? 2.2 : 1); // easy: strong grip, no spinning
   lat *= Math.exp(-grip * dt);
   if (Math.abs(lat) < 0.5) lat = 0;
 
@@ -96,7 +142,7 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
   // a little of the forward speed follows the nose immediately (keeps it from feeling icy)
   fx = Math.cos(v.angle);
   fy = Math.sin(v.angle);
-  const follow = c.handbrake ? 0.15 : 0.55;
+  const follow = c.handbrake ? 0.15 : easy ? 0.85 : 0.55;
   const nfwd = v.vx * fx + v.vy * fy;
   const nlat = -v.vx * fy + v.vy * fx;
   const keptLat = nlat * (1 - follow);
@@ -118,8 +164,10 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
       impactSpeed = -vn;
       const tx = v.vx - vn * nx;
       const ty = v.vy - vn * ny;
-      v.vx = tx * WALL_FRICTION - vn * RESTITUTION * nx;
-      v.vy = ty * WALL_FRICTION - vn * RESTITUTION * ny;
+      // easy: a low-speed scrape keeps sliding along the wall instead of sticking
+      const keep = easy && impactSpeed < 80 ? 0.97 : WALL_FRICTION;
+      v.vx = tx * keep - vn * RESTITUTION * nx;
+      v.vy = ty * keep - vn * RESTITUTION * ny;
     }
   }
   if (!Number.isFinite(v.vx) || !Number.isFinite(v.vy)) { v.vx = 0; v.vy = 0; }

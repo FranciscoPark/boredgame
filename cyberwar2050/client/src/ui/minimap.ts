@@ -2,10 +2,13 @@
 import type { CityMap } from '../../../shared/map.ts';
 import { Ground, buildingStage } from '../../../shared/map.ts';
 import type { RenderState } from '../contracts.ts';
+import type { PlayerState } from '../../../shared/types.ts';
 import { PLAYER_COLORS } from '../../../shared/constants.ts';
 import { hex } from './dom.ts';
 
 const PX = 2; // base layer pixels per tile
+const MINI_VIEW = 720; // world units shown across the small minimap (centred on me)
+const initial = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? '?';
 
 const GROUND_COLORS: Record<number, string> = {
   [Ground.ROAD]: '#1a1830',
@@ -23,6 +26,8 @@ export class Minimap {
   readonly base: HTMLCanvasElement = document.createElement('canvas');
   private map: CityMap | null = null;
   dirty = true;
+  /** Player ids drawn on the last draw (marker or edge arrow), per canvas kind; read by tests. */
+  drawn: { small: string[]; big: string[] } = { small: [], big: [] };
 
   setMap(map: CityMap): void {
     this.map = map;
@@ -76,7 +81,11 @@ export class Minimap {
     }
   }
 
-  /** Draw the full map scaled into `cv`. */
+  /**
+   * Draw into `cv`. Small minimap: a zoomed window centred on me (players stay readable), with edge
+   * arrows for players outside it. Big map (M): the whole city with every player's nickname.
+   * Players are drawn last, over a dimmed base, so they stand out from the buildings.
+   */
   draw(cv: HTMLCanvasElement, rs: RenderState, myId: string, t: number, big: boolean, bounty = ''): void {
     const map = this.map;
     const g = cv.getContext('2d');
@@ -85,82 +94,171 @@ export class Minimap {
     const H = cv.height;
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, W, H);
-    g.drawImage(this.base, 0, 0, W, H);
-    const sx = W / map.width;
-    const sy = H / map.height;
-    const u = big ? 1.6 : 1; // marker scale
+    const me = rs.players.find((p) => p.id === myId) ?? null;
+    const vehOf = (vid: number) => rs.vehicles.find((v) => v.id === vid);
+    const posOf = (p: PlayerState) => {
+      const v = p.vehicle ? vehOf(p.vehicle) : undefined;
+      return v ? { x: v.x, y: v.y } : { x: p.x, y: p.y };
+    };
+    // view window in world units
+    let vw = map.width;
+    let vh = map.height;
+    let vx = 0;
+    let vy = 0;
+    if (!big && me) {
+      vw = vh = MINI_VIEW;
+      const c = posOf(me);
+      vx = Math.max(0, Math.min(map.width - vw, c.x - vw / 2));
+      vy = Math.max(0, Math.min(map.height - vh, c.y - vh / 2));
+    }
+    const sx = W / vw;
+    const sy = H / vh;
+    const X = (x: number) => (x - vx) * sx;
+    const Y = (y: number) => (y - vy) * sy;
+    const bs = this.base.width / map.width; // base px per world unit
+    g.globalAlpha = 0.6; // dim the city so players pop
+    g.drawImage(this.base, vx * bs, vy * bs, vw * bs, vh * bs, 0, 0, W, H);
+    g.globalAlpha = 1;
 
     // vehicles
     for (const v of rs.vehicles) {
+      if (v.x < vx || v.y < vy || v.x > vx + vw || v.y > vy + vh) continue;
       g.save();
-      g.translate(v.x * sx, v.y * sy);
+      g.translate(X(v.x), Y(v.y));
       g.rotate(v.angle);
-      g.fillStyle = v.cond === 'wreck' ? '#3a3a40' : v.cond === 'burning' ? (t % 300 < 150 ? '#ff7a1a' : '#ffd23f') : '#d8d8f0';
-      const L = (v.kind === 'truck' ? 6 : v.kind === 'bike' ? 3.5 : 5) * u;
-      g.fillRect(-L / 2, -1.5 * u, L, 3 * u);
+      g.fillStyle = v.cond === 'wreck' ? '#3a3a40' : v.cond === 'burning' ? (t % 300 < 150 ? '#ff7a1a' : '#ffd23f') : '#9a98b8';
+      const L = big ? 6 : 7;
+      g.fillRect(-L / 2, -1.5, L, 3);
       g.restore();
     }
     // hostile robots
     for (const n of rs.npcs) {
-      if (n.mode === 'dead') continue;
-      if (n.kind === 'civ') {
-        if (!big) continue;
-        g.fillStyle = 'rgba(200,200,220,0.5)';
-        g.fillRect(n.x * sx - 1, n.y * sy - 1, 2, 2);
+      if (n.mode === 'dead' || n.kind === 'civ') continue;
+      if (n.x < vx || n.y < vy || n.x > vx + vw || n.y > vy + vh) continue;
+      g.fillStyle = '#ff2a3a';
+      g.fillRect(X(n.x) - 1.5, Y(n.y) - 1.5, 3, 3);
+    }
+
+    // players: others first, me, then the bounty ring on top
+    const font = big ? 'bold 14px Galmuri11, Galmuri9, monospace' : 'bold 10px Galmuri9, Galmuri11, monospace';
+    const order = [...rs.players].sort((a, b) => (a.id === myId ? 1 : 0) - (b.id === myId ? 1 : 0));
+    let bountyAt: { x: number; y: number } | null = null;
+    const drawnIds: string[] = [];
+    this.drawn[big ? 'big' : 'small'] = drawnIds;
+    for (const p of order) {
+      const col = hex(PLAYER_COLORS[p.color % PLAYER_COLORS.length]);
+      const isMe = p.id === myId;
+      const w = posOf(p);
+      let x = X(w.x);
+      let y = Y(w.y);
+      const R = big ? 11 : 7;
+      const off = x < 0 || y < 0 || x > W || y > H;
+      drawnIds.push(p.id);
+      if (off) {
+        // edge arrow in the player's colour with their initial
+        const cx = W / 2;
+        const cy = H / 2;
+        const a = Math.atan2(y - cy, x - cx);
+        const k = Math.min((cx - 9) / Math.abs(Math.cos(a) || 1e-6), (cy - 9) / Math.abs(Math.sin(a) || 1e-6));
+        x = cx + Math.cos(a) * k;
+        y = cy + Math.sin(a) * k;
+        g.save();
+        g.translate(x, y);
+        g.rotate(a);
+        g.beginPath();
+        g.moveTo(8, 0);
+        g.lineTo(-5, 6);
+        g.lineTo(-5, -6);
+        g.closePath();
+        g.fillStyle = p.life === 'dead' ? '#777' : col;
+        g.fill();
+        g.strokeStyle = '#000';
+        g.lineWidth = 1.5;
+        g.stroke();
+        g.restore();
+        this.label(g, initial(p.name), x - Math.cos(a) * 10, y - Math.sin(a) * 10, col, '8px Galmuri9, monospace');
+        if (p.id === bounty) bountyAt = { x, y };
         continue;
       }
-      g.fillStyle = n.kind === 'enforcer' ? '#ff2a3a' : '#ff5a6a';
-      const r = (n.kind === 'enforcer' ? 2.4 : 1.8) * u;
-      g.beginPath();
-      g.arc(n.x * sx, n.y * sy, r, 0, Math.PI * 2);
-      g.fill();
-    }
-    // players as arrows
-    for (const p of rs.players) {
-      const me = p.id === myId;
-      const x = p.x * sx;
-      const y = p.y * sy;
-      const col = hex(PLAYER_COLORS[p.color % PLAYER_COLORS.length]);
-      if (me) {
+      if (isMe) {
+        // me: big white-outlined arrow along my facing + pulsing ring
         const pulse = (t % 1200) / 1200;
-        g.strokeStyle = `rgba(255,255,255,${0.7 * (1 - pulse)})`;
-        g.lineWidth = 1;
-        g.beginPath();
-        g.arc(x, y, (4 + pulse * 9) * u, 0, Math.PI * 2);
-        g.stroke();
-      }
-      if (p.id === bounty && p.life !== 'dead') {
-        // bounty holder: pulsing red target everyone can find
-        const pulse = (t % 900) / 900;
-        g.strokeStyle = `rgba(255,59,78,${1 - pulse * 0.6})`;
+        g.strokeStyle = `rgba(255,255,255,${0.8 * (1 - pulse)})`;
         g.lineWidth = 1.5;
         g.beginPath();
-        g.arc(x, y, (5 + pulse * 5) * u, 0, Math.PI * 2);
+        g.arc(x, y, R + 2 + pulse * 10, 0, Math.PI * 2);
         g.stroke();
-        g.fillStyle = '#ff3b4e';
-        g.fillRect(x - 0.5 * u, y - 9 * u, 1 * u, 3 * u);
+        g.save();
+        g.translate(x, y);
+        g.rotate(p.aim);
+        const S = R + 3;
+        g.beginPath();
+        g.moveTo(S, 0);
+        g.lineTo(-S * 0.75, S * 0.7);
+        g.lineTo(-S * 0.35, 0);
+        g.lineTo(-S * 0.75, -S * 0.7);
+        g.closePath();
+        g.fillStyle = p.life === 'dead' ? '#777' : col;
+        g.fill();
+        g.strokeStyle = '#fff';
+        g.lineWidth = 2;
+        g.stroke();
+        g.restore();
+      } else if (p.life === 'dead') {
+        // dead: grey X
+        g.strokeStyle = '#000';
+        g.lineWidth = 4;
+        g.beginPath();
+        g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4);
+        g.stroke();
+        g.strokeStyle = '#9a9aa8';
+        g.lineWidth = 2;
+        g.stroke();
+      } else if (p.vehicle) {
+        // in a vehicle: rounded square
+        g.fillStyle = col;
+        g.strokeStyle = '#000';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.roundRect(x - R, y - R * 0.75, R * 2, R * 1.5, 2);
+        g.fill();
+        g.stroke();
+        this.label(g, initial(p.name), x, y + 0.5, '#000', font, false);
+      } else {
+        // on foot: coloured disc with the initial; downed blinks red
+        const downed = p.life === 'downed';
+        g.beginPath();
+        g.arc(x, y, R, 0, Math.PI * 2);
+        g.fillStyle = downed && t % 600 < 300 ? '#ff3b4e' : col;
+        g.fill();
+        g.strokeStyle = downed ? '#fff' : '#000';
+        g.lineWidth = 1.5;
+        g.stroke();
+        this.label(g, downed ? '+' : initial(p.name), x, y + 0.5, '#000', font, false);
       }
-      if (p.life === 'dead') {
-        g.fillStyle = 'rgba(160,160,170,0.7)';
-        g.fillRect(x - 1.5, y - 1.5, 3, 3);
-        continue;
-      }
-      g.save();
-      g.translate(x, y);
-      g.rotate(p.aim);
-      const s = (me ? 4.5 : 3.6) * u;
-      g.beginPath();
-      g.moveTo(s, 0);
-      g.lineTo(-s * 0.8, s * 0.7);
-      g.lineTo(-s * 0.4, 0);
-      g.lineTo(-s * 0.8, -s * 0.7);
-      g.closePath();
-      g.fillStyle = p.life === 'downed' && t % 500 < 250 ? '#ff3b4e' : col;
-      g.fill();
-      g.strokeStyle = me ? '#ffffff' : 'rgba(0,0,0,0.8)';
-      g.lineWidth = me ? 1.2 : 1;
-      g.stroke();
-      g.restore();
+      if (big) this.label(g, p.name + (p.life === 'downed' ? ' (다운)' : p.life === 'dead' ? ' (사망)' : p.vehicle ? ' (차량)' : ''), x, y - R - 10, isMe ? '#fff' : col, 'bold 14px Galmuri11, Galmuri9, monospace');
+      if (p.id === bounty && p.life !== 'dead') bountyAt = { x, y };
     }
+    if (bountyAt) {
+      const pulse = (t % 900) / 900;
+      g.strokeStyle = `rgba(255,59,78,${1 - pulse * 0.6})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(bountyAt.x, bountyAt.y, 9 + pulse * 6, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+
+  private label(g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, font: string, shadow = true): void {
+    g.font = font;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    if (shadow) {
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(0,0,0,0.9)';
+      g.strokeText(text, x, y);
+    }
+    g.fillStyle = color;
+    g.fillText(text, x, y);
   }
 }

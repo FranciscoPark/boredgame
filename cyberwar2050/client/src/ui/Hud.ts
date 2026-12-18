@@ -28,13 +28,14 @@ const HELP_KEY = 'cw2050.helpSeen';
 const VEHICLE_KO = { coupe: '쿠페', truck: '트럭', bike: '바이크' } as const;
 
 const CONTROLS: [string, string][] = [
-  ['W A S D', '이동 (보는 방향 = 이동 방향)'],
-  ['J', '공격 / 사용 — 자동 조준 (꾹 누르기)'],
-  ['K', '수류탄'],
-  ['L', '빠른 근접 베기'],
+  ['← ↑ ↓ →', '이동 (보는 방향 = 이동 방향) · W A S D도 됨'],
+  ['Z', '공격 / 사용 — 자동 조준 (꾹 누르기) · J도 됨'],
+  ['X', '수류탄 · K도 됨'],
+  ['C', '빠른 근접 베기 · L도 됨'],
   ['Q · 1 2 3', '무기: 블래스터 · 블레이드 · 나노 치유 빔'],
   ['Shift', '달리기'],
   ['Space', '회피 구르기 · 차에서는 드리프트'],
+  ['차 운전', '방향키(또는 WASD)를 누른 쪽으로 차가 돌아서 달린다 · 떼면 멈춘다'],
   ['E', '차량 탑승 / 하차 · 길게: 쓰러진 친구 구조'],
   ['R', '재장전'],
   ['H', '경적'],
@@ -45,7 +46,7 @@ const CONTROLS: [string, string][] = [
   ['/ · F1', '조작법'],
   ['Esc', '메뉴 (↑↓ 이동 · Enter 선택) — 조준 설정, 초대 링크, 맵 초기화'],
   ['Enter', '튜토리얼 건너뛰기'],
-  ['마우스 (선택)', '좌클릭 공격 · 우클릭 수류탄 · 조준은 Esc 메뉴에서 마우스로 바꿀 수 있다'],
+  ['마우스 (선택)', '좌클릭 = Z · 우클릭 = X · 조준은 Esc 메뉴에서 마우스로 바꿀 수 있다'],
 ];
 
 export const createHud: CreateHud = ({ net, root, sfx }) => {
@@ -165,6 +166,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
   // ------------------------------------------------------------ state
   const minimap = new Minimap();
   minimap.setMap(net.map);
+  (window as unknown as { __cwMap?: Minimap }).__cwMap = minimap;
   let myId = net.myId;
   let lastRs: RenderState | null = null;
   let feedItems: { el: HTMLElement; t: number }[] = [];

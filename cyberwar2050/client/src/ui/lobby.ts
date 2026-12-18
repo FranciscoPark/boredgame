@@ -55,9 +55,10 @@ export const createLobby: CreateLobby = (root) => {
     'lb-controls',
     main,
     [
-      ['WASD', '이동'],
-      ['J', '공격 (자동 조준)'],
-      ['K', '수류탄'],
+      ['← ↑ ↓ →', '이동'],
+      ['Z', '공격 (자동 조준)'],
+      ['X', '수류탄'],
+      ['C', '근접'],
       ['Q', '무기'],
       ['Shift', '달리기'],
       ['Space', '구르기'],

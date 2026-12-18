@@ -31,20 +31,20 @@ const kc = (k: string) => `<span class="kcap">${k}</span>`;
 /** Key label for the active aiming mode. */
 const K = {
   // keyboard first; the mouse button is shown only as "also works" while mouse aiming is on
-  fire: (m: AimMode) => (m === 'keyboard' ? kc('J') : `${kc('J')}/${kc('좌클릭')}`),
-  grenade: (m: AimMode) => (m === 'keyboard' ? kc('K') : `${kc('K')}/${kc('우클릭')}`),
-  melee: (_m: AimMode) => kc('L'),
+  fire: (m: AimMode) => (m === 'keyboard' ? kc('Z') : `${kc('Z')}/${kc('좌클릭')}`),
+  grenade: (m: AimMode) => (m === 'keyboard' ? kc('X') : `${kc('X')}/${kc('우클릭')}`),
+  melee: (_m: AimMode) => kc('C'),
 };
 
 const STEPS: Step[] = [
-  { id: 'move', text: () => `${kc('W')}${kc('A')}${kc('S')}${kc('D')} 이동 · ${kc('Shift')} 달리기 · ${kc('Space')} 구르기` },
+  { id: 'move', text: () => `${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 이동 (WASD도 됨) · ${kc('Shift')} 달리기 · ${kc('Space')} 구르기` },
   {
     id: 'attack',
     text: (m) => (m === 'keyboard' ? `${K.fire(m)} 꾹 눌러 공격! 가까운 적을 자동으로 조준한다` : `${K.fire(m)} 사격! 마우스로 조준한다`),
   },
   { id: 'weapon', text: () => `${kc('Q')} 또는 ${kc('1')}${kc('2')}${kc('3')} 무기 교체 · 3번 나노빔은 친구 치료` },
   { id: 'grenade', text: (m) => `${K.grenade(m)} 수류탄! 빨간 통과 연료 탱크는 터진다` },
-  { id: 'vehicle', text: () => `차 옆에서 ${kc('E')} 탑승 · ${kc('Space')} 드리프트` },
+  { id: 'vehicle', text: () => `차 옆에서 ${kc('E')} 탑승 · 방향키를 누른 쪽으로 차가 달린다 · ${kc('Space')} 드리프트` },
 ];
 
 const TRIES: { id: string; label: string }[] = [
@@ -209,11 +209,11 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
   // ---------------------------------------------------------------- per frame
   const hintFor = (me: PlayerState, rs: RenderState, slot: number, m: AimMode): string => {
     if (me.life === 'dead') return '';
-    if (me.life === 'downed') return `<b class="warn">다운!</b> ${kc('W')}${kc('A')}${kc('S')}${kc('D')} 기어서 숨기 · 친구가 ${kc('E')}를 길게 눌러 살려줄 수 있다`;
+    if (me.life === 'downed') return `<b class="warn">다운!</b> ${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 기어서 숨기 · 친구가 ${kc('E')}를 길게 눌러 살려줄 수 있다`;
     if (me.vehicle) {
       const v = rs.vehicles.find((q) => q.id === me.vehicle);
       const out = v?.cond === 'burning' ? `<b class="warn">불탄다! ${kc('E')} 탈출</b>` : `${kc('E')} 내리기`;
-      if (me.seat === 0) return `${kc('W')}${kc('S')} 가속/후진 ${kc('A')}${kc('D')} 조향 · ${kc('Space')} 드리프트 · ${kc('H')} 경적 · ${out}`;
+      if (me.seat === 0) return `${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 가고 싶은 방향으로 달린다 · 떼면 멈춤 · ${kc('Space')} 드리프트 · ${kc('H')} 경적 · ${out}`;
       return `${K.fire(m)} 사격 · ${K.grenade(m)} 수류탄 · ${out}`;
     }
     const weapon =

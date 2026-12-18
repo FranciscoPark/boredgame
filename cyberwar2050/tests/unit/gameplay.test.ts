@@ -200,7 +200,7 @@ test('vehicle: enter, drive, exit', () => {
   assert.equal(v.seats[0], 'p');
   assert.ok(w.ofType('enter').some((e) => e.pid === 'p' && e.vid === v.id && e.seat === 0));
   const x0 = v.x;
-  w.hold('p', { my: -1 }, ticks(1));
+  w.hold('p', { mx: 1 }, ticks(1)); // direction driving: hold → to drive east
   w.run(1);
   assert.ok(v.x - x0 > 60, `moved ${v.x - x0}`);
   assert.equal(p.x, v.x);
@@ -224,9 +224,9 @@ test('steering turns the car and handbrake makes it skid', () => {
   const p = w.addPlayer('p', o.x - 120, o.y + 20);
   w.input('p', { b: BTN.INTERACT_PRESSED });
   w.step();
-  w.hold('p', { my: -1 }, ticks(0.8));
+  w.hold('p', { mx: 1 }, ticks(0.8));
   w.run(0.8);
-  w.hold('p', { my: -1, mx: 1, b: BTN.HANDBRAKE }, ticks(0.25));
+  w.hold('p', { mx: 1, my: 1, b: BTN.HANDBRAKE }, ticks(0.25)); // hold ↘: the car turns to face it
   let skid = false;
   for (let i = 0; i < ticks(0.25); i++) { w.step(); skid ||= v.skid; }
   assert.ok(v.angle > 0.2, `angle ${v.angle}`);
@@ -267,7 +267,7 @@ test('runover damages a pedestrian, dodging is immune', () => {
   w.input('d', { b: BTN.INTERACT_PRESSED });
   w.step();
   v.vx = 220;
-  w.hold('d', { my: -1 }, ticks(1));
+  w.hold('d', { mx: Math.cos(v.angle), my: Math.sin(v.angle) }, ticks(1)); // drive the way it faces
   w.run(0.8);
   const ro = w.ofType('runover').find((e) => e.target === 'v');
   assert.ok(ro, 'runover event');

@@ -1,6 +1,6 @@
 // Keyboard + mouse -> InputIntent. Edge flags ("pressed this frame") latch until read() consumes them.
 // Keys owned by the HUD (Tab, M, N, Esc, F1, Enter for the walkthrough) are deliberately not used here.
-// Keyboard-only layout: WASD move, J attack/use, K grenade, L quick melee, Space dodge, Shift sprint, E interact.
+// Keyboard-only layout: arrows (or WASD) move, Z attack/use, X grenade, C quick melee (J K L also work), Space dodge, Shift sprint, E interact.
 import type Phaser from 'phaser';
 import type { InputIntent } from './contracts.ts';
 import { getAimSetting, onAimSetting } from './settings.ts';
@@ -30,10 +30,10 @@ function typingInDom(): boolean {
 const GAME_CODES = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyH', 'KeyQ', 'Digit1', 'Digit2', 'Digit3',
-  'KeyJ', 'KeyK', 'KeyL',
+  'KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'KeyX', 'KeyC',
 ]);
 // Keys that mean "I am aiming with the keyboard": attack, grenade, melee on the right hand.
-const KEYBOARD_AIM_CODES = new Set(['KeyJ', 'KeyK', 'KeyL']);
+const KEYBOARD_AIM_CODES = new Set(['KeyZ', 'KeyX', 'KeyC', 'KeyJ', 'KeyK', 'KeyL']);
 
 /**
  * @param anchor world position of the local player (aim origin), or null when not spawned
@@ -82,10 +82,12 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
       case 'KeyF':
         edges.melee = true;
         break;
+      case 'KeyC':
       case 'KeyL':
         edges.melee = true;
         break;
       case 'KeyG':
+      case 'KeyX':
       case 'KeyK':
         edges.grenade = true;
         break;
@@ -190,7 +192,7 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
         mx,
         my,
         aim,
-        fire: (fire || held.has('KeyJ')) && !typing,
+        fire: (fire || held.has('KeyZ') || held.has('KeyJ')) && !typing,
         sprint: !typing && (held.has('ShiftLeft') || held.has('ShiftRight')),
         dodge: edges.dodge,
         handbrake: !typing && held.has('Space'),
