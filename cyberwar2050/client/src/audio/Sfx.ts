@@ -1,0 +1,728 @@
+// Synthesised game sounds. Every sound is built from oscillators + filtered noise at runtime.
+// Spatial: gain falls off over ~500 units from the listener (me, or the camera centre when dead),
+// stereo pan follows the horizontal offset.
+import type { CreateSfx, EventCtx, RenderState, Sfx } from '../contracts.ts';
+import type { GameEvent } from '../../../shared/protocol.ts';
+import { getProp } from '../../../shared/map.ts';
+import { VEHICLES } from '../../../shared/constants.ts';
+import type { VehicleKind } from '../../../shared/types.ts';
+import { engine } from './engine.ts';
+
+const RANGE = 500;
+const BIG_RANGE = 900;
+
+type Wave = OscillatorType;
+
+interface Spot {
+  g: number;
+  pan: number;
+}
+
+export const createSfx: CreateSfx = () => {
+  let lx = 0;
+  let ly = 0;
+  let haveListener = false;
+  const last = new Map<string, number>();
+
+  // persistent loops
+  let engineLoop: { o1: OscillatorNode; o2: OscillatorNode; o3: OscillatorNode; f: BiquadFilterNode; g: GainNode; kind: VehicleKind } | null = null;
+  let skidLoop: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null;
+  let fireLoop: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null;
+  const grenadeZ = new Map<number, number>();
+  let recentBooms: number[] = [];
+
+  const now = () => engine.ctx!.currentTime;
+
+  const throttle = (key: string, ms: number): boolean => {
+    const t = performance.now();
+    const p = last.get(key) ?? -1e9;
+    if (t - p < ms) return false;
+    last.set(key, t);
+    return true;
+  };
+
+  const spot = (x: number, y: number, range = RANGE): Spot | null => {
+    if (!haveListener) return { g: 1, pan: 0 };
+    const dx = x - lx;
+    const dy = y - ly;
+    const d = Math.hypot(dx, dy);
+    if (d > range) return null;
+    const f = 1 - d / range;
+    return { g: 0.08 + 0.92 * f * f, pan: Math.max(-0.85, Math.min(0.85, dx / 320)) };
+  };
+
+  const ME: Spot = { g: 1, pan: 0 };
+
+  // ---------------------------------------------------------------- primitives
+
+  /** Oscillator with a pitch sweep and a percussive envelope. */
+  const tone = (
+    s: Spot,
+    wave: Wave,
+    f0: number,
+    f1: number,
+    dur: number,
+    amp: number,
+    opts: { at?: number; attack?: number; lp?: number; vib?: number; detune?: number; sweep?: 'exp' | 'lin' } = {},
+  ) => {
+    const ctx = engine.ctx!;
+    const t = now() + (opts.at ?? 0) + 0.003;
+    const o = ctx.createOscillator();
+    o.type = wave;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) {
+      if (opts.sweep === 'lin') o.frequency.linearRampToValueAtTime(f1, t + dur);
+      else o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    }
+    if (opts.detune) o.detune.value = opts.detune;
+    const g = ctx.createGain();
+    const att = opts.attack ?? 0.004;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(amp, t + att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let node: AudioNode = o;
+    if (opts.lp) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = opts.lp;
+      node.connect(f);
+      node = f;
+    }
+    if (opts.vib) {
+      const l = ctx.createOscillator();
+      l.frequency.value = opts.vib;
+      const lg = ctx.createGain();
+      lg.gain.value = f0 * 0.04;
+      l.connect(lg).connect(o.frequency);
+      l.start(t);
+      l.stop(t + dur + 0.05);
+    }
+    node.connect(g).connect(engine.out(s.g, s.pan, (opts.at ?? 0) + dur));
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  };
+
+  /** Filtered noise burst with a filter sweep. */
+  const noise = (
+    s: Spot,
+    type: BiquadFilterType,
+    fr0: number,
+    fr1: number,
+    q: number,
+    dur: number,
+    amp: number,
+    opts: { at?: number; attack?: number } = {},
+  ) => {
+    const ctx = engine.ctx!;
+    const t = now() + (opts.at ?? 0) + 0.003;
+    const src = engine.noiseSrc();
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(fr0, t);
+    if (fr1 !== fr0) f.frequency.exponentialRampToValueAtTime(Math.max(20, fr1), t + dur);
+    const g = ctx.createGain();
+    const att = opts.attack ?? 0.003;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(amp, t + att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(engine.out(s.g, s.pan, (opts.at ?? 0) + dur));
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + dur + 0.05);
+  };
+
+  /** Inharmonic metallic clank (struck plate). */
+  const clank = (s: Spot, base: number, amp: number, dur = 0.35, at = 0) => {
+    for (const r of [1, 2.76, 5.4, 8.93]) tone(s, 'square', base * r, base * r * 0.98, dur / Math.sqrt(r), amp / (r * 1.6), { at, lp: 6000 });
+    noise(s, 'highpass', 3000, 3000, 0.7, 0.05, amp * 0.6, { at });
+  };
+
+  // ---------------------------------------------------------------- sounds
+
+  const S = {
+    zap(s: Spot, mine: boolean) {
+      if (!engine.claim(0.15)) return;
+      const p = mine ? 1 : 0.92 + Math.random() * 0.12;
+      tone(s, 'sawtooth', 1500 * p, 180, 0.13, mine ? 0.16 : 0.12, { lp: 5000 });
+      tone(s, 'square', 2900 * p, 600, 0.05, 0.05);
+      noise(s, 'bandpass', 4000, 1500, 2, 0.04, 0.08);
+    },
+    npcBolt(s: Spot) {
+      if (!engine.claim(0.22)) return;
+      tone(s, 'triangle', 720, 140, 0.22, 0.16, { vib: 38 });
+      tone(s, 'square', 360, 90, 0.18, 0.05, { lp: 1600 });
+    },
+    whoosh(s: Spot, pitch = 1) {
+      if (!engine.claim(0.25)) return;
+      const ctx = engine.ctx!;
+      const t = now() + 0.003;
+      const src = engine.noiseSrc();
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = 3;
+      f.frequency.setValueAtTime(400 * pitch, t);
+      f.frequency.exponentialRampToValueAtTime(2600 * pitch, t + 0.09);
+      f.frequency.exponentialRampToValueAtTime(700 * pitch, t + 0.22);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.32, t + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+      src.connect(f).connect(g).connect(engine.out(s.g, s.pan, 0.25));
+      src.start(t, Math.random());
+      src.stop(t + 0.26);
+    },
+    thunk(s: Spot, heavy: boolean) {
+      if (!engine.claim(0.18)) return;
+      tone(s, 'sine', heavy ? 190 : 230, 45, heavy ? 0.2 : 0.12, heavy ? 0.35 : 0.22);
+      noise(s, 'lowpass', 2400, 400, 1, 0.06, heavy ? 0.25 : 0.14);
+    },
+    metalHit(s: Spot) {
+      if (!engine.claim(0.25)) return;
+      clank(s, 820 + Math.random() * 300, 0.12, 0.25);
+    },
+    concrete(s: Spot) {
+      if (!engine.claim(0.12)) return;
+      noise(s, 'bandpass', 900, 300, 1.2, 0.1, 0.22);
+      tone(s, 'sine', 120, 60, 0.08, 0.12);
+    },
+    hurt() {
+      if (!engine.claim(0.3, 1)) return;
+      tone(ME, 'sine', 140, 50, 0.25, 0.4);
+      noise(ME, 'lowpass', 1200, 200, 1, 0.15, 0.25);
+      tone(ME, 'square', 90, 60, 0.12, 0.06, { lp: 600 });
+    },
+    hitmarker() {
+      if (!engine.claim(0.06, 1)) return;
+      tone(ME, 'square', 2200, 2400, 0.045, 0.05);
+      tone(ME, 'sine', 3300, 3300, 0.04, 0.05, { at: 0.012 });
+    },
+    explosion(s: Spot, r: number) {
+      if (!engine.claim(1.6, 2)) return;
+      const k = Math.max(0.6, Math.min(1.8, r / 56));
+      const tn = performance.now();
+      recentBooms = recentBooms.filter((x) => tn - x < 600);
+      recentBooms.push(tn);
+      const pile = Math.max(0.45, 1 / Math.sqrt(recentBooms.length)); // chains: keep the mix sane
+      const a = pile * Math.min(1.2, 0.75 + 0.25 * k);
+      // initial crack
+      noise(s, 'highpass', 1800, 900, 0.7, 0.08, 0.5 * a);
+      // body: wide noise burst falling through a lowpass
+      noise(s, 'lowpass', 5200, 140, 0.9, 1.0 * k, 0.9 * a, { attack: 0.006 });
+      // sub thump
+      tone(s, 'sine', 120, 28, 0.55 * k, 1.0 * a, { attack: 0.006 });
+      tone(s, 'triangle', 70, 30, 0.4 * k, 0.4 * a);
+      // crackle tail: scattered short pops
+      const pops = Math.round(6 + 6 * k);
+      for (let i = 0; i < pops; i++) {
+        const at = 0.12 + Math.random() * 0.9 * k;
+        noise(s, 'bandpass', 1500 + Math.random() * 3000, 1200, 2, 0.02 + Math.random() * 0.03, 0.14 * a * Math.random(), { at });
+      }
+      if (s.g > 0.6) engine.bed?.duck(0.6, 1.8);
+    },
+    grenadeThrow(s: Spot) {
+      S.whoosh(s, 0.7);
+      if (engine.claim(0.05)) tone(s, 'square', 1200, 900, 0.04, 0.04);
+    },
+    bounce(s: Spot) {
+      if (!engine.claim(0.15)) return;
+      clank(s, 1500 + Math.random() * 400, 0.07, 0.15);
+    },
+    crash(s: Spot, speed: number) {
+      if (!engine.claim(0.9, 1)) return;
+      const k = Math.max(0.3, Math.min(1.4, speed / 180));
+      noise(s, 'lowpass', 3000, 200, 0.8, 0.45 * k + 0.1, 0.7 * k);
+      tone(s, 'sine', 110, 40, 0.3, 0.6 * k);
+      clank(s, 300 + Math.random() * 120, 0.2 * k, 0.6);
+      clank(s, 700 + Math.random() * 200, 0.1 * k, 0.4, 0.05);
+      // tinkle of glass
+      for (let i = 0; i < 5; i++) tone(s, 'sine', 3000 + Math.random() * 3000, 2800, 0.08, 0.03 * k, { at: 0.05 + Math.random() * 0.3 });
+    },
+    horn(s: Spot) {
+      if (!engine.claim(0.4)) return;
+      tone(s, 'square', 415, 410, 0.42, 0.11, { attack: 0.02, lp: 2200 });
+      tone(s, 'square', 523, 518, 0.42, 0.09, { attack: 0.02, lp: 2200 });
+      tone(s, 'sawtooth', 207, 205, 0.42, 0.05, { attack: 0.02, lp: 1200 });
+    },
+    heal(s: Spot) {
+      if (!engine.claim(0.3)) return;
+      const base = 1320 + Math.random() * 200;
+      tone(s, 'sine', base, base * 1.5, 0.25, 0.04, { attack: 0.03, vib: 9 });
+      tone(s, 'triangle', base * 2, base * 2, 0.15, 0.02, { at: 0.06 });
+    },
+    revive(s: Spot) {
+      if (!engine.claim(0.9, 1)) return;
+      [72, 76, 79, 84, 88].forEach((m, i) => {
+        const f = 440 * Math.pow(2, (m - 69) / 12);
+        tone(s, 'triangle', f, f, 0.5, 0.12, { at: i * 0.07 });
+        tone(s, 'sine', f * 2, f * 2, 0.3, 0.04, { at: i * 0.07 + 0.01 });
+      });
+    },
+    shield(s: Spot) {
+      if (!engine.claim(0.2)) return;
+      tone(s, 'sine', 1500, 1700, 0.18, 0.1, { vib: 30 });
+      tone(s, 'sine', 2250, 2500, 0.12, 0.05);
+    },
+    downAlarm(s: Spot, me: boolean) {
+      if (!engine.claim(0.9, 2)) return;
+      const a = me ? 0.14 : 0.08;
+      for (let i = 0; i < 3; i++) {
+        tone(s, 'square', 880, 880, 0.12, a, { at: i * 0.24, lp: 3000 });
+        tone(s, 'square', 587, 587, 0.12, a, { at: i * 0.24 + 0.12, lp: 3000 });
+      }
+      if (me) tone(ME, 'sine', 180, 40, 0.8, 0.4);
+    },
+    killStinger() {
+      if (!engine.claim(0.7, 2)) return;
+      [57, 64, 69, 76].forEach((m, i) => {
+        const f = 440 * Math.pow(2, (m - 69) / 12);
+        tone(ME, 'sawtooth', f, f, 0.5, 0.06, { at: i * 0.045, lp: 3200 });
+      });
+      tone(ME, 'square', 1760, 1760, 0.18, 0.035, { at: 0.18 });
+      noise(ME, 'highpass', 6000, 6000, 0.7, 0.2, 0.05);
+    },
+    death() {
+      if (!engine.claim(1.4, 2)) return;
+      tone(ME, 'sawtooth', 330, 55, 1.2, 0.12, { lp: 1200 });
+      tone(ME, 'sawtooth', 333, 56, 1.2, 0.1, { lp: 1200, detune: 12 });
+      tone(ME, 'sine', 90, 30, 1, 0.4);
+    },
+    smallKill(s: Spot) {
+      if (!engine.claim(0.3)) return;
+      tone(s, 'square', 660, 330, 0.18, 0.05, { lp: 2500 });
+    },
+    robotBreak(s: Spot, big: boolean) {
+      if (!engine.claim(0.6)) return;
+      tone(s, 'sawtooth', big ? 600 : 900, 60, 0.45, 0.12, { lp: 2400 });
+      noise(s, 'bandpass', 2500, 600, 1.5, 0.3, 0.2);
+      clank(s, big ? 260 : 520, 0.12, 0.4, 0.03);
+      for (let i = 0; i < 4; i++) noise(s, 'highpass', 5000, 5000, 1, 0.02, 0.1, { at: 0.05 + Math.random() * 0.3 });
+    },
+    respawn(s: Spot) {
+      if (!engine.claim(0.8, 1)) return;
+      tone(s, 'sine', 180, 1400, 0.6, 0.12, { attack: 0.05 });
+      tone(s, 'triangle', 360, 2800, 0.6, 0.05, { attack: 0.05 });
+      noise(s, 'bandpass', 300, 5000, 4, 0.6, 0.08, { attack: 0.2 });
+    },
+    door(s: Spot, open: boolean) {
+      if (!engine.claim(0.15)) return;
+      tone(s, 'square', open ? 160 : 130, 70, 0.08, 0.1, { lp: 800 });
+      noise(s, 'lowpass', 1500, 300, 1, 0.06, 0.12);
+    },
+    glass(s: Spot) {
+      if (!engine.claim(0.6)) return;
+      noise(s, 'highpass', 4000, 6000, 0.8, 0.25, 0.35);
+      for (let i = 0; i < 9; i++) {
+        const f = 2500 + Math.random() * 5000;
+        tone(s, 'sine', f, f * 0.97, 0.06 + Math.random() * 0.12, 0.05, { at: Math.random() * 0.35 });
+      }
+    },
+    metalBreak(s: Spot) {
+      if (!engine.claim(0.6)) return;
+      clank(s, 240 + Math.random() * 80, 0.22, 0.6);
+      clank(s, 610 + Math.random() * 120, 0.12, 0.4, 0.07);
+      noise(s, 'lowpass', 2000, 300, 1, 0.2, 0.25);
+    },
+    woodBreak(s: Spot) {
+      if (!engine.claim(0.4)) return;
+      noise(s, 'bandpass', 1200, 500, 1.5, 0.18, 0.4);
+      for (let i = 0; i < 4; i++) noise(s, 'bandpass', 800 + Math.random() * 1500, 600, 3, 0.03, 0.2, { at: Math.random() * 0.15 });
+      tone(s, 'sine', 160, 80, 0.1, 0.15);
+    },
+    electric(s: Spot) {
+      if (!engine.claim(0.5)) return;
+      tone(s, 'sawtooth', 120, 120, 0.4, 0.12, { vib: 50, lp: 3000 });
+      for (let i = 0; i < 6; i++) noise(s, 'highpass', 3000, 3000, 1, 0.025, 0.2, { at: Math.random() * 0.35 });
+    },
+    water(s: Spot) {
+      if (!engine.claim(1.5)) return;
+      noise(s, 'bandpass', 2500, 1800, 0.6, 1.4, 0.12, { attack: 0.05 });
+    },
+    rumble(s: Spot, big: boolean) {
+      if (!engine.claim(big ? 3 : 1, 2)) return;
+      const d = big ? 2.8 : 1;
+      noise(s, 'lowpass', big ? 700 : 500, 60, 0.7, d, big ? 0.9 : 0.4, { attack: 0.08 });
+      tone(s, 'sine', 55, 28, d, big ? 0.6 : 0.25, { attack: 0.1 });
+      for (let i = 0; i < (big ? 14 : 4); i++) {
+        noise(s, 'bandpass', 600 + Math.random() * 1600, 400, 2, 0.05 + Math.random() * 0.1, 0.18, { at: Math.random() * d * 0.8 });
+      }
+      if (big) engine.bed?.duck(0.8, 3.5);
+    },
+    ignite(s: Spot) {
+      if (!engine.claim(0.6)) return;
+      noise(s, 'lowpass', 300, 3000, 1, 0.55, 0.35, { attack: 0.2 });
+      tone(s, 'sine', 70, 50, 0.5, 0.2, { attack: 0.2 });
+    },
+    joinBlip() {
+      if (!engine.claim(0.2)) return;
+      tone(ME, 'square', 880, 880, 0.06, 0.04, { lp: 3000 });
+      tone(ME, 'square', 1320, 1320, 0.08, 0.04, { at: 0.07, lp: 3000 });
+    },
+    leaveBlip() {
+      if (!engine.claim(0.2)) return;
+      tone(ME, 'square', 1320, 1320, 0.06, 0.04, { lp: 3000 });
+      tone(ME, 'square', 660, 660, 0.08, 0.04, { at: 0.07, lp: 3000 });
+    },
+    resetSweep() {
+      if (!engine.claim(1.5, 2)) return;
+      tone(ME, 'sawtooth', 60, 900, 1.2, 0.1, { lp: 3000, sweep: 'exp' });
+      noise(ME, 'bandpass', 200, 6000, 2, 1.2, 0.15, { attack: 0.5 });
+      tone(ME, 'triangle', 880, 880, 0.6, 0.08, { at: 1.1 });
+    },
+  };
+
+  // ---------------------------------------------------------------- loops
+
+  const startEngine = (kind: VehicleKind) => {
+    const ctx = engine.ctx!;
+    const t = now();
+    const o1 = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    const o3 = ctx.createOscillator();
+    o1.type = 'sawtooth';
+    o2.type = 'square';
+    o3.type = 'sine';
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.Q.value = 4;
+    f.frequency.value = 400;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.12, t + 0.3);
+    const o2g = ctx.createGain();
+    o2g.gain.value = 0.5;
+    o1.connect(f);
+    o2.connect(o2g).connect(f);
+    o3.connect(g);
+    f.connect(g).connect(engine.sfx);
+    for (const o of [o1, o2, o3]) o.start(t);
+    engineLoop = { o1, o2, o3, f, g, kind };
+  };
+
+  const stopEngine = () => {
+    if (!engineLoop || !engine.ctx) return;
+    const { o1, o2, o3, g } = engineLoop;
+    const t = now();
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(0, t, 0.08);
+    for (const o of [o1, o2, o3]) o.stop(t + 0.5);
+    setTimeout(() => g.disconnect(), 700);
+    engineLoop = null;
+  };
+
+  const noiseLoop = (type: BiquadFilterType, freq: number, q: number) => {
+    const ctx = engine.ctx!;
+    const src = engine.noiseSrc();
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    src.connect(f).connect(g).connect(engine.sfx);
+    src.start();
+    return { src, f, g };
+  };
+
+  // ---------------------------------------------------------------- api
+
+  const onEvent = (ev: GameEvent, ctx: EventCtx) => {
+    if (!engine.ready) return;
+    const me = ctx.myId;
+    switch (ev.t) {
+      case 'shot': {
+        if (ev.by === me) return;
+        const s = spot(ev.x, ev.y);
+        if (!s) return;
+        if (ev.weapon === 'npcBolt') {
+          if (throttle('npcBolt', 40)) S.npcBolt(s);
+        } else if (throttle('zap', 30)) S.zap(s, false);
+        return;
+      }
+      case 'swing': {
+        if (ev.by === me) return;
+        const s = spot(ev.x, ev.y);
+        if (s) S.whoosh(s, typeof ev.by === 'number' ? 0.6 : 1);
+        return;
+      }
+      case 'throw': {
+        if (ev.by === me) {
+          S.grenadeThrow(ME);
+          return;
+        }
+        const s = spot(ev.x, ev.y);
+        if (s) S.grenadeThrow(s);
+        return;
+      }
+      case 'hit': {
+        if (ev.by === me && ev.by !== '' && ev.kind !== 'building' && ev.kind !== 'prop' && throttle('hitmarker', 50)) S.hitmarker();
+        if (ev.target === me && ev.kind === 'player') {
+          if (throttle('hurt', 90)) S.hurt();
+          return;
+        }
+        const s = spot(ev.x, ev.y);
+        if (!s || !throttle('hit:' + ev.kind, 35)) return;
+        const heavy = ev.cause === 'blade' || ev.dmg >= 25;
+        if (ev.kind === 'player') S.thunk(s, heavy);
+        else if (ev.kind === 'npc') {
+          S.metalHit(s);
+          if (heavy) S.thunk(s, true);
+        } else if (ev.kind === 'vehicle') S.metalHit(s);
+        else if (ev.kind === 'building') S.concrete(s);
+        else {
+          const prop = typeof ev.target === 'number' ? getProp(ctx.map, ev.target) : undefined;
+          if (prop && (prop.kind === 'tree' || prop.kind === 'bench' || prop.kind === 'crate')) S.woodBreak({ g: s.g * 0.4, pan: s.pan });
+          else S.metalHit(s);
+        }
+        return;
+      }
+      case 'heal': {
+        if (!throttle('heal', 260)) return;
+        const s = ev.by === me || ev.target === me ? ME : spot(ev.x, ev.y);
+        if (s) S.heal(ev.by === me || ev.target === me ? { g: 0.7, pan: 0 } : s);
+        return;
+      }
+      case 'blocked': {
+        const s = ev.target === me ? ME : spot(ev.x, ev.y);
+        if (s && throttle('shield', 80)) S.shield(s);
+        return;
+      }
+      case 'down': {
+        const mine = ev.victim === me;
+        const s = mine ? ME : spot(ev.x, ev.y, 700);
+        if (s) S.downAlarm(s, mine);
+        return;
+      }
+      case 'kill': {
+        if (ev.victim === me) S.death();
+        else if (ev.by === me) S.killStinger();
+        else {
+          const s = spot(ev.x, ev.y);
+          if (s) S.smallKill(s);
+        }
+        return;
+      }
+      case 'npcKill': {
+        const s = spot(ev.x, ev.y);
+        if (s) S.robotBreak(s, ev.kind === 'enforcer');
+        if (ev.by === me && throttle('npcStinger', 120)) S.smallKill(ME);
+        return;
+      }
+      case 'revive': {
+        const s = ev.by === me || ev.target === me ? ME : spot(ev.x, ev.y);
+        if (s) S.revive(s);
+        return;
+      }
+      case 'respawn': {
+        const s = ev.id === me ? ME : spot(ev.x, ev.y);
+        if (s) S.respawn(s);
+        return;
+      }
+      case 'enter':
+      case 'exit': {
+        const p = ctx.posOf(ev.vid);
+        const s = ev.pid === me ? ME : p ? spot(p.x, p.y, 250) : null;
+        if (s) S.door(s, ev.t === 'enter');
+        return;
+      }
+      case 'crash': {
+        const mine = ctx.rs.me?.vehicle === ev.vid;
+        const s = mine ? ME : spot(ev.x, ev.y);
+        if (s && throttle('crash:' + ev.vid, 150)) S.crash(s, ev.speed);
+        return;
+      }
+      case 'runover': {
+        const s = spot(ev.x, ev.y);
+        if (s) {
+          S.thunk(s, true);
+          if (typeof ev.target === 'number') S.metalHit(s);
+        }
+        return;
+      }
+      case 'horn': {
+        const s = spot(ev.x, ev.y, 700);
+        if (s && throttle('horn:' + ev.vid, 300)) S.horn(s);
+        return;
+      }
+      case 'vehicleBurning': {
+        const s = spot(ev.x, ev.y);
+        if (s) S.ignite(s);
+        return;
+      }
+      case 'vehicleDestroyed': {
+        const s = spot(ev.x, ev.y, BIG_RANGE);
+        if (s) S.metalBreak({ g: s.g * 0.8, pan: s.pan });
+        return;
+      }
+      case 'explosion': {
+        const s = spot(ev.x, ev.y, BIG_RANGE);
+        if (s && throttle('boom', 45)) S.explosion(s, ev.r);
+        return;
+      }
+      case 'propDestroyed': {
+        const s = spot(ev.x, ev.y);
+        if (!s) return;
+        const kind = getProp(ctx.map, ev.id)?.kind;
+        switch (kind) {
+          case 'lamp':
+          case 'vending':
+          case 'kiosk':
+            S.glass(s);
+            if (kind !== 'lamp') S.metalBreak({ g: s.g * 0.6, pan: s.pan });
+            else S.electric({ g: s.g * 0.5, pan: s.pan });
+            break;
+          case 'tree':
+          case 'bench':
+          case 'crate':
+            S.woodBreak(s);
+            break;
+          case 'transformer':
+            S.electric(s);
+            S.metalBreak(s);
+            break;
+          case 'hydrant':
+            S.metalBreak(s);
+            S.water(s);
+            break;
+          default:
+            S.metalBreak(s);
+        }
+        return;
+      }
+      case 'buildingStage': {
+        if (ev.stage >= 3) return;
+        const s = spot(ev.x, ev.y, 700);
+        if (s) S.rumble(s, false);
+        return;
+      }
+      case 'buildingDestroyed': {
+        const s = spot(ev.x, ev.y, 1400);
+        if (s) S.rumble(s, true);
+        return;
+      }
+      case 'join':
+        if (ev.id !== me) S.joinBlip();
+        return;
+      case 'leave':
+        S.leaveBlip();
+        return;
+      case 'mapReset':
+        S.resetSweep();
+        return;
+      default:
+        return;
+    }
+  };
+
+  const update = (rs: RenderState, ctx: EventCtx) => {
+    const me = rs.me;
+    if (me && me.life !== 'dead') {
+      lx = me.x;
+      ly = me.y;
+      haveListener = true;
+    } else if (ctx.camera && ctx.camera.worldView.width > 0) {
+      lx = ctx.camera.worldView.centerX;
+      ly = ctx.camera.worldView.centerY;
+      haveListener = true;
+    }
+    if (!engine.ctx) return;
+    if (!engine.ready) {
+      if (engineLoop) stopEngine();
+      return;
+    }
+    const t = now();
+
+    // my vehicle engine
+    const v = me && me.vehicle ? rs.vehicles.find((q) => q.id === me.vehicle) : undefined;
+    if (v && v.cond !== 'wreck') {
+      if (engineLoop && engineLoop.kind !== v.kind) stopEngine();
+      if (!engineLoop) startEngine(v.kind);
+      const spec = VEHICLES[v.kind];
+      const speed = Math.hypot(v.vx, v.vy);
+      const r = Math.min(1.2, speed / spec.maxSpeed);
+      // fake gearbox: rpm climbs within a gear, then drops
+      const gears = 4;
+      const gpos = r * gears;
+      const inGear = gpos - Math.floor(Math.min(gpos, gears - 0.001));
+      const rpm = 0.25 + 0.75 * (Math.floor(gpos) === 0 ? gpos : 0.35 + 0.65 * inGear);
+      const base = v.kind === 'bike' ? 70 : v.kind === 'truck' ? 34 : 48;
+      const f = base * (1 + rpm * 2.4);
+      const L = engineLoop!;
+      L.o1.frequency.setTargetAtTime(f, t, 0.05);
+      L.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
+      L.o3.frequency.setTargetAtTime(f * 0.25, t, 0.05);
+      L.f.frequency.setTargetAtTime(250 + rpm * 1800 + r * 600, t, 0.06);
+      const burning = v.cond === 'burning';
+      L.g.gain.setTargetAtTime((0.07 + 0.08 * r) * (burning ? 0.7 : 1), t, 0.08);
+    } else if (engineLoop) stopEngine();
+
+    // tyre screech: loudest skidding vehicle nearby
+    let skid = 0;
+    let fire = 0;
+    for (const q of rs.vehicles) {
+      if (q.skid) {
+        const sp = Math.hypot(q.vx, q.vy);
+        if (sp > 40) {
+          const s = me && q.id === me.vehicle ? ME : spot(q.x, q.y, 400);
+          if (s) skid = Math.max(skid, s.g * Math.min(1, sp / 160));
+        }
+      }
+      if (q.cond === 'burning') {
+        const s = spot(q.x, q.y, 300);
+        if (s) fire = Math.max(fire, s.g);
+      }
+    }
+    if (skid > 0.01 && !skidLoop) skidLoop = noiseLoop('bandpass', 1400, 6);
+    if (skidLoop) {
+      skidLoop.g.gain.setTargetAtTime(skid * 0.18, t, 0.04);
+      skidLoop.f.frequency.setTargetAtTime(1200 + Math.random() * 500, t, 0.05);
+    }
+    if (fire > 0.01 && !fireLoop) fireLoop = noiseLoop('lowpass', 900, 0.5);
+    if (fireLoop) fireLoop.g.gain.setTargetAtTime(fire * 0.12 * (0.6 + Math.random() * 0.8), t, 0.03);
+
+    // grenade bounces: z returning to the ground
+    for (const pr of rs.projectiles) {
+      if (pr.kind !== 'grenade') continue;
+      const pz = grenadeZ.get(pr.id);
+      if (pz !== undefined && pz > 1.5 && pr.z <= 1.5) {
+        const s = spot(pr.x, pr.y, 350);
+        if (s) S.bounce(s);
+      }
+      grenadeZ.set(pr.id, pr.z);
+    }
+    if (grenadeZ.size > 24) {
+      const ids = new Set(rs.projectiles.map((p) => p.id));
+      for (const id of grenadeZ.keys()) if (!ids.has(id)) grenadeZ.delete(id);
+    }
+  };
+
+  const sfx: Sfx = {
+    get muted() {
+      return engine.muted;
+    },
+    set muted(m: boolean) {
+      sfx.setMuted(m);
+    },
+    unlock() {
+      engine.unlock();
+    },
+    onEvent,
+    update,
+    localShot() {
+      if (engine.ready) S.zap(ME, true);
+    },
+    localSwing() {
+      if (engine.ready) S.whoosh({ g: 0.9, pan: 0 });
+    },
+    setMuted(m: boolean) {
+      engine.setMuted(m);
+      if (m) {
+        stopEngine();
+        if (skidLoop) skidLoop.g.gain.value = 0;
+        if (fireLoop) fireLoop.g.gain.value = 0;
+      }
+    },
+  };
+  return sfx;
+};
+
+export { uiSound } from './engine.ts';
