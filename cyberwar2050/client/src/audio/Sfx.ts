@@ -769,6 +769,16 @@ export const createSfx: CreateSfx = () => {
       case 'capsuleIncoming':
         S.alarm();
         return;
+      case 'vaultStart': {
+        const s = ev.by === me ? ME : spot(ev.x, ev.y, 600);
+        if (s && throttle('vault' + ev.id, 400)) S.alarm();
+        return;
+      }
+      case 'vaultOpen': {
+        const s = ev.by === me ? ME : spot(ev.x, ev.y, 600);
+        if (s) S.weaponGet(s);
+        return;
+      }
       case 'emote': {
         const s = ev.id === me ? ME : spot(ev.x, ev.y);
         if (s && throttle('emote' + ev.id, 250)) S.emote(s, ev.kind);

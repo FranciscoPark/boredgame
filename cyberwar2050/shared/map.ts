@@ -32,6 +32,7 @@ export interface Building {
   style: number; // 0..5 palette / facade variant
   maxHp: number;
   sign: NeonSign | null;
+  vault?: boolean; // enterable vault building (walls + door + chest instead of a solid block)
 }
 
 export type PropKind =
@@ -353,6 +354,7 @@ export function generateCity(seed: number): CityMap {
     }
   }
 
+  markVaults(buildings, seed);
   return {
     seed,
     cols,
@@ -406,4 +408,74 @@ export function buildingStage(hp: number, maxHp: number): number {
   if (hp <= 0) return 3;
   const f = hp / maxHp;
   return f < 0.33 ? 2 : f < 0.66 ? 1 : 0;
+}
+
+// ---------------- vault buildings ----------------
+// A few big buildings can be entered: perimeter walls with a door on the south side, an inner wall
+// with a gap (two tight rooms), and a vault chest in the back room. Chosen deterministically from the
+// seed so client and server agree; spread across the city.
+
+export const VAULT_COUNT = 5;
+export const VAULT_WALL = 6; // wall thickness
+export const VAULT_DOOR = 20; // door / inner gap width (a player fits, a car does not)
+export const WALL_ID_MIN = 800000; // collider ids of vault wall segments
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function markVaults(buildings: Building[], seed: number): void {
+  const rng = makeRng((seed ^ 0xa11) >>> 0);
+  const cands = buildings.filter((b) => b.w >= 96 && b.h >= 96);
+  const chosen: Building[] = [];
+  while (chosen.length < VAULT_COUNT && cands.length) {
+    // farthest-first spread (random start)
+    let best = chosen.length === 0 ? cands[Math.floor(rng() * cands.length)] : cands[0];
+    if (chosen.length) {
+      let bd = -1;
+      for (const c of cands) {
+        const d = Math.min(...chosen.map((o) => Math.hypot(o.x - c.x, o.y - c.y)));
+        if (d > bd) {
+          bd = d;
+          best = c;
+        }
+      }
+    }
+    chosen.push(best);
+    cands.splice(cands.indexOf(best), 1);
+  }
+  for (const b of chosen) {
+    b.vault = true;
+    b.sign = { text: 'VAULT 금고', color: 0xffd23f, side: 's' };
+  }
+}
+
+export function vaultBuildings(map: CityMap): Building[] {
+  return map.buildings.filter((b) => b.vault);
+}
+
+/** Wall segments of a vault building (absolute world rects). */
+export function vaultWalls(b: Building): Rect[] {
+  const T = VAULT_WALL;
+  const D = VAULT_DOOR;
+  const half = (b.w - D) / 2;
+  const iy = Math.round(b.y + b.h * 0.45); // inner wall
+  const gapX = Math.round(b.x + b.w * 0.3); // inner gap start
+  return [
+    { x: b.x, y: b.y, w: b.w, h: T }, // north
+    { x: b.x, y: b.y, w: T, h: b.h }, // west
+    { x: b.x + b.w - T, y: b.y, w: T, h: b.h }, // east
+    { x: b.x, y: b.y + b.h - T, w: half, h: T }, // south, left of the door
+    { x: b.x + b.w - half, y: b.y + b.h - T, w: half, h: T }, // south, right of the door
+    { x: b.x, y: iy, w: gapX - b.x, h: T }, // inner wall, left of its gap
+    { x: gapX + D, y: iy, w: b.x + b.w - gapX - D, h: T }, // inner wall, right of its gap
+  ];
+}
+
+/** Where the vault chest sits (back room, away from the inner gap). */
+export function vaultChest(b: Building): { x: number; y: number } {
+  return { x: Math.round(b.x + b.w * 0.72), y: Math.round(b.y + b.h * 0.22) };
 }

@@ -16,6 +16,7 @@ import { Atmosphere } from '../render/Atmosphere.ts';
 import { CityView } from '../render/CityView.ts';
 import { EntityViews } from '../render/EntityViews.ts';
 import { PickupViews } from '../render/PickupViews.ts';
+import { VaultViews } from '../render/VaultViews.ts';
 import { EmoteViews } from '../render/EmoteViews.ts';
 
 export interface HookState {
@@ -34,7 +35,7 @@ export interface GameDeps {
   hook: HookState;
 }
 
-const EMPTY_RS: RenderState = { serverTime: 0, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [] };
+const EMPTY_RS: RenderState = { serverTime: 0, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [], vaults: [] };
 const SLOT_WEAPON = ['blaster', 'blaster', 'blade', 'nano'] as const;
 
 /** Wrap a module so one throwing method logs once instead of killing the render loop. */
@@ -69,6 +70,7 @@ export class GameScene extends Phaser.Scene {
   private city!: CityView;
   private views!: EntityViews;
   private pickupViews!: PickupViews;
+  private vaultViews!: VaultViews;
   private emoteViews!: EmoteViews;
   private atmo!: Atmosphere;
   private ctrl!: InputController;
@@ -118,6 +120,7 @@ export class GameScene extends Phaser.Scene {
     this.views = new EntityViews(this, this.city);
     this.views.myId = net.myId;
     this.pickupViews = new PickupViews(this);
+    this.vaultViews = new VaultViews(this);
     this.emoteViews = new EmoteViews(this);
     this.views.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
     this.atmo = new Atmosphere(this);
@@ -357,6 +360,7 @@ export class GameScene extends Phaser.Scene {
     this.fx.clearAll();
     this.views.clear();
     this.pickupViews.clear();
+    this.vaultViews.clear();
     this.emoteViews.clear();
     this.city.build(map, this.net.destr);
     this.hud.setMapReset(map);
@@ -443,6 +447,13 @@ export class GameScene extends Phaser.Scene {
     // 5. views + camera
     this.views.sync(rs, delta, time);
     this.pickupViews.sync(rs.pickups ?? [], time);
+    this.vaultViews.sync(rs.vaults ?? [], rs.players, time);
+    // which vaults have someone inside (their roofs turn half see-through for everyone)
+    this.city.occupiedVaults.clear();
+    for (const b of this.net.map.buildings) {
+      if (!b.vault) continue;
+      if (rs.players.some((p) => p.life !== 'dead' && p.vehicle === 0 && p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h)) this.city.occupiedVaults.add(b.id);
+    }
     this.emoteViews.sync(rs, time);
     this.updateCamera(focus, vel, speedF, delta);
     this.city.update(time, delta, this.cameras.main, focus);

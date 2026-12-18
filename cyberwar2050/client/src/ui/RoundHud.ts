@@ -27,6 +27,7 @@ const REASON: Record<ScoreReason, string> = {
   bountyHold: '현상금 생존',
   finisher: '마무리!',
   capsule: '보급 캡슐',
+  vault: '금고 털기',
   coin: '코인',
 };
 

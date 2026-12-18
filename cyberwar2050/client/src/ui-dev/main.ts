@@ -103,7 +103,7 @@ function startGame() {
   }
   if (state === 'protect') Object.assign(me, { protectT: 2.2, hp: 100 });
 
-  const rs: RenderState = { serverTime: 0, me, players, vehicles, npcs, projectiles: [], pickups: [] };
+  const rs: RenderState = { serverTime: 0, me, players, vehicles, npcs, projectiles: [], pickups: [], vaults: [] };
 
   const net = {
     myId: 'p1',

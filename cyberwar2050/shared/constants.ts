@@ -156,3 +156,15 @@ export const BUILDING_LOOT = {
   coinBase: 10, // coins = base + tiles / 8
   life: 45, // seconds the loot stays
 } as const;
+
+// ---- vault buildings: enterable, a chest with the best loot ----
+export const VAULT = {
+  openTime: 4, // seconds holding E, standing still and defenceless
+  reach: 22, // distance to the chest
+  refill: 120, // seconds until an opened chest is full again
+  rocketAmmo: 8, // contents: RPG-9 with 8 rockets
+  armor: 75, // armour to the maximum
+  dmgUp: 1,
+  speedUp: 1,
+  points: 30,
+} as const;

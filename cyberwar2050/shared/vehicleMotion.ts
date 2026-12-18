@@ -98,7 +98,7 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
     v.vx *= k;
     v.vy *= k;
     v.skid = true;
-    const res = collider.moveCircle(v.x, v.y, spec.radius, v.vx * dt, v.vy * dt);
+    const res = collider.moveCircle(v.x, v.y, spec.radius, v.vx * dt, v.vy * dt, true);
     v.x = res.x;
     v.y = res.y;
     let impactSpeed = 0;
@@ -180,7 +180,7 @@ export function stepVehicleMotion(v: VehicleMotion, c: DriveControls, dt: number
   v.skid = Math.abs(lat) > SKID_LATERAL || (c.handbrake && Math.abs(fwd) > 40);
 
   // move against static world
-  const res = collider.moveCircle(v.x, v.y, spec.radius, v.vx * dt, v.vy * dt);
+  const res = collider.moveCircle(v.x, v.y, spec.radius, v.vx * dt, v.vy * dt, true);
   v.x = res.x;
   v.y = res.y;
   let impactSpeed = 0;

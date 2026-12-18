@@ -9,6 +9,7 @@ import type {
   DisasterKind,
   EmoteKind,
   PickupKind,
+  VaultState,
   PickupState,
   PlayerState,
   ProjectileState,
@@ -95,6 +96,7 @@ export interface SnapshotMsg {
   events: GameEvent[]; // everything that happened since the previous snapshot, in order
   round: RoundInfo;
   pickups: PickupState[];
+  vaults: VaultState[];
 }
 
 export interface ErrorMsg {
@@ -154,6 +156,9 @@ export type GameEvent =
   | { t: 'lastMinute' } // final minute: points doubled
   | { t: 'capsuleIncoming'; x: number; y: number; in: number } // a supply capsule lands here in `in` seconds
   | { t: 'capsuleLanded'; x: number; y: number }
+  | { t: 'vaultStart'; id: number; by: PlayerId; x: number; y: number } // someone started opening a vault chest
+  | { t: 'vaultInterrupt'; id: number; by: PlayerId; x: number; y: number }
+  | { t: 'vaultOpen'; id: number; by: PlayerId; x: number; y: number }
   | { t: 'buildingLoot'; id: number; x: number; y: number; items: { id: EntityId; kind: PickupKind; x: number; y: number }[] } // loot bursting out of a collapsed building
   | { t: 'emote'; id: PlayerId; kind: EmoteKind; x: number; y: number } // started an emote
   | { t: 'emoteEnd'; id: PlayerId } // finished or cancelled (attack, hit)

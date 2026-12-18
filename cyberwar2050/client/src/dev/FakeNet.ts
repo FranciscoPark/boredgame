@@ -163,6 +163,7 @@ export class FakeNet implements NetClient {
       npcs: this.npcs,
       projectiles: this.projs,
       pickups: [],
+      vaults: [],
     };
   }
 

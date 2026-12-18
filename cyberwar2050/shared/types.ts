@@ -53,6 +53,17 @@ export interface PlayerState {
 }
 
 // capsuleDrop = marker of a supply capsule about to land (not collectable); capsule = the landed capsule
+/** A vault chest as clients see it. */
+export interface VaultState {
+  id: number; // the vault building id
+  x: number; // chest position
+  y: number;
+  ready: boolean; // loot inside
+  progress: number; // 0..1 while someone is opening it
+  by: PlayerId | ''; // who is opening it
+  refillIn: number; // seconds until refilled (0 when ready)
+}
+
 export type PickupKind = SpecialWeapon | 'dmg' | 'speed' | 'armor' | 'med' | 'coin' | 'capsule' | 'capsuleDrop';
 
 export interface PickupState {
@@ -86,7 +97,7 @@ export interface RoundInfo {
 }
 
 export type ScoreReason =
-  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold' | 'finisher' | 'coin' | 'capsule';
+  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold' | 'finisher' | 'coin' | 'capsule' | 'vault';
 
 export interface RoundResult {
   id: PlayerId;

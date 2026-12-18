@@ -152,6 +152,20 @@ export class Minimap {
       g.fillStyle = '#ff2a3a';
       g.fillRect(X(n.x) - 1.5, Y(n.y) - 1.5, 3, 3);
     }
+    // vault buildings: a gold box with a V (dim while refilling)
+    for (const vs of rs.vaults ?? []) {
+      if (vs.x < vx || vs.y < vy || vs.x > vx + vw || vs.y > vy + vh) continue;
+      const px = X(vs.x);
+      const py = Y(vs.y);
+      const s = big ? 7 : 5;
+      g.fillStyle = vs.ready ? '#ffd23f' : '#6a5a2a';
+      g.fillRect(px - s, py - s, s * 2, s * 2);
+      g.strokeStyle = '#000';
+      g.lineWidth = 1.5;
+      g.strokeRect(px - s, py - s, s * 2, s * 2);
+      if (big) this.label(g, '금고', px, py - s - 8, '#ffd23f', 'bold 12px Galmuri11, Galmuri9, monospace');
+      else this.label(g, 'V', px, py + 0.5, '#000', 'bold 8px Galmuri9, monospace', false);
+    }
     // orbital strike zone
     const dz = this.disaster;
     if (dz && dz.kind === 'strike' && dz.r > 0) {

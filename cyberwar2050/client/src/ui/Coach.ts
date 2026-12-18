@@ -298,6 +298,13 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
             }
           }
         }
+        // vault chest nearby
+        for (const vs of rs.vaults ?? []) {
+          if (Math.hypot(vs.x - me.x, vs.y - me.y) > 44) continue;
+          if (!vs.ready) want.push({ x: vs.x, y: vs.y - 24, html: `금고가 비었다 · ${vs.refillIn}초 뒤 다시 채워짐`, cls: '' });
+          else if (!vs.by) want.push({ x: vs.x, y: vs.y - 24, html: `${kc('E')} 4초 길게 · 금고 열기 (움직이거나 공격하거나 맞으면 취소)`, cls: 'good' });
+          break;
+        }
         // nearest enterable vehicle
         let best: { x: number; y: number; d: number; driven: boolean } | null = null;
         for (const v of rs.vehicles) {

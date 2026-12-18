@@ -399,7 +399,7 @@ class Client implements NetClient {
     if (Math.abs(this.offY) < 0.01) this.offY = 0;
 
     const renderT = (nowMs + this.clockOffset - INTERP_DELAY_MS) / 1000;
-    const empty: RenderState = { serverTime: renderT, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [] };
+    const empty: RenderState = { serverTime: renderT, me: null, players: [], vehicles: [], npcs: [], projectiles: [], pickups: [], vaults: [] };
     if (!this.snaps.length || !this.latest) return empty;
 
     // bracket snapshots
@@ -500,7 +500,7 @@ class Client implements NetClient {
       }
     }
 
-    return { serverTime: renderT, me, players, vehicles, npcs, projectiles, pickups: this.latest?.pickups ?? [] };
+    return { serverTime: renderT, me, players, vehicles, npcs, projectiles, pickups: this.latest?.pickups ?? [], vaults: this.latest?.vaults ?? [] };
   }
 }
 

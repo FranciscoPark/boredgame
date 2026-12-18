@@ -26,6 +26,7 @@ import { RoundSystem } from './round.ts';
 import * as pickups from './pickups.ts';
 import * as disasters from './disasters.ts';
 import * as emotes from './emotes.ts';
+import * as vaults from './vaults.ts';
 import { ROUND } from './round.ts';
 import type {
   CombatModule,
@@ -179,6 +180,7 @@ export class World implements WorldApi {
     this.safe('vehicles.spawnInitialVehicles', () => vehicles.spawnInitialVehicles(this));
     this.safe('npc.spawnInitialNpcs', () => npc.spawnInitialNpcs(this));
     this.safe('pickups.initPickups', () => pickups.initPickups(this));
+    this.safe('vaults.reset', () => vaults.resetVaults(this));
     this.safe('disasters.reset', () => disasters.resetDisasters(this, ROUND.seconds));
     this.dirty.clear(); // clients get the full list in welcome / mapReset
   }
@@ -374,6 +376,7 @@ export class World implements WorldApi {
 
     this.safe('pickups.updatePickups', () => pickups.updatePickups(this, dt));
     this.safe('emotes.updateEmotes', () => emotes.updateEmotes(this, dt));
+    this.safe('vaults.update', () => vaults.updateVaults(this, dt));
 
     // 9b. round clock, bounty, results, automatic reset request
     this.safe('disasters.update', () => disasters.updateDisasters(this, dt, ROUND.seconds - this.rounds.left, this.rounds.phase === 'play', this.rounds.leader));
@@ -452,6 +455,7 @@ export class World implements WorldApi {
       destr,
       events: this.events,
       round: { ...this.rounds.info(this.round), disaster: disasters.disasterInfo(this) },
+      vaults: vaults.vaultInfo(this),
       pickups: [...this.pickups.values()].map((k) => (k.kind === 'coin' || k.kind === 'capsuleDrop' ? { id: k.id, kind: k.kind, x: k.x, y: k.y, value: k.value } : { id: k.id, kind: k.kind, x: k.x, y: k.y })),
     };
     const json = JSON.stringify(body, roundReplacer);

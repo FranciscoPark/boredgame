@@ -1,7 +1,7 @@
 // The static city: pre-rendered ground, pseudo-3D buildings with damage stages and neon signs,
 // props (intact / destroyed), night lighting (lamp pools, sign spill, fire glow) and ground decals.
 import Phaser from 'phaser';
-import { BUILDING_ID_MIN, PROP_ID_MIN, PROP_SPECS, buildingStage, type Building, type CityMap, type Prop } from '../../../shared/map.ts';
+import { BUILDING_ID_MIN, PROP_ID_MIN, PROP_SPECS, VAULT_DOOR, buildingStage, vaultWalls, type Building, type CityMap, type Prop } from '../../../shared/map.ts';
 import type { Fx } from '../contracts.ts';
 import { RUBBLE_RISE, bloomPad, buildingHeight, drawBuilding, drawRubble, drawSign } from '../art/buildings.ts';
 import { drawGround } from '../art/ground.ts';
@@ -24,6 +24,7 @@ interface BuildingView {
   keys: string[];
   alpha: number;
   flicker: number; // 0 = steady sign, else flicker seed
+  interior: Phaser.GameObjects.Graphics | null; // vault buildings: floor and walls under the roof
 }
 
 interface PropView {
@@ -63,6 +64,8 @@ export class CityView {
   private scorchIdx = 0;
   private cullT = 0;
   private gen = 0;
+  /** Vault building ids with a player inside (set by GameScene every frame). */
+  occupiedVaults = new Set<number>();
   /** Buildings not drawn yet: drawing ~140 building textures at once froze a frame for ~2 s on every
    * map reset, so they are drawn nearest-first within a small time budget per frame. */
   private pending: Building[] = [];
@@ -153,6 +156,7 @@ export class CityView {
   }
 
   private destroyBuildingObjs(v: BuildingView) {
+    v.interior?.destroy();
     v.img.destroy();
     v.bloom?.destroy();
     v.sign?.destroy();
@@ -169,6 +173,7 @@ export class CityView {
     const H = buildingHeight(b);
     const depth = b.y + b.h;
     const v: BuildingView = {
+      interior: b.vault ? this.drawVaultInterior(b) : null,
       b,
       H,
       stage: -1,
@@ -227,6 +232,7 @@ export class CityView {
     v.flames.forEach((f) => f.destroy());
     v.flames = [];
     if (stage >= 3) {
+      v.interior?.setVisible(false); // walls are gone; the chest (VaultViews) stays in the rubble
       const k = `bld_${this.gen}_${b.id}_r`;
       s.textures.addCanvas(k, drawRubble(b));
       v.keys.push(k);
@@ -308,6 +314,25 @@ export class CityView {
     this.props.set(p.id, v);
   }
 
+  /** Floor, walls (neon edged) and the door of a vault building, drawn at ground level under the roof. */
+  private drawVaultInterior(b: Building): Phaser.GameObjects.Graphics {
+    const g = this.scene.add.graphics().setDepth(DEPTH.decal + 3);
+    g.fillStyle(0x15121f, 1);
+    g.fillRect(b.x, b.y, b.w, b.h);
+    g.fillStyle(0x1d1930, 1);
+    for (let y = b.y; y < b.y + b.h; y += 16) for (let x = b.x + ((y / 16) % 2) * 16; x < b.x + b.w; x += 32) g.fillRect(x, y, 16, 16);
+    for (const r of vaultWalls(b)) {
+      g.fillStyle(0x2c2640, 1);
+      g.fillRect(r.x, r.y, r.w, r.h);
+      g.lineStyle(1, 0xffd23f, 0.55);
+      g.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    }
+    // door light
+    g.fillStyle(0xffd23f, 0.35);
+    g.fillRect(b.x + (b.w - VAULT_DOOR) / 2, b.y + b.h - 3, VAULT_DOOR, 3);
+    return g;
+  }
+
   /** A destructible's hp changed. */
   applyDestr(id: number, hp: number) {
     if (!this.map) return;
@@ -377,7 +402,13 @@ export class CityView {
       if (!vis) continue;
       // see-through when the focus stands behind the building
       let target = 1;
-      if (focus && v.stage < 3) {
+      if (b.vault && v.stage < 3) {
+        // vaults: the roof fades for whoever is inside, and is half see-through for everyone while
+        // anybody is inside, so a fight in there reads fairly from outside
+        const inside = focus && focus.x > b.x && focus.x < b.x + b.w && focus.y > b.y && focus.y < b.y + b.h;
+        target = inside ? 0.1 : this.occupiedVaults.has(b.id) ? 0.45 : 1;
+        v.interior?.setVisible(true);
+      } else if (focus && v.stage < 3) {
         const behind = focus.x > b.x - 2 && focus.x < b.x + b.w + 2 && focus.y < b.y + b.h - 2 && focus.y > b.y - v.H - 6;
         if (behind) target = 0.38;
       }

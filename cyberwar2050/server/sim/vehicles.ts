@@ -257,7 +257,7 @@ export function updateVehicles(world: World, dt: number): void {
       // wrecks slide to a stop
       v.vx *= Math.exp(-4 * dt);
       v.vy *= Math.exp(-4 * dt);
-      const r = world.collider.moveCircle(v.x, v.y, VEHICLES[v.kind].radius, v.vx * dt, v.vy * dt);
+      const r = world.collider.moveCircle(v.x, v.y, VEHICLES[v.kind].radius, v.vx * dt, v.vy * dt, true);
       v.x = r.x;
       v.y = r.y;
       continue;
@@ -372,7 +372,7 @@ function collideVehicles(world: World): void {
       b.x += nx * pen * (imb / tot);
       b.y += ny * pen * (imb / tot);
       for (const v of [a, b]) {
-        const r = world.collider.resolveCircle(v.x, v.y, VEHICLES[v.kind].radius);
+        const r = world.collider.resolveCircle(v.x, v.y, VEHICLES[v.kind].radius, true);
         v.x = r.x;
         v.y = r.y;
       }
