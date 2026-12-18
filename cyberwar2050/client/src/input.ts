@@ -1,0 +1,158 @@
+// Keyboard + mouse -> InputIntent. Edge flags ("pressed this frame") latch until read() consumes them.
+// Keys owned by the HUD (Tab, M, N, Esc, F1) are deliberately not used here.
+import type Phaser from 'phaser';
+import type { InputIntent } from './contracts.ts';
+
+export interface InputController {
+  read(): InputIntent;
+  /** true while the pointer is over the game canvas (used for aim lookahead) */
+  readonly pointerWorld: { x: number; y: number } | null;
+  destroy(): void;
+}
+
+function typingInDom(): boolean {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
+
+const GAME_CODES = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyH', 'KeyQ', 'Digit1', 'Digit2', 'Digit3',
+]);
+
+/**
+ * @param anchor world position of the local player (aim origin), or null when not spawned
+ */
+export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: number } | null): InputController {
+  const held = new Set<string>();
+  const edges = { dodge: false, interact: false, melee: false, grenade: false, reload: false, horn: false };
+  let fire = false;
+  let slot = 1;
+  let aim = 0;
+  let lastWheel = 0;
+  let pointerWorld: { x: number; y: number } | null = null;
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (typingInDom()) return;
+    if (!GAME_CODES.has(e.code)) return;
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (e.repeat) return;
+    held.add(e.code);
+    switch (e.code) {
+      case 'Space':
+        edges.dodge = true;
+        break;
+      case 'KeyE':
+        edges.interact = true;
+        break;
+      case 'KeyF':
+        edges.melee = true;
+        break;
+      case 'KeyG':
+        edges.grenade = true;
+        break;
+      case 'KeyR':
+        edges.reload = true;
+        break;
+      case 'KeyH':
+        edges.horn = true;
+        break;
+      case 'KeyQ':
+        slot = (slot % 3) + 1;
+        break;
+      case 'Digit1':
+        slot = 1;
+        break;
+      case 'Digit2':
+        slot = 2;
+        break;
+      case 'Digit3':
+        slot = 3;
+        break;
+    }
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    held.delete(e.code);
+  };
+  const onBlur = () => {
+    held.clear();
+    fire = false;
+  };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+
+  const canvas = scene.game.canvas;
+  const onContext = (e: Event) => e.preventDefault();
+  canvas.addEventListener('contextmenu', onContext);
+  scene.input.mouse?.disableContextMenu();
+
+  const onDown = (p: Phaser.Input.Pointer) => {
+    if (p.rightButtonDown()) edges.grenade = true;
+    if (p.leftButtonDown()) fire = true;
+  };
+  const onUp = (p: Phaser.Input.Pointer) => {
+    if (!p.leftButtonDown()) fire = false;
+  };
+  const onWheel = (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+    const now = performance.now();
+    if (now - lastWheel < 110 || dy === 0) return;
+    lastWheel = now;
+    slot = dy > 0 ? (slot % 3) + 1 : ((slot + 1) % 3) + 1;
+  };
+  scene.input.on('pointerdown', onDown);
+  scene.input.on('pointerup', onUp);
+  scene.input.on('pointerupoutside', onUp);
+  scene.input.on('wheel', onWheel);
+
+  const axis = (neg: string[], pos: string[]) => (pos.some((k) => held.has(k)) ? 1 : 0) - (neg.some((k) => held.has(k)) ? 1 : 0);
+
+  return {
+    get pointerWorld() {
+      return pointerWorld;
+    },
+    read(): InputIntent {
+      const cam = scene.cameras.main;
+      const ptr = scene.input.activePointer;
+      const wp = cam.getWorldPoint(ptr.x, ptr.y);
+      pointerWorld = { x: wp.x, y: wp.y };
+      const a = anchor();
+      if (a) {
+        const dx = wp.x - a.x;
+        const dy = wp.y - a.y;
+        if (dx * dx + dy * dy > 0.5) aim = Math.atan2(dy, dx);
+      }
+      const typing = typingInDom();
+      const intent: InputIntent = {
+        mx: typing ? 0 : axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']),
+        my: typing ? 0 : axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
+        aim,
+        fire: fire && !typing,
+        sprint: !typing && (held.has('ShiftLeft') || held.has('ShiftRight')),
+        dodge: edges.dodge,
+        handbrake: !typing && held.has('Space'),
+        interact: !typing && held.has('KeyE'),
+        interactPressed: edges.interact,
+        melee: edges.melee,
+        grenade: edges.grenade,
+        reload: edges.reload,
+        horn: edges.horn,
+        slot,
+      };
+      edges.dodge = edges.interact = edges.melee = edges.grenade = edges.reload = edges.horn = false;
+      return intent;
+    },
+    destroy() {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      canvas.removeEventListener('contextmenu', onContext);
+      scene.input.off('pointerdown', onDown);
+      scene.input.off('pointerup', onUp);
+      scene.input.off('pointerupoutside', onUp);
+      scene.input.off('wheel', onWheel);
+    },
+  };
+}
