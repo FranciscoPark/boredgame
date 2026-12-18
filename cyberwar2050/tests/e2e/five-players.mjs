@@ -757,7 +757,7 @@ async function main() {
   // 11. keyboard-only player ---------------------------------------------------
   // BLITZ plays with real key presses only (no intent override, no mouse): move, J attack with aim
   // assist, 3 + J heal, K grenade, E enter/drive/exit, E hold revive; walkthrough and prompts follow.
-  await scenario('11 keyboard-only: move, attack, heal, grenade, vehicle, revive + prompts', async () => {
+  await scenario('11 keyboard-only: move, attack, weapon switch, grenade, vehicle + prompts', async () => {
     const K = 1; // BLITZ
     const T = 3; // GHOST is the target / friend
     const pk = pages[K];
@@ -792,12 +792,11 @@ async function main() {
     await teleport(pk, kid, x, y, [pages[0]]);
     // move: hold D (also makes the player face east)
     const before = await pstate(pages[0], kid);
+    // hold D until the player has walked a little (no fixed time window: busy CI frames vary)
     await pk.keyboard.down('KeyD');
-    await sleep(500);
-    await pk.keyboard.up('KeyD');
+    await waitPlayer(pages[0], kid, `p.x - (${before.x}) > 30`, 3000, 'walked right with D').finally(() => pk.keyboard.up('KeyD'));
     await waitPlayer(pages[0], kid, 'Math.hypot(p.vx,p.vy)<1', 4000, 'stopped');
     const moved = (await pstate(pages[0], kid)).x - before.x;
-    assert(moved > 25, `keyboard walk moved only ${moved.toFixed(1)}`);
     const me = await pstate(pages[0], kid);
     // attack: target is east but 18 units off the facing line; only aim assist can hit it
     await teleport(pages[T], tid, me.x + 70, me.y + 14, [pages[0]]);
@@ -814,6 +813,10 @@ async function main() {
     for (let i = 0; i < 5; i++) await waitEv(pages[i], m[i], { t: 'hit', target: tid, by: kid, cause: 'blaster' });
     const hurt = await waitPlayer(pages[0], tid, 'p.hp<95', 3000);
     const healed = hurt; // (heal beam and friend revive were removed)
+    // the tutorial's weapon step: switch weapons with the number keys (2 then back to 1)
+    await pk.keyboard.press('Digit2');
+    await sleep(150);
+    await pk.keyboard.press('Digit1');
     // grenade: K throws toward the facing direction (east, away from the friend)
     await teleport(pages[T], tid, me.x - 120, me.y, [pages[0]]);
     await pk.keyboard.press('Digit1');
@@ -907,13 +910,13 @@ async function main() {
   });
 
   // 12. score rounds + bounty ---------------------------------------------------
-  await scenario('12 round: scoring (kill, destruction, revive), bounty moves, results, auto reset', async () => {
+  await scenario('12 round: scoring (kill, destruction), bounty moves, results, auto reset', async () => {
     // start from a fresh round (scores 0) so earlier scenarios' points do not hold the bounty
     const rPrev = await pages[0].evaluate(() => window.__cw.net.round);
     await pages[0].evaluate(() => window.__cw.net.resetMap());
     for (const pg of pages)
       await pg.waitForFunction((r) => window.__cw.net.round === r + 1 && window.__cw.state().players.every((p) => p.score === 0), rPrev, { timeout: 5000, polling: 50 }).catch(async (e) => {
-        const st = await Promise.all(pages.map((q) => q.evaluate(() => ({ round: window.__cw.net.round, scores: window.__cw.state().players.map((p) => p.id + ':' + p.score) }))));
+        const st = await Promise.all(pages.map((q) => q.evaluate((r) => ({ round: window.__cw.net.round, typ: typeof window.__cw.net.round, r, pred: window.__cw.net.round === r + 1 && window.__cw.state().players.every((p) => p.score === 0), scores: window.__cw.state().players.map((p) => p.id + ':' + p.score) }), rPrev)));
         throw new Error(`fresh round wait (rPrev ${rPrev}): ${JSON.stringify(st)} | ${e.message.split('\n')[0]}`);
       });
     const r0 = await pages[0].evaluate(() => window.__cw.net.roundInfo.no);
@@ -1045,9 +1048,10 @@ async function main() {
     await pg.keyboard.up('KeyS');
     await waitPlayer(pages[0], pid, `Math.hypot(p.x-(${before.x}),p.y-(${before.y}))>15`, 3000, 'moved by keys');
     let m = await mark(pg);
+    // Q cycles the weapons (1 → 2 → found weapon if any); then 1 picks the blaster for the shot check
     await pg.keyboard.press('KeyQ');
-    await pg.keyboard.press('KeyQ');
-    await pg.keyboard.press('KeyQ'); // back to the blaster
+    await waitPlayer(pages[0], pid, "p.weapon==='blade'", 3000, 'Q switched to the blade');
+    await pg.keyboard.press('Digit1');
     await pg.keyboard.down('KeyJ');
     await waitEv(pg, m, { t: 'shot', by: pid }, { timeout: 3000 });
     await pg.keyboard.up('KeyJ');

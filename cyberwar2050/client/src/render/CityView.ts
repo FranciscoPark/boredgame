@@ -63,6 +63,11 @@ export class CityView {
   private scorchIdx = 0;
   private cullT = 0;
   private gen = 0;
+  /** Buildings not drawn yet: drawing ~140 building textures at once froze a frame for ~2 s on every
+   * map reset, so they are drawn nearest-first within a small time budget per frame. */
+  private pending: Building[] = [];
+  private pendingDestr: Map<number, number> | null = null;
+  private lastFocus: { x: number; y: number } | null = null;
 
   constructor(scene: Phaser.Scene, fx: Fx | null) {
     this.scene = scene;
@@ -83,10 +88,11 @@ export class CityView {
     this.texKeys.push(gkey);
     this.ground = s.add.image(0, 0, gkey).setOrigin(0, 0).setDepth(DEPTH.ground);
 
-    for (const b of map.buildings) {
-      const hp = destr.get(b.id) ?? b.maxHp;
-      this.makeBuilding(b, buildingStage(hp, b.maxHp));
-    }
+    const f = this.lastFocus ?? { x: map.width / 2, y: map.height / 2 };
+    const dist = (b: Building) => Math.hypot(b.x + b.w / 2 - f.x, b.y + b.h / 2 - f.y);
+    this.pending = [...map.buildings].sort((a, b) => dist(b) - dist(a)); // nearest last (popped first)
+    this.pendingDestr = destr;
+    this.drainPending(30);
     for (const p of map.props) {
       const hp = destr.get(p.id) ?? PROP_SPECS[p.kind].maxHp;
       this.makeProp(p, hp <= 0);
@@ -103,7 +109,25 @@ export class CityView {
     this.cullT = 0;
   }
 
+  /** Draw pending buildings until `budgetMs` is used up. */
+  private drainPending(budgetMs: number) {
+    if (!this.pending.length || !this.pendingDestr) return;
+    const t0 = performance.now();
+    while (this.pending.length && performance.now() - t0 < budgetMs) {
+      const b = this.pending.pop()!;
+      const hp = this.pendingDestr.get(b.id) ?? b.maxHp;
+      this.makeBuilding(b, buildingStage(hp, b.maxHp));
+    }
+  }
+
+  /** True while some buildings are still being drawn after a (re)build. */
+  get building(): boolean {
+    return this.pending.length > 0;
+  }
+
   clear() {
+    this.pending = [];
+    this.pendingDestr = null;
     for (const v of this.buildings.values()) this.destroyBuildingObjs(v);
     for (const v of this.props.values()) {
       v.img.destroy();
@@ -324,6 +348,8 @@ export class CityView {
 
   /** Viewport culling, sign flicker, fire glow and see-through roofs when the focus is behind them. */
   update(timeMs: number, dtMs: number, cam: Phaser.Cameras.Scene2D.Camera, focus: { x: number; y: number } | null) {
+    if (focus) this.lastFocus = focus;
+    this.drainPending(6);
     const view = cam.worldView;
     const mx = 140;
     const x0 = view.x - mx;
