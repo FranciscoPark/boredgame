@@ -10,11 +10,13 @@ import { keyboardAim, useForSlot, type AimTarget } from '../aimAssist.ts';
 import { CityCollider } from '../../../shared/physics.ts';
 import { createCoach, type Coach } from '../ui/Coach.ts';
 import { createRoundHud, type RoundHud } from '../ui/RoundHud.ts';
+import { createKillCard, type KillCard } from '../ui/KillCard.ts';
 import { installGestureGuard, type GestureGuard } from '../gestureGuard.ts';
 import { Atmosphere } from '../render/Atmosphere.ts';
 import { CityView } from '../render/CityView.ts';
 import { EntityViews } from '../render/EntityViews.ts';
 import { PickupViews } from '../render/PickupViews.ts';
+import { EmoteViews } from '../render/EmoteViews.ts';
 
 export interface HookState {
   rs: RenderState;
@@ -67,6 +69,7 @@ export class GameScene extends Phaser.Scene {
   private city!: CityView;
   private views!: EntityViews;
   private pickupViews!: PickupViews;
+  private emoteViews!: EmoteViews;
   private atmo!: Atmosphere;
   private ctrl!: InputController;
   private pendingReset: CityMap | null = null;
@@ -86,6 +89,8 @@ export class GameScene extends Phaser.Scene {
   private reticle!: Phaser.GameObjects.Graphics;
   private coach!: Coach;
   private roundHud!: RoundHud;
+  private killCard!: KillCard;
+  private slowMo = false;
   private guardG!: GestureGuard;
   private bountyG!: Phaser.GameObjects.Graphics;
   private blackout!: Phaser.GameObjects.Image;
@@ -113,6 +118,7 @@ export class GameScene extends Phaser.Scene {
     this.views = new EntityViews(this, this.city);
     this.views.myId = net.myId;
     this.pickupViews = new PickupViews(this);
+    this.emoteViews = new EmoteViews(this);
     this.views.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
     this.atmo = new Atmosphere(this);
     this.ctrl = createInput(this, () => this.anchor);
@@ -123,6 +129,7 @@ export class GameScene extends Phaser.Scene {
     const uiRoot = document.getElementById('ui') ?? document.body;
     this.coach = guard('coach', createCoach(uiRoot, net));
     this.roundHud = guard('roundHud', createRoundHud(uiRoot, net));
+    this.killCard = guard('killCard', createKillCard(uiRoot));
     this.guardG = installGestureGuard(() => {
       const t = document.createElement('div');
       t.className = 'rh-toast warn';
@@ -168,6 +175,7 @@ export class GameScene extends Phaser.Scene {
       this.ctrl.destroy();
       this.coach.destroy();
       this.roundHud.destroy();
+      this.killCard.destroy();
       this.guardG.destroy();
     });
   }
@@ -323,6 +331,7 @@ export class GameScene extends Phaser.Scene {
     this.fx.clearAll();
     this.views.clear();
     this.pickupViews.clear();
+    this.emoteViews.clear();
     this.city.build(map, this.net.destr);
     this.hud.setMapReset(map);
     this.makeCollider();
@@ -385,19 +394,32 @@ export class GameScene extends Phaser.Scene {
       this.hud.onEvent(ev, this.ctx);
       this.coach.onEvent(ev);
       this.roundHud.onEvent(ev);
+      this.emoteViews.onEvent(ev);
+      this.killCard.onEvent(ev, this.ctx);
     }
     if (hook.events.length > 2000) hook.events.splice(0, hook.events.length - 2000);
 
     // 4. destructibles
     for (const [id, hp] of net.drainDestrChanges()) this.city.applyDestr(id, hp);
 
+    // kill card: pan + zoom toward my killer and slow the visuals for a moment (cosmetic only)
+    const slow = this.killCard.active(now);
+    if (slow !== this.slowMo) {
+      this.slowMo = slow;
+      this.tweens.timeScale = slow ? 0.35 : 1;
+      this.time.timeScale = slow ? 0.35 : 1;
+    }
+    focus = this.killCard.focus(now) ?? focus;
+    if (slow) vel = { x: 0, y: 0 };
+
     // 5. views + camera
     this.views.sync(rs, delta, time);
     this.pickupViews.sync(rs.pickups ?? [], time);
+    this.emoteViews.sync(rs, time);
     this.updateCamera(focus, vel, speedF, delta);
     this.city.update(time, delta, this.cameras.main, focus);
 
-    this.fx.update(delta, rs);
+    this.fx.update(slow ? delta * 0.35 : delta, rs);
     this.sfx.update(rs, this.ctx);
     this.hud.update(rs, this.ctx);
     this.drawReticle(me, target, intent.slot, time);
@@ -436,7 +458,7 @@ export class GameScene extends Phaser.Scene {
     const map = this.net.map;
     const dt = Math.min(0.1, dtMs / 1000);
     const base = Math.max(1, Math.sqrt((cam.width * cam.height) / (640 * 360)));
-    const targetZoom = base * (1 - 0.22 * speedF);
+    const targetZoom = base * (1 - 0.22 * speedF) * (this.slowMo ? 1.35 : 1);
     if (!this.camInit) this.zoom = targetZoom;
     this.zoom += (targetZoom - this.zoom) * Math.min(1, dt * 2.5);
     cam.setZoom(this.zoom);

@@ -158,3 +158,45 @@ test('opening the supply capsule is worth points', async () => {
   fire({ t: 'pickup', id: 1, kind: 'capsule', by: 'p2', x: 0, y: 0 });
   assert.equal(score('p2'), CAPSULE.points);
 });
+
+test('funny awards: flyer, selfKill, coinLoser, taunter, survivor', () => {
+  const { rs, fire, kill, players } = setup(4);
+  const aw = (key: string) => rs.results().awards.find((a) => a.key === key);
+  // nothing happened yet: no fun awards (survivor needs a kill)
+  for (const k of ['flyer', 'selfKill', 'coinLoser', 'taunter', 'survivor']) assert.equal(aw(k), undefined, k);
+
+  // flyer: longest player flight, in metres (16 units = 1 m); vehicle flights do not count
+  fire({ t: 'thrown', target: 'p2', kind: 'player', by: 'p1', dist: 160, ...P });
+  fire({ t: 'thrown', target: 'p3', kind: 'player', by: 'p1', dist: 320, ...P });
+  fire({ t: 'thrown', target: 'p2', kind: 'player', by: 'p1', dist: 96, ...P });
+  fire({ t: 'thrown', target: 7, kind: 'vehicle', by: 'p4', dist: 2000, ...P });
+  assert.deepEqual([aw('flyer')?.id, aw('flyer')?.value], ['p3', 20]);
+
+  // selfKill: by === victim
+  fire({ t: 'kill', victim: 'p4', by: 'p4', cause: 'grenade', ...P });
+  fire({ t: 'kill', victim: 'p4', by: 'p4', cause: 'explosion', ...P });
+  fire({ t: 'kill', victim: 'p3', by: 'p3', cause: 'rocket', ...P });
+  assert.deepEqual([aw('selfKill')?.id, aw('selfKill')?.value], ['p4', 2]);
+
+  // coinLoser: sum of coins dropped on death
+  players.get('p2')!.score = 200;
+  kill('p1', 'p2'); // p2 drops 60
+  players.get('p2')!.score = 100;
+  kill('p3', 'p2'); // p2 drops 30
+  assert.deepEqual([aw('coinLoser')?.id, aw('coinLoser')?.value], ['p2', 90]);
+
+  // taunter: most 'taunt' emotes (other emotes do not count)
+  fire({ t: 'emote', id: 'p1', kind: 'taunt', ...P });
+  fire({ t: 'emote', id: 'p3', kind: 'dance', ...P });
+  fire({ t: 'emote', id: 'p3', kind: 'dance', ...P });
+  assert.deepEqual([aw('taunter')?.id, aw('taunter')?.value], ['p1', 1]);
+
+  // survivor: among players with a kill, fewest deaths (p1: 1 kill 0 deaths; p3: 1 kill 1 death); value = deaths
+  assert.deepEqual([aw('survivor')?.id, aw('survivor')?.value], ['p1', 0]);
+  kill('p2', 'p1');
+  kill('p2', 'p4');
+  // now p1 1/1, p3 1/1, p2 2 kills / 2 deaths -> p1 and p3 tie on deaths; first found with more kills wins ties
+  const s = aw('survivor')!;
+  assert.equal(s.value, 1);
+  assert.ok(s.id === 'p1' || s.id === 'p3');
+});

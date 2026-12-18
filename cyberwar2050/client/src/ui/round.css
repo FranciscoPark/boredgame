@@ -357,3 +357,8 @@
   background: var(--yl);
   box-shadow: 0 0 8px rgba(255, 210, 63, 0.7);
 }
+.aw-v small {
+  font-size: 10px;
+  margin-left: 2px;
+  color: var(--dim);
+}

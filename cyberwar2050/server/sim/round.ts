@@ -83,6 +83,17 @@ interface Stats {
   bountyKills: number;
 }
 
+/** Cheap counters for the funny awards (kept apart from Stats so RoundResult stays unchanged). */
+interface Fun {
+  flight: number; // longest 'thrown' flight as a player, world units
+  selfKills: number;
+  coinsLost: number;
+  taunts: number;
+}
+
+/** World units per metre (the HUD shows distances in metres). */
+export const UNITS_PER_M = 16;
+
 const SELF_EVENTS = new Set<GameEvent['t']>(['score', 'bounty', 'roundEnd', 'roundStart']);
 
 export class RoundSystem {
@@ -91,6 +102,7 @@ export class RoundSystem {
   leader: PlayerId | '' = '';
   private host: RoundHost;
   private stats = new Map<PlayerId, Stats>();
+  private fun = new Map<PlayerId, Fun>();
   private lastHit = new Map<string, number>(); // `${attacker}>${victim}` -> time
   private repeat = new Map<string, { n: number; at: number }>(); // `${killer}>${victim}` kill streaks
   private lastRevive = new Map<string, number>(); // `${reviver}>${target}` -> time
@@ -114,6 +126,7 @@ export class RoundSystem {
     this.left = ROUND.seconds;
     this.leader = '';
     this.stats.clear();
+    this.fun.clear();
     this.lastHit.clear();
     this.repeat.clear();
     this.lastRevive.clear();
@@ -134,6 +147,7 @@ export class RoundSystem {
 
   removePlayer(id: PlayerId): void {
     this.stats.delete(id);
+    this.fun.delete(id);
     if (this.leader === id) this.updateLeader();
   }
 
@@ -172,6 +186,15 @@ export class RoundSystem {
       this.stats.set(id, s);
     }
     return s;
+  }
+
+  private fn(id: PlayerId): Fun {
+    let f = this.fun.get(id);
+    if (!f) {
+      f = { flight: 0, selfKills: 0, coinsLost: 0, taunts: 0 };
+      this.fun.set(id, f);
+    }
+    return f;
   }
 
   private isPlayer(a: unknown): a is PlayerId {
@@ -254,6 +277,7 @@ export class RoundSystem {
           const lost = Math.floor(victim.score * POINTS.coinShare);
           if (lost > 0 && this.host.dropCoins) {
             victim.score -= lost;
+            this.fn(ev.victim).coinsLost += lost;
             this.host.dropCoins(ev.x, ev.y, lost);
           }
           if (victim.streak > 0) {
@@ -262,6 +286,7 @@ export class RoundSystem {
           }
         }
         if (ev.by === ev.victim) {
+          this.fn(ev.victim).selfKills++;
           this.award(ev.victim, POINTS.suicide, 'suicide', ev.x, ev.y);
           return;
         }
@@ -287,6 +312,16 @@ export class RoundSystem {
         if (ev.kind === 'capsule' && this.isPlayer(ev.by)) this.award(ev.by, CAPSULE_POINTS, 'capsule', ev.x, ev.y);
         return;
       }
+      case 'thrown': {
+        if (ev.kind === 'player' && this.isPlayer(ev.target) && ev.dist > 0) {
+          const f = this.fn(ev.target);
+          f.flight = Math.max(f.flight, ev.dist);
+        }
+        return;
+      }
+      case 'emote':
+        if (ev.kind === 'taunt' && this.isPlayer(ev.id)) this.fn(ev.id).taunts++;
+        return;
       case 'revive': {
         return; // friend revive removed
       }
@@ -332,6 +367,18 @@ export class RoundSystem {
     top('hunter', '사냥꾼', (r) => r.kills);
     top('bountyHunter', '현상금 사냥꾼', (r) => r.bountyKills);
     top('stuntman', '스턴트맨 (최다 사망)', (r) => r.deaths);
+    const fun = (id: PlayerId) => this.fun.get(id);
+    top('flyer', '최장 비행', (r) => Math.round((fun(r.id)?.flight ?? 0) / UNITS_PER_M));
+    top('selfKill', '자폭 장인', (r) => fun(r.id)?.selfKills ?? 0);
+    top('coinLoser', '기부왕 (코인 흘림)', (r) => fun(r.id)?.coinsLost ?? 0);
+    top('taunter', '도발왕', (r) => fun(r.id)?.taunts ?? 0);
+    // 불사조: among players with at least one kill, the one who died least (ties: more kills). Value = deaths, may be 0.
+    let phoenix: RoundResult | null = null;
+    for (const r of results) {
+      if (r.kills < 1) continue;
+      if (!phoenix || r.deaths < phoenix.deaths || (r.deaths === phoenix.deaths && r.kills > phoenix.kills)) phoenix = r;
+    }
+    if (phoenix) awards.push({ key: 'survivor', title: '불사조 (처치하고 최소 사망)', id: phoenix.id, value: phoenix.deaths });
     return { results, awards };
   }
 

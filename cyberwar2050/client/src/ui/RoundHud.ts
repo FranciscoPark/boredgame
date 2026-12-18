@@ -36,6 +36,20 @@ const AWARD_ICON: Partial<Record<RoundAward['key'], string>> = {
   hunter: '◎',
   bountyHunter: '$',
   stuntman: '☠',
+  flyer: '✈',
+  selfKill: '✺',
+  coinLoser: '¢',
+  taunter: '☻',
+  survivor: '♨',
+};
+
+/** Unit suffix for an award value on the result screen. */
+const AWARD_UNIT: Partial<Record<RoundAward['key'], string>> = {
+  flyer: 'm',
+  selfKill: '회',
+  coinLoser: '코인',
+  taunter: '회',
+  survivor: '사망',
 };
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -98,7 +112,7 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
       .filter((a) => a.key !== 'angel')
       .map((a) => {
         const r = nameOf(a.id);
-        return `<div class="aw aw-${a.key}"><span class="aw-i">${AWARD_ICON[a.key] ?? '★'}</span><span class="aw-t">${esc(a.title)}</span><span class="nm" style="--c:${r ? colorOf(r.color) : '#fff'}">${esc(r?.name ?? a.id)}</span><span class="aw-v">${a.value}</span></div>`;
+        return `<div class="aw aw-${a.key}"><span class="aw-i">${AWARD_ICON[a.key] ?? '★'}</span><span class="aw-t">${esc(a.title)}</span><span class="nm" style="--c:${r ? colorOf(r.color) : '#fff'}">${esc(r?.name ?? a.id)}</span><span class="aw-v">${a.value}<small>${AWARD_UNIT[a.key] ?? ''}</small></span></div>`;
       })
       .join('');
     const win = lastEnd.results[0];
