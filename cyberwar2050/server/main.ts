@@ -86,7 +86,18 @@ function handleHttp(req: http.IncomingMessage, res: http.ServerResponse): void {
   const file = path.resolve(DIST, '.' + path.posix.normalize('/' + pathname));
   if (file !== DIST && !file.startsWith(DIST + path.sep)) return sendText(res, 403, 'forbidden');
   fs.stat(file, (err, st) => {
-    if (!err && st.isFile()) return serveFile(req, res, file, st);
+    if (!err && st.isFile()) {
+      // a symlink inside dist must not lead outside it
+      let real = '';
+      try {
+        real = fs.realpathSync(file);
+      } catch {
+        return sendText(res, 404, 'not found');
+      }
+      const realDist = fs.realpathSync(DIST);
+      if (real !== realDist && !real.startsWith(realDist + path.sep)) return sendText(res, 403, 'forbidden');
+      return serveFile(req, res, file, st);
+    }
     // SPA fallback only for extension-less paths; missing assets are real 404s
     if (path.extname(pathname)) return sendText(res, 404, 'not found');
     fs.stat(index, (err2, st2) => {
@@ -128,10 +139,18 @@ export function startServer(opts: { port: number; host: string; debug: boolean }
       socket.destroy();
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      const ip = (req.socket.remoteAddress ?? '?').replace(/^::ffff:/, '');
-      rooms.handleConnection(ws, ip);
-    });
+    const ip = (req.socket.remoteAddress ?? '?').replace(/^::ffff:/, '');
+    if (!originAllowed(req.headers.origin, req.headers.host)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    if (!rooms.canAccept(ip)) {
+      socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => rooms.handleConnection(ws, ip));
   });
   server.on('clientError', (_err, socket) => socket.destroy());
 
@@ -157,6 +176,23 @@ export function startServer(opts: { port: number; host: string; debug: boolean }
   });
 }
 
+/**
+ * WebSocket upgrades must come from this game's own page: same host as the Origin, or a loopback
+ * Host (a local tunnel such as cloudflared forwards to localhost), or no Origin at all (not a browser).
+ */
+export function originAllowed(origin: string | undefined, host: string | undefined): boolean {
+  if (!origin) return true;
+  let oh = '';
+  try {
+    oh = new URL(origin).hostname;
+  } catch {
+    return false;
+  }
+  const hh = (host ?? '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  const loop = (h: string) => h === 'localhost' || h === '::1' || h.startsWith('127.');
+  return oh === hh || loop(hh) || loop(oh);
+}
+
 function lanUrls(port: number): string[] {
   const out: string[] = [];
   for (const list of Object.values(os.networkInterfaces())) {
@@ -173,13 +209,15 @@ if (isMain) {
   process.on('unhandledRejection', (err) => logError('unhandledRejection', err));
   const envPort = Number(process.env.PORT);
   const port = process.env.PORT !== undefined && Number.isInteger(envPort) && envPort >= 0 && envPort < 65536 ? envPort : SERVER_PORT;
-  const host = process.env.HOST || '0.0.0.0';
   const debug = process.env.CW_DEBUG === '1';
+  // debug ops can hurt anyone in a room: with CW_DEBUG the server only listens on this machine
+  const host = process.env.HOST || (debug ? '127.0.0.1' : '0.0.0.0');
   startServer({ port, host, debug }).then(
     (s) => {
       log(`CYBER WAR 2050 server listening on port ${s.port}${debug ? ' (CW_DEBUG=1: debug ops enabled)' : ''}`);
       log(`  local: http://localhost:${s.port}`);
-      for (const u of lanUrls(s.port)) log(`  LAN:   ${u}   <- 친구들은 이 주소로 접속`);
+      if (host === '127.0.0.1') log('  (CW_DEBUG: listening on this machine only; set HOST=0.0.0.0 to expose it — debug ops still only from localhost)');
+      else for (const u of lanUrls(s.port)) log(`  LAN:   ${u}   <- 친구들은 이 주소로 접속`);
       if (!fs.existsSync(path.join(DIST, 'index.html'))) log('  note: dist/ missing - run `npm run build` to serve the client');
       const stop = () => {
         log('shutting down');

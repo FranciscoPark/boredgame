@@ -99,7 +99,7 @@ export interface SnapshotMsg {
 
 export interface ErrorMsg {
   type: 'error';
-  code: 'room_full' | 'room_not_found' | 'bad_name' | 'bad_message';
+  code: 'room_full' | 'room_not_found' | 'bad_name' | 'bad_message' | 'server_busy';
   message: string; // Korean, user facing
 }
 

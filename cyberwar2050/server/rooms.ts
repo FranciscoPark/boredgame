@@ -9,6 +9,25 @@ import { log, logError } from './log.ts';
 import { World, wrapAngle, type SnapshotParts } from './sim/World.ts';
 
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+// ---- server limits: generous for five friends (also through a tunnel, where everyone shares one IP),
+// tight enough that idle sockets, room spam or a client that never reads cannot exhaust the host ----
+export const LIMITS: Record<'maxRooms' | 'maxConnPerIp' | 'maxConnTotal' | 'helloTimeoutMs' | 'heartbeatMs' | 'resetCooldownMs' | 'dropBacklogBytes' | 'maxSeqJump' | 'maxDebugVehicles', number> = {
+  maxRooms: 50,
+  maxConnPerIp: 16,
+  maxConnTotal: 200,
+  helloTimeoutMs: 10_000, // a socket that never says hello is closed
+  heartbeatMs: 10_000, // ws ping; a socket that misses one pong is dropped (~20 s)
+  resetCooldownMs: 5_000, // host map resets
+  dropBacklogBytes: 4 * 1024 * 1024, // a socket this far behind is dropped
+  maxSeqJump: 10_000, // input seq may not leap ahead (a huge seq would lock the client out)
+  maxDebugVehicles: 40,
+};
+
+/** True for loopback addresses (debug ops are only accepted from the host machine). */
+export function isLoopback(ip: string): boolean {
+  return ip === '127.0.0.1' || ip === '::1' || ip === 'localhost' || ip.startsWith('127.');
+}
+
 /** Bytes queued on a socket above which it skips snapshots / broadcasts. */
 const SEND_BACKLOG = 256 * 1024;
 const MISSED_EVENTS_MAX = 2000;
@@ -25,6 +44,7 @@ const ERR_TEXT: Record<ErrorMsg['code'], string> = {
   room_not_found: '그런 방 코드가 없습니다. 코드를 확인해 주세요.',
   bad_name: '이름을 입력해 주세요.',
   bad_message: '잘못된 요청입니다.',
+  server_busy: '서버가 가득 찼습니다. 잠시 뒤에 다시 시도해 주세요.',
 };
 
 export function sanitizeName(raw: unknown): string {
@@ -52,7 +72,7 @@ const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 export function sanitizeFrame(raw: unknown, lastSeq: number): InputFrame | null {
   if (!isObj(raw)) return null;
   const seq = raw.seq;
-  if (typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq <= lastSeq) return null;
+  if (typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq <= lastSeq || seq - lastSeq > LIMITS.maxSeqJump) return null;
   if (!fin(raw.mx) || !fin(raw.my)) return null;
   let mx = Math.max(-1, Math.min(1, raw.mx));
   let my = Math.max(-1, Math.min(1, raw.my));
@@ -78,6 +98,9 @@ interface Client {
   /** Events of snapshots this client skipped (backed-up socket); sent with the next one it gets. */
   missed: GameEvent[];
   lagging: boolean;
+  /** Broadcasts (e.g. mapReset) held back while the socket was backed up; sent before its next snapshot. */
+  held: string[];
+  alive: boolean;
 }
 
 export class Room {
@@ -85,6 +108,7 @@ export class Room {
   readonly world: World;
   readonly clients = new Map<PlayerId, Client>();
   hostId: PlayerId | '' = '';
+  lastResetAt = -Infinity;
   private timer: NodeJS.Timeout | null = null;
   private last = 0;
   private acc = 0;
@@ -115,6 +139,7 @@ export class Room {
       this.acc -= period;
       steps++;
       try {
+        if (this.clients.size === 0) continue; // nobody here: do not simulate an empty room
         const snap = this.world.step(TICK_DT);
         if (snap) this.sendSnapshot(snap);
         if (this.world.autoResetPending) this.broadcast(this.world.reset(''));
@@ -131,12 +156,19 @@ export class Room {
       if (c.ws.readyState !== c.ws.OPEN) continue;
       // a badly backed-up socket (slow link) skips this snapshot, but keeps its events and gets every
       // destructible's hp with the next one, so it does not stay out of sync for the round
+      if (c.ws.bufferedAmount > LIMITS.dropBacklogBytes) {
+        log(`[room ${this.code}] dropping ${pid}: ${Math.round(c.ws.bufferedAmount / 1024)} KB unsent`);
+        c.ws.terminate();
+        continue;
+      }
       if (c.ws.bufferedAmount > SEND_BACKLOG) {
         c.lagging = true;
         c.missed.push(...snap.body.events);
         if (c.missed.length > MISSED_EVENTS_MAX) c.missed.splice(0, c.missed.length - MISSED_EVENTS_MAX);
         continue;
       }
+      for (const m of c.held) c.ws.send(m);
+      c.held = [];
       if (c.lagging) {
         c.ws.send(this.world.catchUpSnapshot(snap, this.world.ackOf(pid), c.missed));
         c.missed = [];
@@ -147,7 +179,14 @@ export class Room {
 
   broadcast(msg: ServerMsg): void {
     const s = JSON.stringify(msg);
-    for (const c of this.clients.values()) if (c.ws.readyState === c.ws.OPEN) c.ws.send(s);
+    for (const c of this.clients.values()) {
+      if (c.ws.readyState !== c.ws.OPEN) continue;
+      // like snapshots: do not pile onto a socket that is not reading; hold it for its next send
+      if (c.ws.bufferedAmount > SEND_BACKLOG) {
+        if (c.held.length < 8) c.held.push(s);
+        c.lagging = true;
+      } else c.ws.send(s);
+    }
   }
 
   stop(): void {
@@ -234,8 +273,35 @@ export class RoomManager {
   }
 
   /** Attach a freshly upgraded socket. */
+  private conns = new Map<string, number>();
+  private total = 0;
+
+  /** Called before the upgrade: refuse when this IP or the whole server already has too many sockets. */
+  canAccept(ip: string): boolean {
+    return this.total < LIMITS.maxConnTotal && (this.conns.get(ip) ?? 0) < LIMITS.maxConnPerIp;
+  }
+
   handleConnection(ws: WebSocket, ip: string): void {
-    const c: Client = { ws, ip, pid: '', room: null, lastSeq: 0, tokens: RATE_BURST, tokenAt: performance.now(), dropped: 0, missed: [], lagging: false };
+    this.total++;
+    this.conns.set(ip, (this.conns.get(ip) ?? 0) + 1);
+    const helloTimer = setTimeout(() => {
+      if (!c.pid) ws.close(4001, 'no hello');
+    }, LIMITS.helloTimeoutMs);
+    // heartbeat: a device that vanished (wifi off) frees its seat within ~20 s
+    ws.on('pong', () => (c.alive = true));
+    const beat = setInterval(() => {
+      if (!c.alive) {
+        ws.terminate();
+        return;
+      }
+      c.alive = false;
+      try {
+        ws.ping();
+      } catch {
+        /* closing */
+      }
+    }, LIMITS.heartbeatMs);
+    const c: Client = { ws, ip, pid: '', room: null, lastSeq: 0, tokens: RATE_BURST, tokenAt: performance.now(), dropped: 0, missed: [], lagging: false, held: [], alive: true };
     ws.on('message', (data, isBinary) => {
       try {
         this.onMessage(c, data, isBinary);
@@ -244,6 +310,12 @@ export class RoomManager {
       }
     });
     ws.on('close', () => {
+      clearTimeout(helloTimer);
+      clearInterval(beat);
+      this.total--;
+      const n = (this.conns.get(ip) ?? 1) - 1;
+      if (n <= 0) this.conns.delete(ip);
+      else this.conns.set(ip, n);
       try {
         if (c.room) c.room.leave(c);
       } catch (err) {
@@ -315,11 +387,16 @@ export class RoomManager {
           log(`[room ${room.code}] resetMap from non-host ${c.pid} ignored`);
           return;
         }
+        const now = performance.now();
+        if (now - room.lastResetAt < LIMITS.resetCooldownMs) return;
+        room.lastResetAt = now;
         room.broadcast(room.world.reset(c.pid));
         return;
       }
       case 'debug': {
         if (!this.debug || typeof msg.op !== 'string') return;
+        if (!isLoopback(c.ip)) return; // debug ops only from the host machine
+        if (msg.op === 'spawnVehicle' && room.world.vehicles.size >= LIMITS.maxDebugVehicles) return;
         room.world.debugOp(c.pid, msg as unknown as DebugMsg);
         return;
       }
@@ -340,6 +417,7 @@ export class RoomManager {
       if (!room) return this.sendError(c, 'room_not_found', true);
       if (room.clients.size >= MAX_PLAYERS) return this.sendError(c, 'room_full', true);
     } else {
+      if (this.rooms.size >= LIMITS.maxRooms) return this.sendError(c, 'server_busy', true);
       const code = this.newCode();
       room = new Room(code, this);
       this.rooms.set(code, room);
