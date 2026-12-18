@@ -30,16 +30,17 @@ interface Step {
 const kc = (k: string) => `<span class="kcap">${k}</span>`;
 /** Key label for the active aiming mode. */
 const K = {
-  fire: (m: AimMode) => (m === 'keyboard' ? kc('J') : kc('좌클릭')),
-  grenade: (m: AimMode) => (m === 'keyboard' ? kc('K') : kc('우클릭')),
-  melee: (m: AimMode) => (m === 'keyboard' ? kc('L') : kc('F')),
+  // keyboard first; the mouse button is shown only as "also works" while mouse aiming is on
+  fire: (m: AimMode) => (m === 'keyboard' ? kc('J') : `${kc('J')}/${kc('좌클릭')}`),
+  grenade: (m: AimMode) => (m === 'keyboard' ? kc('K') : `${kc('K')}/${kc('우클릭')}`),
+  melee: (_m: AimMode) => kc('L'),
 };
 
 const STEPS: Step[] = [
   { id: 'move', text: () => `${kc('W')}${kc('A')}${kc('S')}${kc('D')} 이동 · ${kc('Shift')} 달리기 · ${kc('Space')} 구르기` },
   {
     id: 'attack',
-    text: (m) => (m === 'keyboard' ? `${K.fire(m)} 공격! 가까운 적을 자동으로 조준한다` : `${K.fire(m)} 사격! 마우스로 조준한다`),
+    text: (m) => (m === 'keyboard' ? `${K.fire(m)} 꾹 눌러 공격! 가까운 적을 자동으로 조준한다` : `${K.fire(m)} 사격! 마우스로 조준한다`),
   },
   { id: 'weapon', text: () => `${kc('Q')} 또는 ${kc('1')}${kc('2')}${kc('3')} 무기 교체 · 3번 나노빔은 친구 치료` },
   { id: 'grenade', text: (m) => `${K.grenade(m)} 수류탄! 빨간 통과 연료 탱크는 터진다` },
@@ -86,7 +87,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
   let finishT = 0;
   const walk = el('div', 'coach-walk', wrap);
   walk.innerHTML = `<div class="cw-top"><span class="cw-tag">TUTORIAL</span><span class="cw-count"></span>
-    <button class="cw-skip clickable" data-act="skip">건너뛰기 <span class="kcap">Enter</span></button></div>
+    <button class="cw-skip clickable" data-act="skip" tabindex="-1">건너뛰기 <span class="kcap">Enter</span></button></div>
     <div class="cw-goal">목표: 5분 동안 점수 1등 · 처치·파괴·구조 = 점수 · 1등은 현상금 표적</div>
     <div class="cw-text"></div><div class="cw-dots"></div>`;
   const wCount = walk.querySelector('.cw-count') as HTMLElement;
@@ -119,9 +120,17 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
     if ((e.target as HTMLElement).closest('[data-act="skip"]')) endTutorial(true);
   });
   const onKey = (e: KeyboardEvent) => {
+    if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !document.body.classList.contains('cw-modal')) {
+      const t = document.activeElement?.tagName;
+      if (t !== 'INPUT' && t !== 'TEXTAREA') {
+        listOpen = !listOpen;
+        renderTries();
+      }
+      return;
+    }
     if (e.code === 'Enter' && stepIdx >= 0 && stepIdx < STEPS.length) {
       const t = document.activeElement?.tagName;
-      if (t === 'INPUT' || t === 'TEXTAREA') return;
+      if (t === 'INPUT' || t === 'TEXTAREA' || t === 'BUTTON' || document.body.classList.contains('cw-modal')) return;
       e.preventDefault();
       endTutorial(true);
     }
@@ -139,7 +148,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
   const renderTries = () => {
     const done = TRIES.filter((t) => tries.has(t.id)).length;
     list.classList.toggle('all', done === TRIES.length);
-    list.innerHTML = `<button class="ct-head clickable" data-act="tries">해볼 것 <span class="ct-n">${done}/${TRIES.length}</span><span class="ct-arrow">${listOpen ? '▾' : '▸'}</span></button>${
+    list.innerHTML = `<button class="ct-head clickable" data-act="tries" tabindex="-1">해볼 것 <span class="kcap">T</span> <span class="ct-n">${done}/${TRIES.length}</span><span class="ct-arrow">${listOpen ? '▾' : '▸'}</span></button>${
       listOpen ? TRIES.map((t) => `<div class="ct-row${tries.has(t.id) ? ' done' : ''}" data-try="${t.id}"><span class="ct-box">${tries.has(t.id) ? '✔' : ''}</span>${t.label}</div>`).join('') : ''
     }`;
   };
@@ -257,7 +266,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
     const h = me ? hintFor(me, rs, intent.slot, m) : '';
     if (h !== lastHint) {
       lastHint = h;
-      hint.innerHTML = h ? `<span class="ch-mode">${m === 'keyboard' ? '키보드 조준' : '마우스 조준'}</span>${h}` : '';
+      hint.innerHTML = h ? `<span class="ch-mode">${m === 'keyboard' ? '키보드 조준' : '마우스 조준'}</span>${h} · ${kc('/')} 조작법` : '';
       hint.classList.toggle('on', !!h);
     }
 

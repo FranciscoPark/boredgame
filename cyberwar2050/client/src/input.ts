@@ -3,6 +3,7 @@
 // Keyboard-only layout: WASD move, J attack/use, K grenade, L quick melee, Space dodge, Shift sprint, E interact.
 import type Phaser from 'phaser';
 import type { InputIntent } from './contracts.ts';
+import { getAimSetting, onAimSetting } from './settings.ts';
 
 export type AimMode = 'mouse' | 'keyboard';
 
@@ -18,6 +19,8 @@ export interface InputController {
 }
 
 function typingInDom(): boolean {
+  // a menu or help panel is open: arrows/Enter/Space drive the menu, not the character
+  if (document.body.classList.contains('cw-modal')) return true;
   const el = document.activeElement as HTMLElement | null;
   if (!el) return false;
   const tag = el.tagName;
@@ -43,19 +46,32 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
   let aim = 0;
   let lastWheel = 0;
   let pointerWorld: { x: number; y: number } | null = null;
-  // Start in keyboard aiming: a trackpad player may never touch the pointer.
-  let aimMode: AimMode = 'keyboard';
+  // Keyboard-first: the aim setting (Esc menu, remembered) decides whether the pointer may aim at all.
+  //   keyboard (default): never mouse aim; clicks still fire, using keyboard aim
+  //   auto: a big deliberate mouse movement or a click switches to mouse aim, J/K/L back to keyboard
+  //   mouse: always mouse aim; the wheel switches weapons
+  let aimMode: AimMode = getAimSetting() === 'mouse' ? 'mouse' : 'keyboard';
+  const offSetting = onAimSetting((st) => {
+    aimMode = st === 'mouse' ? 'mouse' : 'keyboard';
+    mouseTravel = 0;
+  });
   let facing = 0;
   let mouseTravel = 0;
   let lastMouse = { x: -1, y: -1 };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (typingInDom()) return;
+    // macOS sends no keyup for keys released while Cmd is held: drop everything so nothing sticks
+    if (e.metaKey || e.code === 'MetaLeft' || e.code === 'MetaRight') {
+      held.clear();
+      fire = false;
+      return;
+    }
     if (!GAME_CODES.has(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     held.add(e.code);
-    if (KEYBOARD_AIM_CODES.has(e.code)) aimMode = 'keyboard';
+    if (KEYBOARD_AIM_CODES.has(e.code) && getAimSetting() !== 'mouse') aimMode = 'keyboard';
     switch (e.code) {
       case 'Space':
         edges.dodge = true;
@@ -94,6 +110,7 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
+    if (e.code === 'MetaLeft' || e.code === 'MetaRight') held.clear();
     held.delete(e.code);
   };
   const onBlur = () => {
@@ -110,7 +127,7 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
   scene.input.mouse?.disableContextMenu();
 
   const onDown = (p: Phaser.Input.Pointer) => {
-    aimMode = 'mouse';
+    if (getAimSetting() !== 'keyboard') aimMode = 'mouse';
     if (p.rightButtonDown()) edges.grenade = true;
     if (p.leftButtonDown()) fire = true;
   };
@@ -118,21 +135,24 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
     if (!p.leftButtonDown()) fire = false;
   };
   const onWheel = (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+    // two-finger trackpad scrolls arrive as wheel events: weapon switching by wheel is opt-in (mouse setting)
+    if (getAimSetting() !== 'mouse') return;
     const now = performance.now();
     if (now - lastWheel < 110 || dy === 0) return;
     lastWheel = now;
     slot = dy > 0 ? (slot % 3) + 1 : ((slot + 1) % 3) + 1;
   };
-  // A deliberate mouse movement (not a brushed trackpad) switches to mouse aiming.
+  // 'auto' only: a deliberate movement (not a resting palm or a brushed trackpad) switches to mouse aiming.
+  // Travel decays fast, so only ~150 px within a fraction of a second counts.
   const onMove = (p: Phaser.Input.Pointer) => {
     if (lastMouse.x >= 0) mouseTravel += Math.hypot(p.x - lastMouse.x, p.y - lastMouse.y);
     lastMouse = { x: p.x, y: p.y };
-    if (mouseTravel > 40) {
+    if (getAimSetting() === 'auto' && mouseTravel > 150) {
       aimMode = 'mouse';
       mouseTravel = 0;
     }
   };
-  const decay = window.setInterval(() => (mouseTravel = Math.max(0, mouseTravel - 25)), 250);
+  const decay = window.setInterval(() => (mouseTravel = Math.max(0, mouseTravel * 0.5 - 10)), 150);
   scene.input.on('pointermove', onMove);
   scene.input.on('pointerdown', onDown);
   scene.input.on('pointerup', onUp);
@@ -191,6 +211,7 @@ export function createInput(scene: Phaser.Scene, anchor: () => { x: number; y: n
       window.removeEventListener('blur', onBlur);
       canvas.removeEventListener('contextmenu', onContext);
       window.clearInterval(decay);
+      offSetting();
       scene.input.off('pointermove', onMove);
       scene.input.off('pointerdown', onDown);
       scene.input.off('pointerup', onUp);

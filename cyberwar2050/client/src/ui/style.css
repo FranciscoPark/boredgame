@@ -2047,3 +2047,33 @@ body.cw-ingame .clickable * {
   font-weight: 700;
   font-size: 48px;
 }
+
+/* lobby: how to do it all from the keyboard */
+.lb-keys {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--dim);
+  text-align: center;
+}
+.lb-keys .kcap {
+  font-size: 10px;
+}
+
+/* keyboard navigation in menus: the focused choice must be obvious */
+.cw-hud .modal .btn:focus,
+.cw-hud .modal .btn:focus-visible {
+  outline: 2px solid var(--cy);
+  outline-offset: 2px;
+  box-shadow: 0 0 14px rgba(34, 230, 255, 0.55);
+}
+.cw-hud .modal .btn:focus::before {
+  content: '▶ ';
+  color: var(--cy);
+}
+/* while a menu is open the coach and round overlays step back */
+body.cw-modal .coach,
+body.cw-modal .rh-panel,
+body.cw-modal .rh-arrow,
+body.cw-modal .rh-banner {
+  opacity: 0.25;
+}

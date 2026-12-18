@@ -10,6 +10,7 @@ import { keyboardAim, useForSlot, type AimTarget } from '../aimAssist.ts';
 import { CityCollider } from '../../../shared/physics.ts';
 import { createCoach, type Coach } from '../ui/Coach.ts';
 import { createRoundHud, type RoundHud } from '../ui/RoundHud.ts';
+import { installGestureGuard, type GestureGuard } from '../gestureGuard.ts';
 import { Atmosphere } from '../render/Atmosphere.ts';
 import { CityView } from '../render/CityView.ts';
 import { EntityViews } from '../render/EntityViews.ts';
@@ -83,6 +84,7 @@ export class GameScene extends Phaser.Scene {
   private reticle!: Phaser.GameObjects.Graphics;
   private coach!: Coach;
   private roundHud!: RoundHud;
+  private guardG!: GestureGuard;
   private bountyG!: Phaser.GameObjects.Graphics;
   private bountyTag!: Phaser.GameObjects.Text;
 
@@ -115,6 +117,14 @@ export class GameScene extends Phaser.Scene {
     const uiRoot = document.getElementById('ui') ?? document.body;
     this.coach = guard('coach', createCoach(uiRoot, net));
     this.roundHud = guard('roundHud', createRoundHud(uiRoot, net));
+    this.guardG = installGestureGuard(() => {
+      const t = document.createElement('div');
+      t.className = 'rh-toast warn';
+      t.textContent = '뒤로 가기를 막았다 — 나가려면 Esc → 나가기';
+      (document.querySelector('.rhud') ?? uiRoot).appendChild(t);
+      setTimeout(() => t.remove(), 2600);
+    });
+    (window as unknown as { __cwAllowLeave?: () => void }).__cwAllowLeave = () => this.guardG.allowLeave();
     this.bountyG = this.add.graphics().setDepth(3950);
     this.bountyTag = this.add
       .text(0, 0, '현상금', { fontFamily: 'Galmuri9, monospace', fontSize: '10px', color: '#ffffff', backgroundColor: '#ff3b4e', padding: { x: 3, y: 1 } })
@@ -131,6 +141,7 @@ export class GameScene extends Phaser.Scene {
       this.ctrl.destroy();
       this.coach.destroy();
       this.roundHud.destroy();
+      this.guardG.destroy();
     });
   }
 

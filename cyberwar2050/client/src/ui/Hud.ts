@@ -20,6 +20,7 @@ import { CAUSE_ICON, CAUSE_KO, icon } from './icons.ts';
 import type { IconName } from './icons.ts';
 import { Minimap } from './minimap.ts';
 import { uiSound } from '../audio/engine.ts';
+import { AIM_LABEL, cycleAimSetting, getAimSetting } from '../settings.ts';
 
 const FEED_MAX = 7;
 const FEED_LIFE = 6000;
@@ -28,21 +29,23 @@ const VEHICLE_KO = { coupe: '쿠페', truck: '트럭', bike: '바이크' } as co
 
 const CONTROLS: [string, string][] = [
   ['W A S D', '이동 (보는 방향 = 이동 방향)'],
-  ['J · 좌클릭', '공격 / 사용 (키보드는 자동 조준)'],
-  ['K · 우클릭 · G', '수류탄'],
-  ['L · F', '빠른 근접 베기'],
+  ['J', '공격 / 사용 — 자동 조준 (꾹 누르기)'],
+  ['K', '수류탄'],
+  ['L', '빠른 근접 베기'],
+  ['Q · 1 2 3', '무기: 블래스터 · 블레이드 · 나노 치유 빔'],
   ['Shift', '달리기'],
   ['Space', '회피 구르기 · 차에서는 드리프트'],
-  ['E', '차량 탑승 / 하차'],
-  ['E 길게', '쓰러진 친구 구조'],
-  ['Q · 1 2 3 · 휠', '무기: 블래스터 · 블레이드 · 나노 치유 빔'],
+  ['E', '차량 탑승 / 하차 · 길게: 쓰러진 친구 구조'],
   ['R', '재장전'],
   ['H', '경적'],
-  ['마우스', '조준 (마우스를 움직이면 자동 전환)'],
-  ['Tab', '점수판'],
+  ['Tab', '점수판 (누르고 있기)'],
   ['M', '전체 지도'],
   ['N', '소리 켜기/끄기'],
-  ['Esc', '메뉴'],
+  ['T', '해볼 것 목록 접기/펴기'],
+  ['/ · F1', '조작법'],
+  ['Esc', '메뉴 (↑↓ 이동 · Enter 선택) — 조준 설정, 초대 링크, 맵 초기화'],
+  ['Enter', '튜토리얼 건너뛰기'],
+  ['마우스 (선택)', '좌클릭 공격 · 우클릭 수류탄 · 조준은 Esc 메뉴에서 마우스로 바꿀 수 있다'],
 ];
 
 export const createHud: CreateHud = ({ net, root, sfx }) => {
@@ -265,39 +268,68 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       <div class="modal-title"><span class="en">CONTROLS</span> 조작법</div>
       <div class="help-grid">${CONTROLS.map(([k, d]) => `<div class="kc">${k.split(' · ').map((x) => `<span class="kcap">${esc(x)}</span>`).join('')}</div><div class="kd">${esc(d)}</div>`).join('')}</div>
       <div class="help-tip">목표: 5분 라운드 동안 점수 1등. 처치·파괴·구조가 점수, 1등은 현상금 표적이 된다. 연료 탱크는 연쇄 폭발한다.</div>
-      <button class="btn clickable" data-act="close">알겠다 <span class="kcap">F1</span></button></div>`;
+      <button class="btn clickable" data-act="close">알겠다 <span class="kcap">Enter</span> <span class="kcap">Esc</span> <span class="kcap">/</span></button></div>`;
   };
 
   const setHelp = (open: boolean) => {
     helpOpen = open;
     if (open) renderHelp();
     toggle(help, 'open', open);
+    document.body.classList.toggle('cw-modal', open || menuOpen);
+    if (open) (help.querySelector('button') as HTMLButtonElement | null)?.focus();
+    else if (!menuOpen) (document.activeElement as HTMLElement | null)?.blur?.();
     uiSound(open ? 'open' : 'close');
   };
 
   const renderMenu = () => {
     const me = lastRs?.me;
     const host = !!me?.host;
+    menu.dataset.host = String(host);
+    const focusedAct = (document.activeElement as HTMLElement | null)?.dataset?.act;
     const resetBlock = confirmReset
       ? `<div class="confirm"><div>정말 맵을 초기화할까? 모두 리스폰되고 점수가 초기화된다.</div>
           <div class="row"><button class="btn danger clickable" data-act="reset-yes">초기화</button><button class="btn ghost clickable" data-act="reset-no">취소</button></div></div>`
       : `<button class="btn clickable ${host ? 'warn' : 'disabled'}" data-act="reset" ${host ? '' : 'disabled'}>맵 초기화 (새 라운드)</button>
          ${host ? '' : '<div class="note">방장만 맵을 초기화할 수 있다</div>'}`;
     menu.innerHTML = `<div class="panel modal menu">
-      <div class="modal-title"><span class="en">PAUSE</span> 메뉴 <small>게임은 계속 진행 중</small></div>
+      <div class="modal-title"><span class="en">PAUSE</span> 메뉴 <small>↑↓ 이동 · Enter 선택 · Esc 닫기 (게임은 계속 진행 중)</small></div>
       <button class="btn clickable" data-act="resume">계속하기</button>
       <button class="btn ghost clickable" data-act="help">조작법</button>
+      <button class="btn ghost clickable" data-act="aim">조준: ${esc(AIM_LABEL[getAimSetting()])}</button>
       <button class="btn ghost clickable" data-act="mute">${sfx.muted ? '소리 켜기' : '소리 끄기'}</button>
       ${resetBlock}
       <button class="btn ghost clickable" data-act="invite">초대 링크 복사 · ${esc(net.roomCode)}</button>
       <button class="btn exit clickable" data-act="leave">나가기</button></div>`;
+    // re-rendering replaces the buttons: keep the keyboard focus on the same choice
+    if (focusedAct) (menu.querySelector(`[data-act="${focusedAct}"]:not([disabled])`) as HTMLButtonElement | null)?.focus();
   };
 
+  /** Keyboard focus inside the open menu: the first (or a given) enabled button. */
+  const focusMenu = (act?: string) => {
+    const go = () => {
+      const btns = [...menu.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+      const b = (act && btns.find((x) => x.dataset.act === act)) || btns[0];
+      b?.focus();
+    };
+    go();
+    // the menu is re-rendered inside the click that Enter produced; focus again once that event is done
+    setTimeout(() => menuOpen && go(), 0);
+  };
+  const moveMenuFocus = (dir: number) => {
+    const root = helpOpen ? help : menu;
+    const btns = [...root.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+    if (!btns.length) return;
+    const i = btns.indexOf(document.activeElement as HTMLButtonElement);
+    btns[(i + dir + btns.length) % btns.length].focus();
+  };
   const setMenu = (open: boolean) => {
     menuOpen = open;
     confirmReset = false;
     if (open) renderMenu();
     toggle(menu, 'open', open);
+    document.body.classList.toggle('cw-modal', open || helpOpen);
+    if (open) focusMenu();
+    else (document.activeElement as HTMLElement | null)?.blur?.();
     uiSound(open ? 'open' : 'close');
   };
 
@@ -324,14 +356,22 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       case 'mute':
         toggleMute();
         renderMenu();
+        focusMenu('mute');
+        break;
+      case 'aim':
+        cycleAimSetting();
+        renderMenu();
+        focusMenu('aim');
         break;
       case 'reset':
         confirmReset = true;
         renderMenu();
+        focusMenu('reset-no');
         break;
       case 'reset-no':
         confirmReset = false;
         renderMenu();
+        focusMenu('reset');
         break;
       case 'reset-yes':
         net.resetMap();
@@ -341,13 +381,20 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         void copyInvite();
         break;
       case 'leave':
+        (window as unknown as { __cwAllowLeave?: () => void }).__cwAllowLeave?.();
         location.href = location.origin + location.pathname;
         break;
       case 'reload':
+        (window as unknown as { __cwAllowLeave?: () => void }).__cwAllowLeave?.();
         location.reload();
         break;
     }
   };
+  // a mouse click must not leave focus on a HUD button (Space/Enter would press it again)
+  const onAnyClick = (e: MouseEvent) => {
+    if (e.detail > 0 && (e.target as HTMLElement).closest?.('.cw-hud button')) (document.activeElement as HTMLElement | null)?.blur?.();
+  };
+  hud.addEventListener('click', onAnyClick, true);
   menu.addEventListener('click', onModalClick);
   help.addEventListener('click', onModalClick);
   disc.addEventListener('click', onModalClick);
@@ -363,6 +410,12 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (isTyping(e) || disconnected) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // leave Cmd/Ctrl combos to the browser and macOS
+    if ((menuOpen || helpOpen) && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+      e.preventDefault();
+      moveMenuFocus(e.code === 'ArrowUp' ? -1 : 1);
+      return;
+    }
     switch (e.code) {
       case 'Tab':
         e.preventDefault();
@@ -383,6 +436,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         if (!e.repeat) toggleMute();
         break;
       case 'F1':
+      case 'Slash': // '/' or '?': F1 needs fn on a MacBook
         e.preventDefault();
         if (!e.repeat) setHelp(!helpOpen);
         break;
@@ -742,6 +796,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         <div class="disc-reason">${esc(reason || '서버와의 연결이 끊어졌다')}</div>
         <div class="row"><button class="btn clickable" data-act="reload">다시 연결</button><button class="btn ghost clickable" data-act="leave">타이틀로</button></div></div>`;
       toggle(disc, 'open', true);
+      (disc.querySelector('button') as HTMLButtonElement | null)?.focus();
       uiSound('error');
     },
     destroy() {

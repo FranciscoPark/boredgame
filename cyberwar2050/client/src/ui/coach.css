@@ -257,3 +257,11 @@
 body.aim-kbd .crosshair {
   display: none;
 }
+
+/* in game: no overscroll swipe navigation, no pinch/pan handling by the page */
+html.cw-guarded,
+html.cw-guarded body {
+  overscroll-behavior: none;
+  touch-action: none;
+  overflow: hidden;
+}

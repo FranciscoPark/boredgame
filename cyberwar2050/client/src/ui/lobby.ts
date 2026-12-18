@@ -46,6 +46,7 @@ export const createLobby: CreateLobby = (root) => {
   codeIn.spellcheck = false;
   const joinBtn = h('button', 'lb-btn cyan', joinRow, '참가');
   joinBtn.type = 'button';
+  h('div', 'lb-keys', card, `<span class="kcap">Enter</span> 방 만들기 · 코드를 넣고 <span class="kcap">Enter</span> 참가 · <span class="kcap">Tab</span> 다음 칸`);
   const err = h('div', 'lb-err', card);
   h('div', 'lb-busy', card, 'CONNECTING');
 
@@ -55,13 +56,14 @@ export const createLobby: CreateLobby = (root) => {
     main,
     [
       ['WASD', '이동'],
-      ['마우스', '조준 · 공격'],
-      ['G', '수류탄'],
+      ['J', '공격 (자동 조준)'],
+      ['K', '수류탄'],
+      ['Q', '무기'],
       ['Shift', '달리기'],
       ['Space', '구르기'],
       ['E', '탑승 · 구조'],
-      ['1 2 3', '무기'],
-      ['F1', '전체 조작법'],
+      ['/', '전체 조작법'],
+      ['마우스', '없어도 된다'],
     ]
       .map(([k, d]) => `<span><span class="kcap">${k}</span>${d}</span>`)
       .join(''),

@@ -264,6 +264,20 @@ async function main() {
     });
     contexts.push(ctx);
     ctx.setDefaultTimeout(20000);
+    if (i === 4) {
+      // P5 is the MacBook-trackpad player: count every real pointer/wheel event its page ever sees
+      await ctx.addInitScript(() => {
+        window.__ptr = 0;
+        window.__ptrLog = [];
+        for (const t of ['pointerdown', 'pointermove', 'mousedown', 'click', 'wheel', 'contextmenu'])
+          window.addEventListener(t, (e) => {
+            if (!e.isTrusted) return;
+            if (e.type === 'click' && e.detail === 0) return; // Enter/Space on a focused button, not a pointer
+            window.__ptr++;
+            window.__ptrLog.push(`${e.type}@${e.clientX},${e.clientY} detail=${e.detail} on ${e.target?.className || e.target?.tagName}`);
+          }, true);
+      });
+    }
     const page = await ctx.newPage();
     watchPage(page, `P${i + 1}`);
     pages.push(page);
@@ -296,9 +310,17 @@ async function main() {
     for (let i = 1; i < 5; i++) {
       const pg = pages[i];
       if (i === 4) {
+        // keyboard only: invite link, type the nickname into the focused field, Enter joins
         await pg.goto(`${BASE}?room=${code}`);
         await pg.waitForSelector('.lb-input');
         assert((await pg.inputValue('.lb-code')) === code, 'invite link did not prefill code');
+        await pg.waitForFunction(() => document.activeElement?.classList.contains('lb-input'), null, { timeout: 3000 });
+        await pg.keyboard.type(NAMES[i]);
+        log(`P${i + 1} join by Enter`);
+        await pg.keyboard.press('Enter');
+        await installEventLog(pg);
+        log(`P${i + 1} in game`);
+        continue;
       } else {
         await pg.goto(BASE);
         await pg.waitForSelector('.lb-input');
@@ -312,8 +334,8 @@ async function main() {
     }
     for (const pg of pages) ids.push(await pg.evaluate(() => window.__cw.net.myId));
     // first-run controls overlay: dismiss it like a player would
-    for (const pg of pages) {
-      await pg.waitForSelector('[data-act="close"]', { state: 'visible', timeout: 4000 }).then(() => pg.click('[data-act="close"]')).catch(() => {});
+    for (const pg of pages.slice(0, 4)) {
+      await pg.waitForSelector('[data-act="close"]', { state: 'visible', timeout: 1500 }).then(() => pg.click('[data-act="close"]')).catch(() => {});
     }
     assert(new Set(ids).size === 5, 'ids not unique ' + ids);
     for (const pg of pages)
@@ -342,6 +364,9 @@ async function main() {
     const walk0 = await pages[1].textContent('.coach-walk .cw-text');
     assert(/이동/.test(walk0), 'walkthrough step 1 is not about moving: ' + walk0);
     await shot(pages[1], '18-onboarding');
+    // P5 skips the tutorial with Enter
+    await pages[4].keyboard.press('Enter');
+    await pages[4].waitForSelector('.coach-walk.on', { state: 'hidden', timeout: 3000 });
     return `code ${code}, ids ${ids.join(',')}, 6th: "${err}", walkthrough + hint bar + try list shown`;
   });
   if (ids.length !== 5) throw new Error('cannot continue without 5 players');
@@ -470,7 +495,7 @@ async function main() {
     await shot(pages[D], '06-downed');
     await teleport(pages[4], ids[4], pd.x + 12, pd.y);
     const m2 = await Promise.all(pages.map(mark));
-    await setIntent(pages[4], { interact: true, mx: 0, my: 0 });
+    await pages[4].keyboard.down('KeyE'); // P5 plays keyboard-only
     await sleep(1200);
     await shot(pages[4], '07-reviving');
     try {
@@ -479,7 +504,7 @@ async function main() {
       throw new Error(e.message + ' | downed=' + JSON.stringify(await pstate(pages[0], ids[D])) + ' | reviver=' + JSON.stringify(await pstate(pages[0], ids[4])));
     }
     for (let i = 0; i < 5; i++) await waitEv(pages[i], m2[i], { t: 'revive', target: ids[D], by: ids[4] }, { timeout: 6000 });
-    await setIntent(pages[4], { interact: false });
+    await pages[4].keyboard.up('KeyE');
     const p = await waitPlayer(pages[1], ids[D], "p.life==='alive' && p.hp>0", 3000);
     return `revived after ~2.2 s, hp=${p.hp.toFixed(0)}`;
   });
@@ -646,8 +671,12 @@ async function main() {
     const nProp = evs.filter((e) => e.t === 'propDestroyed').length;
     const nEx = evs.filter((e) => e.t === 'explosion').length;
     // chain: the first prop destroyed was the target, the rest followed from the blasts
-    const firstProp = evs.find((e) => e.t === 'propDestroyed');
-    assert(firstProp.id === plan.target, 'first destroyed prop was not the target');
+    // the chain starts at the target: at least two explosions from props follow its destruction
+    // (a bolt's spread may clip a stray lamp or bin on the way first; that is not part of the chain)
+    const ti = evs.findIndex((e) => e.t === 'propDestroyed' && e.id === plan.target);
+    assert(ti >= 0, 'the target was never destroyed');
+    const after = evs.slice(ti + 1).filter((e) => e.t === 'explosion' && e.source === 'prop').length;
+    assert(after >= 2, `only ${after} prop explosions followed the target`);
     return `shot ${plan.kind}#${plan.target} (${plan.neighbours} explosive neighbours): ${nProp} propDestroyed, ${nEx} prop explosions`;
   });
 
@@ -730,9 +759,25 @@ async function main() {
     const { x, y } = cands[Math.floor(cands.length / 3)];
     await fresh(K, T);
     await Promise.all([0, 2, 4].map((i) => teleport(pages[i], ids[i], x - 60 - i * 20, y)));
-    // aim mode follows the last input: mouse movement -> mouse, J -> keyboard
+    // default aim setting is keyboard-only: even a big mouse movement keeps keyboard aim
     await pk.mouse.move(300, 300);
     await pk.mouse.move(700, 420, { steps: 6 });
+    await sleep(200);
+    assert((await pk.evaluate(() => window.__cw.aim().mode)) === 'keyboard', 'keyboard-only setting flipped to mouse aim');
+    // switch the setting to auto with the keyboard: Esc, arrows to 조준, Enter, Esc
+    await pk.keyboard.press('Escape');
+    await pk.waitForSelector('.modal-back.open [data-act="aim"]', { timeout: 3000 });
+    for (let k = 0; k < 8 && !(await pk.evaluate(() => document.activeElement?.dataset?.act === 'aim')); k++) await pk.keyboard.press('ArrowDown');
+    await pk.keyboard.press('Enter');
+    await waitFn(pk, () => localStorage.getItem('cw2050.aim') === 'auto', 2000, 'aim setting auto via menu');
+    await sleep(450); // menu fade-in
+    await shot(pk, '28-menu-aim-setting');
+    await pk.keyboard.press('Escape');
+    // auto: a small brush does not flip, a big deliberate movement does
+    await pk.mouse.move(705, 425, { steps: 3 });
+    await sleep(150);
+    assert((await pk.evaluate(() => window.__cw.aim().mode)) === 'keyboard', 'a small brush flipped aiming to mouse');
+    await pk.mouse.move(300, 300, { steps: 6 });
     await waitFn(pk, () => window.__cw.aim().mode === 'mouse', 3000, "() => window.__cw.aim().mode === 'mouse'");
     await teleport(pk, kid, x, y, [pages[0]]);
     // move: hold D (also makes the player face east)
@@ -955,6 +1000,104 @@ async function main() {
     await sleep(800);
     await shot(pages[0], '27-next-round');
     return `scores ${scores.join('/')}, bounty p1→${lead}, winner ${end.results[0].id} (${end.results[0].score}), awards ${end.awards.map((a) => a.key).join(',')}, auto reset → round ${r0 + 1}`;
+  });
+
+  // 13. trackpad gestures cannot hurt a player ------------------------------------------
+  await scenario('13 trackpad: wheel/pinch/swipe change neither weapon, aim, zoom nor page', async () => {
+    const pg = pages[0];
+    await waitPlayer(pg, ids[0], "p.life==='alive'", 15000, 'alive');
+    await pg.keyboard.press('Digit1');
+    await waitPlayer(pg, ids[0], "p.weapon==='blaster'", 3000);
+    const zoom0 = await pg.evaluate(() => ({ vv: window.visualViewport?.scale ?? 1, dpr: window.devicePixelRatio, url: location.href }));
+    // real two-finger scrolls (wheel events) in both directions
+    await pg.mouse.move(640, 360);
+    for (let k = 0; k < 6; k++) await pg.mouse.wheel(0, k % 2 ? -240 : 240);
+    await pg.mouse.wheel(300, 0); // horizontal swipe
+    // real pinch as Chrome reports it: ctrl + wheel
+    await pg.keyboard.down('Control');
+    await pg.mouse.wheel(0, -400);
+    await pg.keyboard.up('Control');
+    await sleep(400);
+    const me = await pstate(pg, ids[0]);
+    assert(me.weapon === 'blaster', 'wheel switched weapon to ' + me.weapon);
+    assert((await pg.evaluate(() => window.__cw.aim().mode)) === 'keyboard', 'wheel/brush flipped aiming to mouse');
+    // every wheel / pinch / Safari gesture event is cancelled in game
+    const cancelled = await pg.evaluate(() => {
+      const c = document.querySelector('canvas');
+      const fire = (ev) => (c.dispatchEvent(ev), ev.defaultPrevented);
+      return {
+        pinch: fire(new WheelEvent('wheel', { deltaY: -120, ctrlKey: true, cancelable: true, bubbles: true })),
+        scroll: fire(new WheelEvent('wheel', { deltaY: 120, cancelable: true, bubbles: true })),
+        swipe: fire(new WheelEvent('wheel', { deltaX: 200, cancelable: true, bubbles: true })),
+        safariPinch: fire(new Event('gesturestart', { cancelable: true, bubbles: true })),
+        overscroll: getComputedStyle(document.documentElement).overscrollBehaviorX,
+      };
+    });
+    assert(cancelled.pinch && cancelled.scroll && cancelled.swipe && cancelled.safariPinch, 'not cancelled ' + JSON.stringify(cancelled));
+    assert(cancelled.overscroll === 'none', 'overscroll-behavior is ' + cancelled.overscroll);
+    const zoom1 = await pg.evaluate(() => ({ vv: window.visualViewport?.scale ?? 1, dpr: window.devicePixelRatio, url: location.href }));
+    assert(zoom1.vv === zoom0.vv && zoom1.dpr === zoom0.dpr, `page zoom changed ${JSON.stringify(zoom0)} -> ${JSON.stringify(zoom1)}`);
+    // a back gesture/key that gets through stays in the game
+    await pg.goBack({ timeout: 3000 }).catch(() => null);
+    await sleep(500);
+    const after = await pg.evaluate(() => ({ url: location.href, connected: window.__cw?.net.connected, toast: [...document.querySelectorAll('.rh-toast')].map((e) => e.textContent).join('|') }));
+    assert(after.connected && after.url === zoom0.url, 'back navigation left the game ' + JSON.stringify(after));
+    assert(/뒤로 가기/.test(after.toast), 'no hint after blocked back: ' + after.toast);
+    return `weapon kept, aim kept, pinch/scroll/swipe/gesture cancelled, zoom ${zoom1.vv}, back blocked`;
+  });
+
+  // 14. MacBook keyboard-only session (P5): joined by Enter, played, round end + next round, menus by keys
+  await scenario('14 P5 keyboard-only session: no pointer events from join to next round', async () => {
+    const pg = pages[4];
+    const pid = ids[4];
+    const info = await pg.evaluate(() => window.__cw.net.roundInfo);
+    assert(info.phase === 'play' && info.no >= 3, 'P5 is not in the next round: ' + JSON.stringify(info));
+    await waitPlayer(pg, pid, "p.life==='alive'", 15000, 'alive');
+    // play: move, switch weapon, fire
+    const before = await pstate(pages[0], pid);
+    await pg.keyboard.down('KeyS');
+    await sleep(450);
+    await pg.keyboard.up('KeyS');
+    await waitPlayer(pages[0], pid, `Math.hypot(p.x-(${before.x}),p.y-(${before.y}))>15`, 3000, 'moved by keys');
+    let m = await mark(pg);
+    await pg.keyboard.press('KeyQ');
+    await pg.keyboard.press('KeyQ');
+    await pg.keyboard.press('KeyQ'); // back to the blaster
+    await pg.keyboard.down('KeyJ');
+    await waitEv(pg, m, { t: 'shot', by: pid }, { timeout: 3000 });
+    await pg.keyboard.up('KeyJ');
+    // scoreboard (hold Tab), big map (M), mute (N twice), help (/), menu (Esc, arrows, Enter on 계속하기)
+    await pg.keyboard.down('Tab');
+    await waitFn(pg, () => !!document.querySelector('.board.open, .scoreboard.open, [class*="board"].open'), 2000, 'scoreboard open on Tab');
+    await pg.keyboard.up('Tab');
+    await pg.keyboard.press('KeyM');
+    await waitFn(pg, () => !!document.querySelector('[class*="bigmap"].open'), 2000, 'big map on M');
+    await pg.keyboard.press('KeyM');
+    const muted0 = await pg.evaluate(() => localStorage.getItem('cw2050.muted'));
+    await pg.keyboard.press('KeyN');
+    const muted1 = await pg.evaluate(() => localStorage.getItem('cw2050.muted'));
+    await pg.keyboard.press('KeyN');
+    assert(muted0 !== muted1, `N did not toggle mute (${muted0} -> ${muted1})`);
+    await pg.keyboard.press('Slash');
+    await waitFn(pg, () => !!document.querySelector('.modal-back.open .help'), 2000, 'help on /');
+    await sleep(450); // fade-in
+    await shot(pg, '29-help-keyboard');
+    await pg.keyboard.press('Escape');
+    await waitFn(pg, () => !document.querySelector('.modal-back.open'), 2000, 'help closed by Esc');
+    await pg.keyboard.press('Escape');
+    await waitFn(pg, () => document.activeElement?.dataset?.act === 'resume', 2000, 'menu focus on 계속하기');
+    await pg.keyboard.press('ArrowDown');
+    await pg.keyboard.press('ArrowUp');
+    await pg.keyboard.press('Enter');
+    await waitFn(pg, () => !document.querySelector('.modal-back.open') && !document.body.classList.contains('cw-modal'), 2000, 'menu closed by Enter on 계속하기');
+    // still playing after all that
+    m = await mark(pg);
+    await pg.keyboard.down('KeyJ');
+    await waitEv(pg, m, { t: 'shot', by: pid }, { timeout: 3000 });
+    await pg.keyboard.up('KeyJ');
+    const ptr = await pg.evaluate(() => window.__ptr);
+    assert(ptr === 0, `P5 page saw ${ptr} pointer/wheel events: ` + (await pg.evaluate(() => window.__ptrLog.join(' | '))));
+    return `round ${info.no}, moved + fired, Tab/M/N/'/'/Esc menu by keys, pointer events on P5 page: ${ptr}`;
   });
 
   // 10. errors ------------------------------------------------------------------
