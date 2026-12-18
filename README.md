@@ -124,3 +124,4 @@ docs/           ADDING_A_GAME.md(게임 추가 계약), 스크린숏
 ## 라이선스
 
 [MIT](LICENSE)
+
