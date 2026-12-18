@@ -45,7 +45,9 @@ export function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRend
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.ceil(w));
   c.height = Math.max(1, Math.ceil(h));
-  const ctx = c.getContext('2d', { willReadFrequently: false })!;
+  // CPU-backed: Phaser's addCanvas reads every canvas back (getImageData); with GPU canvases that
+  // readback cost ~1.4 s per map reset
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingEnabled = false;
   return [c, ctx];
 }
