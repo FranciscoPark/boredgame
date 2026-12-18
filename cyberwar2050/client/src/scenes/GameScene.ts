@@ -88,6 +88,9 @@ export class GameScene extends Phaser.Scene {
   private roundHud!: RoundHud;
   private guardG!: GestureGuard;
   private bountyG!: Phaser.GameObjects.Graphics;
+  private blackout!: Phaser.GameObjects.Image;
+  private zoneG!: Phaser.GameObjects.Graphics;
+  private zoneText!: Phaser.GameObjects.Text;
   private bountyTag!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -129,6 +132,27 @@ export class GameScene extends Phaser.Scene {
     });
     (window as unknown as { __cwAllowLeave?: () => void }).__cwAllowLeave = () => this.guardG.allowLeave();
     this.bountyG = this.add.graphics().setDepth(3950);
+    // blackout: darkness with a small light around the player; above the world (depth = y), below fx
+    if (!this.textures.exists('cw_blackout')) {
+      const S = 1800;
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      const c2 = cv.getContext('2d')!;
+      const grad = c2.createRadialGradient(S / 2, S / 2, 22, S / 2, S / 2, 105);
+      grad.addColorStop(0, 'rgba(2,2,8,0)');
+      grad.addColorStop(1, 'rgba(2,2,8,0.97)');
+      c2.fillStyle = grad;
+      c2.fillRect(0, 0, S, S);
+      this.textures.addCanvas('cw_blackout', cv);
+    }
+    this.blackout = this.add.image(0, 0, 'cw_blackout').setDepth(3000).setAlpha(0).setVisible(false);
+    this.zoneG = this.add.graphics().setDepth(3940);
+    this.zoneText = this.add
+      .text(0, 0, '', { fontFamily: 'Galmuri11, monospace', fontSize: '16px', color: '#ffffff', stroke: '#ff3b4e', strokeThickness: 3 })
+      .setOrigin(0.5)
+      .setResolution(4)
+      .setDepth(3941)
+      .setVisible(false);
     this.bountyTag = this.add
       .text(0, 0, '현상금', { fontFamily: 'Galmuri9, monospace', fontSize: '10px', color: '#ffffff', backgroundColor: '#ff3b4e', padding: { x: 3, y: 1 } })
       .setOrigin(0.5, 1)
@@ -163,6 +187,31 @@ export class GameScene extends Phaser.Scene {
     const v = cam.worldView;
     return { x: (x - v.x) * cam.zoom, y: (y - v.y) * cam.zoom, w: cam.width, h: cam.height };
   };
+
+  /** City disasters: blackout darkness around the player, orbital strike zone with its countdown. */
+  private drawDisaster(rs: RenderState, time: number, delta: number) {
+    const d = this.net.roundInfo?.disaster ?? null;
+    const dark = d?.kind === 'blackout' && d.phase === 'active';
+    const a = this.blackout.alpha + ((dark ? 1 : 0) - this.blackout.alpha) * Math.min(1, delta / 400);
+    this.blackout.setAlpha(a).setVisible(a > 0.01);
+    const me = rs.me;
+    if (me) this.blackout.setPosition(me.x, me.y);
+    const g = this.zoneG;
+    g.clear();
+    if (!d || d.kind !== 'strike' || d.r <= 0) {
+      this.zoneText.setVisible(false);
+      return;
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(time / 120);
+    g.fillStyle(0xff3b4e, 0.1 + pulse * 0.1);
+    g.fillCircle(d.x, d.y, d.r);
+    g.lineStyle(2, 0xff3b4e, 0.9);
+    g.strokeCircle(d.x, d.y, d.r);
+    g.lineStyle(1, 0xffffff, 0.5);
+    g.strokeCircle(d.x, d.y, d.r * (1 - ((time / 1000) % 1)));
+    const left = d.phase === 'warn' ? d.left + 10 : d.left;
+    this.zoneText.setPosition(d.x, d.y).setText(`궤도 폭격 ${Math.ceil(left)}`).setVisible(true);
+  }
 
   /** Red target ring + tag on the bounty holder, visible to everyone. */
   private drawBounty(rs: RenderState, time: number) {
@@ -355,6 +404,7 @@ export class GameScene extends Phaser.Scene {
     this.coach.update(rs, intent, this.ctrl.aimMode, now, this.project);
     this.roundHud.update(rs, now, this.projectRaw);
     this.drawBounty(rs, time);
+    this.drawDisaster(rs, time, delta);
     this.atmo.update(this.cameras.main, delta, time);
   }
 

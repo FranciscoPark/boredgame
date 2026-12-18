@@ -195,7 +195,22 @@ function droneTargetable(p: ServerPlayer): boolean {
   return targetable(p) && nowT - (p.scratch.respawnAt ?? -99) > DRONE_GRACE;
 }
 
+const rampage = new WeakMap<World, string>();
+/** Robot rampage disaster: every hostile robot hunts this player ('' = off). */
+export function setRampageTarget(world: World, id: string): void {
+  rampage.set(world, id);
+}
+
 function acquire(world: World, n: ServerNpc, range: number): void {
+  const hunt = rampage.get(world);
+  if (hunt) {
+    const t = world.players.get(hunt);
+    if (t && t.life === 'alive') {
+      n.target = hunt;
+      n.scratch.losT = world.time;
+      return;
+    }
+  }
   if ((n.scratch.retargetT ?? 0) > 0) return;
   n.scratch.retargetT = RETARGET_EVERY;
   const cur = n.target ? world.players.get(n.target) : undefined;

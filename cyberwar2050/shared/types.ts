@@ -64,6 +64,16 @@ export interface PickupState {
 
 export type RoundPhase = 'play' | 'results';
 
+export type DisasterKind = 'blackout' | 'strike' | 'rampage';
+export interface DisasterInfo {
+  kind: DisasterKind;
+  phase: 'warn' | 'active';
+  left: number; // seconds left in this phase
+  x: number; // strike zone centre / radius (0 for others)
+  y: number;
+  r: number;
+}
+
 /** Round clock and bounty, sent in every snapshot. */
 export interface RoundInfo {
   no: number; // equals the map round (increments on every map reset)
@@ -71,6 +81,7 @@ export interface RoundInfo {
   left: number; // seconds left in this phase
   leader: PlayerId | ''; // current bounty holder
   double: boolean; // last minute: all points doubled
+  disaster?: DisasterInfo | null; // city event in progress
 }
 
 export type ScoreReason =

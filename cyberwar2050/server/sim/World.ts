@@ -24,6 +24,8 @@ import * as npc from './npc.ts';
 import * as vehicles from './vehicles.ts';
 import { RoundSystem } from './round.ts';
 import * as pickups from './pickups.ts';
+import * as disasters from './disasters.ts';
+import { ROUND } from './round.ts';
 import type {
   CombatModule,
   DestructionModule,
@@ -170,6 +172,7 @@ export class World implements WorldApi {
     this.safe('vehicles.spawnInitialVehicles', () => vehicles.spawnInitialVehicles(this));
     this.safe('npc.spawnInitialNpcs', () => npc.spawnInitialNpcs(this));
     this.safe('pickups.initPickups', () => pickups.initPickups(this));
+    this.safe('disasters.reset', () => disasters.resetDisasters(this, ROUND.seconds));
     this.dirty.clear(); // clients get the full list in welcome / mapReset
   }
 
@@ -355,6 +358,7 @@ export class World implements WorldApi {
     this.safe('pickups.updatePickups', () => pickups.updatePickups(this, dt));
 
     // 9b. round clock, bounty, results, automatic reset request
+    this.safe('disasters.update', () => disasters.updateDisasters(this, dt, ROUND.seconds - this.rounds.left, this.rounds.phase === 'play', this.rounds.leader));
     this.safe('rounds.update', () => {
       if (this.rounds.update(dt)) this.autoResetPending = true;
     });
@@ -429,7 +433,7 @@ export class World implements WorldApi {
       projectiles: [...this.projectiles.values()].map(pickProjectile),
       destr,
       events: this.events,
-      round: this.rounds.info(this.round),
+      round: { ...this.rounds.info(this.round), disaster: disasters.disasterInfo(this) },
       pickups: [...this.pickups.values()].map((k) => (k.kind === 'coin' || k.kind === 'capsuleDrop' ? { id: k.id, kind: k.kind, x: k.x, y: k.y, value: k.value } : { id: k.id, kind: k.kind, x: k.x, y: k.y })),
     };
     const json = JSON.stringify(body, roundReplacer);
@@ -526,6 +530,9 @@ export class World implements WorldApi {
         this.safe('destruction.explode', () => destruction.explode(this, m.x as number, m.y as number, radius, m.damage as number, pid, 'debug'));
         return;
       }
+      case 'disaster':
+        disasters.triggerDisaster(this, String(m.kind) as never, this.rounds.leader);
+        break;
       case 'roundTime':
         this.rounds.setLeft(Number(m.seconds));
         break;

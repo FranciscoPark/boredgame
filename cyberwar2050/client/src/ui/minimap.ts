@@ -2,7 +2,7 @@
 import type { CityMap } from '../../../shared/map.ts';
 import { Ground, buildingStage } from '../../../shared/map.ts';
 import type { RenderState } from '../contracts.ts';
-import type { PlayerState } from '../../../shared/types.ts';
+import type { DisasterInfo, PlayerState } from '../../../shared/types.ts';
 import { PLAYER_COLORS } from '../../../shared/constants.ts';
 import { hex } from './dom.ts';
 
@@ -26,6 +26,8 @@ export class Minimap {
   readonly base: HTMLCanvasElement = document.createElement('canvas');
   private map: CityMap | null = null;
   dirty = true;
+  /** City disaster in progress (blackout hides the map; strike zone is drawn). */
+  disaster: DisasterInfo | null = null;
   /** Player ids drawn on the last draw (marker or edge arrow), per canvas kind; read by tests. */
   drawn: { small: string[]; big: string[] } = { small: [], big: [] };
 
@@ -116,6 +118,18 @@ export class Minimap {
     const X = (x: number) => (x - vx) * sx;
     const Y = (y: number) => (y - vy) * sy;
     const bs = this.base.width / map.width; // base px per world unit
+    if (this.disaster?.kind === 'blackout' && this.disaster.phase === 'active') {
+      // blackout: the minimap goes dark too
+      g.fillStyle = '#05040a';
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = t % 1000 < 500 ? '#ff3b4e' : '#7a1c28';
+      g.font = `bold ${big ? 22 : 12}px Galmuri11, Galmuri9, monospace`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('정전 · NO SIGNAL', W / 2, H / 2);
+      this.drawn[big ? 'big' : 'small'] = rs.players.map((p) => p.id); // (players are hidden on purpose)
+      return;
+    }
     g.globalAlpha = 0.6; // dim the city so players pop
     g.drawImage(this.base, vx * bs, vy * bs, vw * bs, vh * bs, 0, 0, W, H);
     g.globalAlpha = 1;
@@ -137,6 +151,18 @@ export class Minimap {
       if (n.x < vx || n.y < vy || n.x > vx + vw || n.y > vy + vh) continue;
       g.fillStyle = '#ff2a3a';
       g.fillRect(X(n.x) - 1.5, Y(n.y) - 1.5, 3, 3);
+    }
+    // orbital strike zone
+    const dz = this.disaster;
+    if (dz && dz.kind === 'strike' && dz.r > 0) {
+      const pulse = (t % 500) / 500;
+      g.fillStyle = `rgba(255,59,78,${0.18 + pulse * 0.12})`;
+      g.strokeStyle = '#ff3b4e';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(X(dz.x), Y(dz.y), dz.r * sx, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
     }
     // pickups (under players): med = green cross, coin = yellow dot, weapon = orange square, power-up = cyan diamond
     const k = big ? 1.25 : 1;

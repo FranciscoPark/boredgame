@@ -21,6 +21,7 @@ import { CAUSE_ICON, CAUSE_KO, icon } from './icons.ts';
 import type { IconName } from './icons.ts';
 import { Minimap } from './minimap.ts';
 import { uiSound } from '../audio/engine.ts';
+import { DISASTERS } from '../../../shared/constants.ts';
 import { AIM_LABEL, GORE_LABEL, cycleAimSetting, getAimSetting, getGore, setGore } from '../settings.ts';
 
 const FEED_MAX = 7;
@@ -46,6 +47,7 @@ const CONTROLS: [string, string][] = [
   ['N', '소리 켜기/끄기'],
   ['T', '해볼 것 목록 접기/펴기'],
   ['/ · F1', '조작법'],
+  ['도시 재난', '라운드마다 1~2번, 5초 전 경고: 정전(화면 어둡고 지도 꺼짐 25초) · 궤도 폭격(1등 주변 반경 110, 10초 뒤 전부 파괴) · 로봇 폭주(적대 로봇이 20초간 1등 사냥)'],
   ['보급 캡슐', '1분마다 하늘에서 떨어진다(6초 전 경고, 지도에 빨간 표시) · 먼저 열면 RPG 8발 + 방어구 + 공격력, +25점'],
   ['Esc', '메뉴 (↑↓ 이동 · Enter 선택) — 조준 설정, 초대 링크, 맵 초기화'],
   ['Enter', '튜토리얼 건너뛰기'],
@@ -555,6 +557,21 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       case 'streak':
         if (ev.n >= 2) pushFeed(`${actor(ctx, ev.id)}<span class="tag orange">×${ev.n} 연속 처치!</span>`, ev.id === myId ? 'mine' : '');
         return;
+      case 'disaster': {
+        const name = DISASTERS[ev.kind].name;
+        const what =
+          ev.kind === 'blackout' ? '도시 전체 정전! 지도도 꺼진다' : ev.kind === 'strike' ? '1등 주변이 폭격 구역 · 빨간 원 밖으로 피하라' : '모든 적대 로봇이 1등을 사냥한다';
+        if (ev.phase === 'warn') {
+          pushFeed(`<span class="cause orange">!</span><span class="tag orange">${name} ${Math.round(ev.left)}초 전</span>`, 'sys');
+          toast(`<span class="en">CITY ALERT</span>${name} ${Math.round(ev.left)}초 전 · ${what}`, 'big orange', 3200);
+        } else if (ev.phase === 'start') {
+          pushFeed(`<span class="cause orange">!</span><span class="tag orange">${name} 시작</span>`, 'sys');
+          if (ev.kind === 'strike') toast(`<span class="en">ORBITAL STRIKE</span>폭격까지 ${Math.round(ev.left)}초! 빨간 원 밖으로`, 'big orange', 2600);
+        } else {
+          pushFeed(`<span class="cause">!</span><span class="tag">${name} 끝</span>`, 'sys');
+        }
+        return;
+      }
       case 'capsuleIncoming':
         pushFeed(`<span class="cause yellow">▼</span><span class="tag orange">보급 캡슐 낙하 ${ev.in}초 전</span>`, 'sys');
         toast(`<span class="en">SUPPLY DROP</span>보급 캡슐 낙하! ${ev.in}초 · 지도의 빨간 표시로`, 'big orange', 2600);
@@ -674,6 +691,8 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
       lastMini = now;
       if (minimap.dirty) minimap.rebuild(net.destr);
       const bounty = net.roundInfo?.phase === 'play' ? net.roundInfo.leader : '';
+      const dis = net.roundInfo?.disaster ?? null;
+      minimap.disaster = dis;
       minimap.draw(mini, rs, myId, now, false, bounty);
       if (bigOpen) minimap.draw(bigCanvas, rs, myId, now, true, bounty);
     }

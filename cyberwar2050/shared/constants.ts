@@ -118,3 +118,11 @@ export const CAPSULE = {
   dmgUp: 1, // + one damage stack
   points: 25, // for opening it
 } as const;
+
+// ---- city disaster events (1-2 per round, never in the last minute) ----
+export const DISASTERS = {
+  blackout: { name: '정전', warn: 5, duration: 25 }, // screen dark, only nearby light, minimap off
+  strike: { name: '궤도 폭격', warn: 5, duration: 10, radius: 110 }, // zone on the leader, levelled at zero
+  rampage: { name: '로봇 폭주', warn: 5, duration: 20 }, // every hostile robot hunts the leader
+} as const;
+export const ROUND_DISASTERS = { min: 1, max: 2, earliest: 50, lastMinute: 60 } as const;

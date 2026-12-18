@@ -696,6 +696,9 @@ export const createSfx: CreateSfx = () => {
       case 'capsuleIncoming':
         S.alarm();
         return;
+      case 'disaster':
+        if (ev.phase !== 'end') S.alarm();
+        return;
       default:
         return;
     }

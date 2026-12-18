@@ -6,6 +6,7 @@ import type {
   InputFrame,
   NpcState,
   PlayerId,
+  DisasterKind,
   PickupKind,
   PickupState,
   PlayerState,
@@ -53,6 +54,7 @@ export type DebugMsg = { type: 'debug' } & (
   | { op: 'explode'; x: number; y: number; radius: number; damage: number }
   | { op: 'clearNpcs' } // removes all npcs and stops their respawn (deterministic tests)
   | { op: 'roundTime'; seconds: number } // set the seconds left in the current round phase
+  | { op: 'disaster'; kind: DisasterKind } // start a city event's warning now
 );
 
 export type ClientMsg = HelloMsg | InputMsg | CmdMsg | PingMsg | DebugMsg;
@@ -151,5 +153,6 @@ export type GameEvent =
   | { t: 'lastMinute' } // final minute: points doubled
   | { t: 'capsuleIncoming'; x: number; y: number; in: number } // a supply capsule lands here in `in` seconds
   | { t: 'capsuleLanded'; x: number; y: number }
+  | { t: 'disaster'; kind: DisasterKind; phase: 'warn' | 'start' | 'end'; x: number; y: number; r: number; left: number }
 
 export type { WeaponId };
