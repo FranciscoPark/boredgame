@@ -25,7 +25,9 @@ concurrency:
 # touches (src/games/<id>/), plus the shell checks; a change to shared code runs every group; docs and
 # pictures alone run no browser groups and no simulations. The other unit tests always run, except for a
 # change only to cyberwar2050/ (a separate game with its own workflow, cyberwar2050.yml): its test jobs run
-# no steps and pass, so the gates below still report.
+# no steps and pass, so the gates below still report. A pull request that mixes cyberwar2050/ with anything
+# else (only cyberwar2050.yml may come along) fails the plan with a message in Korean and English asking to
+# split it in two; with no plan, the gates below fail too, so it cannot merge. Pushes to main never fail this way.
 #
 # The required checks keep their names: `build-and-test (22)`, `build-and-test (24)` and `browser` are
 # small gate jobs that pass only when every job they stand for passed (or had nothing to run), and name
@@ -51,6 +53,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          # A mixed cyberwar2050/ pull request makes ci-plan exit 1; pipefail lets that fail the step.
+          set -o pipefail
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, .previous_filename // empty' \
               | tee /dev/stderr | node scripts/ci-plan.mjs pull_request
@@ -182,7 +186,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREFIX: 'e2e ('
-          # The groups the plan chose (none for docs alone); if the plan itself failed, a job that never runs.
+          # The groups the plan chose (none for docs alone); if the plan itself failed (as for a pull request mixing
+          # cyberwar2050/ with other files), a job that never runs.
           EXPECT: ${{ needs.plan.outputs.groups || '["plan"]' }}
           NOTE: 'groups: ${{ needs.plan.outputs.groups }}'
         run: *gate
