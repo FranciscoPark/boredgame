@@ -30,7 +30,7 @@ class SimsFirst extends BaseSequencer {
 
 export default mergeConfig(viteConfig, {
   test: {
-    include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'scripts/**/*.test.mjs'],
     environment: 'node',
     testTimeout: 60000,
     // Every core: the workers run the simulations, the main process mostly waits.

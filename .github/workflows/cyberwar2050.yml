@@ -1,0 +1,44 @@
+name: cyberwar2050
+
+# A separate game in cyberwar2050/, checked on its own: its own package, lockfile and scripts. The board-game
+# CI (ci.yml) leaves a change only to this folder alone (scripts/ci-plan.mjs). Not a required check.
+on:
+  pull_request:
+    paths:
+      - 'cyberwar2050/**'
+      - '.github/workflows/cyberwar2050.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'cyberwar2050/**'
+      - '.github/workflows/cyberwar2050.yml'
+
+# Runs on pull requests from forks: read only, no secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: cyberwar2050-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: cyberwar2050
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: cyberwar2050/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
