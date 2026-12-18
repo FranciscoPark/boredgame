@@ -2,7 +2,7 @@
 // node client/src/dev/shots.mjs [query] [outDir]
 import { chromium } from 'playwright-core';
 const query = process.argv[2] ?? 'seed=2050&nohud=1';
-const outDir = process.argv[3] ?? 'docs/screenshots';
+const outDir = process.argv[3] ?? 'test-results/dev-screenshots';
 const only = process.argv[4] ?? '';
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

@@ -362,6 +362,7 @@ export const createFx: CreateFx = (scene) => {
 
   /** Directional pixel blood spray: droplets fly along dir (+-spread), arc under gravity and stick. */
   const bloodSpray = (x: number, y: number, dir: number, n: number, speed: number, spread: number, up = 50) => {
+    if (getGore() === 'off') return;
     for (let i = 0; i < n; i++) {
       const a = dir + rand(-spread, spread);
       const v = rand(speed * 0.3, speed);
@@ -384,6 +385,7 @@ export const createFx: CreateFx = (scene) => {
 
   /** Meaty chunks with bounce. */
   const gibs = (x: number, y: number, n: number, speed: number, dir?: number, spread = Math.PI) => {
+    if (getGore() === 'off') return;
     for (let i = 0; i < n; i++) {
       const a = dir === undefined ? Math.random() * Math.PI * 2 : dir + rand(-spread, spread);
       const v = rand(speed * 0.35, speed);
@@ -412,6 +414,7 @@ export const createFx: CreateFx = (scene) => {
   };
 
   const goreHit = (ctx: EventCtx, ev: { x: number; y: number; dmg: number; by: string | number; cause: DamageCause }) => {
+    if (getGore() === 'off') return;
     const k = goreK();
     const dir = hitDir(ctx, ev.by, ev.x, ev.y);
     const power = clamp(ev.dmg / 25, 0.3, 1.6);
@@ -424,6 +427,7 @@ export const createFx: CreateFx = (scene) => {
   };
 
   const goreKill = (ctx: EventCtx, ev: { x: number; y: number; by: string | number; cause: DamageCause; finisher?: boolean }) => {
+    if (getGore() === 'off') return;
     const fin = !!ev.finisher;
     const m = (fin ? 1.7 : 1) * goreK();
     const N = (n: number) => Math.max(1, Math.round(n * m));

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = path.resolve(here, '../../../docs/screenshots');
+const out = path.resolve(here, '../../../test-results/ui-screenshots');
 mkdirSync(out, { recursive: true });
 const base = process.argv[2] ?? 'http://localhost:5191';
 const only = process.argv[3];

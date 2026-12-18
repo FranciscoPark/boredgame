@@ -9,8 +9,9 @@ import { chromium } from 'playwright-core';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PORT = Number(process.env.E2E_PORT ?? 2060);
 const BASE = `http://127.0.0.1:${PORT}/`;
-const SHOTS = path.join(ROOT, 'docs', 'screenshots');
-const VIDEO = path.join(ROOT, 'docs', 'video');
+// outputs go to a gitignored folder (tracked docs/ images are never overwritten)
+const SHOTS = path.join(ROOT, 'test-results', 'e2e', 'screenshots');
+const VIDEO = path.join(ROOT, 'test-results', 'e2e', 'video');
 const NAMES = ['NOVA', 'BLITZ', 'MEDIC', 'GHOST', 'RAVEN'];
 
 const results = []; // { name, ok, ms, detail }

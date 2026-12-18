@@ -4,6 +4,14 @@
 차를 몰고, 도시를 날려버리는 탑다운 멀티플레이 샌드박스입니다.
 기업 경영·경제·기술 트리·AI 에이전트는 다음 단계에서 다룹니다.
 
+## 스크린샷
+
+| | |
+|---|---|
+| ![같이 타기: 운전자와 동승 사수](docs/screenshots/gameplay-ride-along.webp) | ![보급 캡슐 낙하 예고](docs/screenshots/gameplay-supply-capsule.webp) |
+| ![궤도 폭격 구역](docs/screenshots/gameplay-orbital-strike.webp) | ![폭발에 날아가는 사람과 차](docs/screenshots/gameplay-blast.webp) |
+| ![처치 카드](docs/screenshots/gameplay-kill-card.webp) | ![라운드 결과와 상](docs/screenshots/gameplay-round-results.webp) |
+
 ## 실행 방법
 
 Node.js 22.18 이상이 필요합니다(24 권장). 이 폴더(`cyberwar2050/`)에서 실행합니다.
@@ -84,7 +92,7 @@ npm run host        # 클라이언트 빌드 + 서버 실행 (포트 2050)
 **보급 캡슐:** 라운드 45초부터 60초마다 하늘에서 캡슐이 떨어집니다. 6초 전에 모두에게 배너, 경보음, 착지 지점 표시(월드·미니맵·큰 지도)가 나오고, 그림자가 커지다가 떨어지는 순간 반경 44에 피해 45를 줍니다. 가장 먼저 연 사람이 RPG-9 로켓 8발, 방어구 +50, 공격력 +1중첩, 25점을 가져갑니다. 안 열린 캡슐은 다음 캡슐이 오면 사라지고, 라운드가 바뀌면 초기화됩니다.
 
 죽으면 주운 무기는 남은 탄과 함께 그 자리에 떨어지고, 파워업과 방어구는 사라집니다. 라운드가 바뀌면 모두 초기화됩니다.
-Esc 메뉴에서 유혈 효과를 "강하게 / 약하게"로 바꿀 수 있습니다(기본: 강하게).
+Esc 메뉴에서 유혈 효과를 "강하게 / 약하게 / 끄기"로 바꿀 수 있습니다(기본: 강하게).
 
 ## 조작 (키보드 우선 · 맥북 트랙패드만으로 OK)
 
@@ -144,5 +152,5 @@ cyberwar2050/
 ## 에셋과 라이선스
 
 - 모든 스프라이트·타일·건물·파티클은 코드로 직접 그린 자체 제작 픽셀아트이고, 모든 효과음·배경음은 WebAudio로 실시간 합성합니다. 외부 이미지·사운드 파일은 쓰지 않습니다.
-- 폰트(SIL Open Font License 1.1): [Galmuri](https://github.com/quiple/galmuri) (npm `galmuri`), Silkscreen (`@fontsource/silkscreen`), VT323 (`@fontsource/vt323`).
+- 폰트(SIL Open Font License 1.1): [Galmuri](https://github.com/quiple/galmuri) (npm `galmuri`), Silkscreen (`@fontsource/silkscreen`), VT323 (`@fontsource/vt323`). 라이선스 전문과 저작권자는 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)에 있습니다.
 - 라이브러리: Phaser 3 (MIT), ws (MIT), Vite/TypeScript (개발용).

@@ -376,7 +376,7 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
         focusMenu('aim');
         break;
       case 'gore':
-        setGore(getGore() === 'full' ? 'low' : 'full');
+        setGore(getGore() === 'full' ? 'low' : getGore() === 'low' ? 'off' : 'full');
         renderMenu();
         focusMenu('gore');
         break;

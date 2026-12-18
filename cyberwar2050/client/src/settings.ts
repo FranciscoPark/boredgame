@@ -45,13 +45,14 @@ export function onAimSetting(f: (s: AimSetting) => void): () => void {
   return () => subs.delete(f);
 }
 
-// Gore strength (Esc menu): 'full' blood and giblets, 'low' for a lighter look.
-export type GoreSetting = 'full' | 'low';
+// Gore strength (Esc menu): 'full' blood and giblets (default), 'low' lighter, 'off' none at all.
+export type GoreSetting = 'full' | 'low' | 'off';
 const GORE_KEY = 'cw2050.gore';
-export const GORE_LABEL: Record<GoreSetting, string> = { full: '강하게', low: '약하게' };
+export const GORE_LABEL: Record<GoreSetting, string> = { full: '강하게', low: '약하게', off: '끄기' };
 let gore: GoreSetting = (() => {
   try {
-    return localStorage.getItem(GORE_KEY) === 'low' ? 'low' : 'full';
+    const v = localStorage.getItem(GORE_KEY);
+    return v === 'low' || v === 'off' ? v : 'full';
   } catch {
     return 'full';
   }
