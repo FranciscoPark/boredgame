@@ -1,5 +1,5 @@
 // Arrows at the screen edge pointing at every other player who is off screen: their colour, name and
-// distance. Bigger and brighter for the bounty target and for whoever killed you last; fainter when
+// distance. Bigger and brighter for the bounty target, whoever killed you last and anyone on a rampage; fainter when
 // very far so the edges do not clutter. Hidden during a blackout (players are meant to be hidden).
 import { PLAYER_COLORS } from '../../../shared/constants.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
@@ -63,7 +63,8 @@ export function createPlayerArrows(root: HTMLElement, net: NetClient): PlayerArr
           const ax = cx + c * k;
           const ay = cy + sn * k;
           const dist = Math.hypot(p.x - me.x, p.y - me.y) / 16;
-          const special = p.id === info?.leader ? 'bounty' : p.id === lastKiller ? 'killer' : '';
+          const ramp = (p.rampage ?? 0) > 0;
+          const special = p.id === info?.leader ? 'bounty' : p.id === lastKiller ? 'killer' : ramp ? 'rampage' : '';
           let el = els.get(p.id);
           if (!el) {
             el = document.createElement('div');
@@ -74,9 +75,9 @@ export function createPlayerArrows(root: HTMLElement, net: NetClient): PlayerArr
           }
           const col = hex(PLAYER_COLORS[p.color % PLAYER_COLORS.length]);
           el.style.setProperty('--c', col);
-          el.className = `parrow ${special}${p.life === 'downed' ? ' downed' : ''}`;
+          el.className = `parrow ${special}${ramp && special !== 'rampage' ? ' rampage' : ''}${p.life === 'downed' ? ' downed' : ''}`;
           (el.firstChild as HTMLElement).style.transform = `rotate(${a}rad)`;
-          const tag = special === 'bounty' ? '👑 ' : special === 'killer' ? '복수 ' : '';
+          const tag = (special === 'bounty' ? '👑 ' : special === 'killer' ? '복수 ' : '') + (ramp ? '폭주 ' : '');
           const txt = `${tag}${esc(p.name)} ${Math.round(dist)}m`;
           const span = el.lastChild as HTMLElement;
           if (span.innerHTML !== txt) span.innerHTML = txt;

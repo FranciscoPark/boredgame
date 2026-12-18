@@ -196,6 +196,13 @@
   border-color: var(--cy);
   box-shadow: 0 0 18px rgba(34, 230, 255, 0.4);
 }
+.rh-toast.rampage {
+  top: 24%;
+  font-size: 16px;
+  border-color: #ff6a1a;
+  color: #ffe2c8;
+  box-shadow: 0 0 22px rgba(255, 106, 26, 0.55);
+}
 .rh-results {
   position: absolute;
   inset: 0;

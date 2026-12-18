@@ -28,6 +28,7 @@ import * as disasters from './disasters.ts';
 import * as zone from './zone.ts';
 import * as emotes from './emotes.ts';
 import * as vaults from './vaults.ts';
+import * as rampage from './rampage.ts';
 import { ROUND } from './round.ts';
 import type {
   CombatModule,
@@ -82,7 +83,7 @@ function pickPlayer(p: ServerPlayer) {
     dodgeT: p.dodgeT, weapon: p.weapon, ammo: p.ammo, reloadT: p.reloadT, grenades: p.grenades, grenadeT: p.grenadeT,
     vehicle: p.vehicle, seat: p.seat, reviveT: p.reviveT, healing: p.healing, kills: p.kills, deaths: p.deaths,
     revives: p.revives, chaos: p.chaos, score: p.score, host: p.host,
-    special: p.special, specialAmmo: p.specialAmmo, dmgUp: p.dmgUp, speedUp: p.speedUp, armor: p.armor, streak: p.streak, air: p.air ?? 0,
+    special: p.special, specialAmmo: p.specialAmmo, dmgUp: p.dmgUp, speedUp: p.speedUp, armor: p.armor, streak: p.streak, air: p.air ?? 0, rampage: Math.round((p.rampage ?? 0) * 10) / 10,
   };
 }
 function pickVehicle(v: ServerVehicle) {
@@ -182,6 +183,7 @@ export class World implements WorldApi {
     this.safe('npc.spawnInitialNpcs', () => npc.spawnInitialNpcs(this));
     this.safe('pickups.initPickups', () => pickups.initPickups(this));
     this.safe('vaults.reset', () => vaults.resetVaults(this));
+    this.safe('rampage.reset', () => rampage.resetRampage(this));
     this.safe('disasters.reset', () => disasters.resetDisasters(this, ROUND.seconds));
     this.safe('zone.reset', () => zone.resetZone(this));
     this.dirty.clear(); // clients get the full list in welcome / mapReset
@@ -201,6 +203,8 @@ export class World implements WorldApi {
   emit(ev: GameEvent): void {
     this.events.push(ev);
     if (this.events.length > 4000) this.events.splice(0, this.events.length - 4000);
+    // rampage first: ending one with a kill emits the 'rampage' end the round pays the bonus for
+    if (this.rounds) this.safe('rampage.onEvent', () => rampage.onRampageEvent(this, ev));
     // rounds is undefined only while the constructor is still running
     if (this.rounds) this.safe('rounds.onEvent', () => this.rounds.onEvent(ev));
   }
@@ -280,7 +284,7 @@ export class World implements WorldApi {
       hp: PLAYER_MAX_HP, life: 'alive', downHp: 0, downT: 0, respawnT: 0, protectT: 0,
       stamina: STAMINA_MAX, sprinting: false, dodgeT: 0,
       weapon: 'blaster', ammo: WEAPONS.blaster.mag, reloadT: 0, grenades: GRENADE.maxCharges, grenadeT: 0,
-      vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, special: '', specialAmmo: 0, dmgUp: 0, speedUp: 0, armor: 0, streak: 0,  host: false,
+      vehicle: 0, seat: 0, reviveT: 0, healing: '', kills: 0, deaths: 0, revives: 0, chaos: 0, score: 0, special: '', specialAmmo: 0, dmgUp: 0, speedUp: 0, armor: 0, streak: 0, rampage: 0, host: false,
       input: { seq: 0, mx: 0, my: 0, aim: 0, b: 0, slot: 1 },
       prevButtons: 0, dodgeCd: 0, dodgeDx: 0, dodgeDy: 0,
       fireCd: 0, meleeCd: 0, lastAttacker: '', lastAttackerAt: -999, scratch: {},
@@ -384,6 +388,7 @@ export class World implements WorldApi {
     this.safe('pickups.updatePickups', () => pickups.updatePickups(this, dt));
     this.safe('emotes.updateEmotes', () => emotes.updateEmotes(this, dt));
     this.safe('vaults.update', () => vaults.updateVaults(this, dt));
+    this.safe('rampage.update', () => rampage.updateRampage(this, dt));
 
     // 9b. round clock, bounty, results, automatic reset request
     // no new disaster once the last-minute zone is about to be announced

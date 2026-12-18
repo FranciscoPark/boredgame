@@ -93,6 +93,19 @@ export const POWERUP = {
   armorPerPickup: 25, // armour absorbs damage before hp
   armorMax: 75,
 } as const;
+/**
+ * Rampage: 3 kills in a row without dying. On top of the kill-streak score multiplier (x2 from 2 kills,
+ * x3 from 4, unchanged): faster, harder hitting, but shown to everyone; ending it pays a bonus.
+ */
+export const RAMPAGE = {
+  kills: 3, // streak that starts it
+  time: 20, // s
+  extend: 8, // s added per further kill
+  maxTime: 30, // cap
+  speed: 1.15, // move speed multiplier
+  damage: 1.25, // outgoing damage multiplier
+  endBonus: 100, // points for whoever kills a rampaging player (doubled in the last minute)
+} as const;
 export const MED_HEAL = 40;
 export const PICKUP = {
   radius: 16, // walk within this to pick up (was 12: dropped med kits felt unreachable)

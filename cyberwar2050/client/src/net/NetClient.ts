@@ -3,7 +3,7 @@
 import type { RoundInfo } from '../../../shared/types.ts';
 import { INTERP_DELAY_MS, TICK_DT, TICK_RATE, WS_PATH } from '../../../shared/constants.ts';
 import { generateCity, type CityMap } from '../../../shared/map.ts';
-import { normalizeMove, stepCharacter, type CharacterMotion } from '../../../shared/movement.ts';
+import { normalizeMove, speedMulOf, stepCharacter, type CharacterMotion } from '../../../shared/movement.ts';
 import { CityCollider, angleDiff } from '../../../shared/physics.ts';
 import type { ClientMsg, GameEvent, MapResetMsg, ServerMsg, SnapshotMsg, WelcomeMsg } from '../../../shared/protocol.ts';
 import {
@@ -295,7 +295,7 @@ class Client implements NetClient {
         dodgeDx: h?.dodgeDx ?? prevM?.dodgeDx ?? 0,
         dodgeDy: h?.dodgeDy ?? prevM?.dodgeDy ?? 0,
         regenWait: h?.regenWait ?? 0,
-        speedMul: 1 + (me.speedUp ?? 0) * 0.12,
+        speedMul: speedMulOf(me.speedUp ?? 0, me.rampage ?? 0),
         air: me.air ?? 0,
       };
       const downed = me.life === 'downed';

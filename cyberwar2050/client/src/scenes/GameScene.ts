@@ -18,6 +18,7 @@ import { CityView } from '../render/CityView.ts';
 import { EntityViews } from '../render/EntityViews.ts';
 import { PickupViews } from '../render/PickupViews.ts';
 import { VaultViews } from '../render/VaultViews.ts';
+import { RampageViews } from '../render/RampageViews.ts';
 import { EmoteViews } from '../render/EmoteViews.ts';
 
 export interface HookState {
@@ -72,6 +73,7 @@ export class GameScene extends Phaser.Scene {
   private views!: EntityViews;
   private pickupViews!: PickupViews;
   private vaultViews!: VaultViews;
+  private rampageViews!: RampageViews;
   private emoteViews!: EmoteViews;
   private atmo!: Atmosphere;
   private ctrl!: InputController;
@@ -126,6 +128,7 @@ export class GameScene extends Phaser.Scene {
     this.views.myId = net.myId;
     this.pickupViews = new PickupViews(this);
     this.vaultViews = new VaultViews(this);
+    this.rampageViews = new RampageViews(this);
     this.emoteViews = new EmoteViews(this);
     this.views.setBurning = (k, x, y, i) => this.fx.setBurning(k, x, y, i);
     this.atmo = new Atmosphere(this);
@@ -460,6 +463,7 @@ export class GameScene extends Phaser.Scene {
     this.views.clear();
     this.pickupViews.clear();
     this.vaultViews.clear();
+    this.rampageViews.clear(this.fx);
     this.emoteViews.clear();
     this.city.build(map, this.net.destr);
     this.hud.setMapReset(map);
@@ -568,6 +572,7 @@ export class GameScene extends Phaser.Scene {
     this.arrows.update(rs, this.projectRaw);
     this.sprintDust(rs, delta);
     this.drawBounty(rs, time);
+    this.rampageViews.update(rs, time, this.fx);
     this.drawDisaster(rs, time, delta);
     this.drawSafeZone(time);
     this.atmo.update(this.cameras.main, delta, time);

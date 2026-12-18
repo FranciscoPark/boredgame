@@ -49,6 +49,7 @@ export interface PlayerState {
   speedUp: number;
   armor: number; // absorbs damage before hp
   streak: number; // kills since last death (score multiplier)
+  rampage?: number; // seconds of rampage left (0 / absent = none)
   air?: number; // seconds left airborne after being blasted (0 or absent = on the ground)
 }
 
@@ -98,7 +99,7 @@ export interface RoundInfo {
 }
 
 export type ScoreReason =
-  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold' | 'finisher' | 'coin' | 'capsule' | 'vault';
+  | 'kill' | 'down' | 'bountyKill' | 'revive' | 'heal' | 'prop' | 'vehicle' | 'building' | 'robot' | 'suicide' | 'bountyHold' | 'finisher' | 'coin' | 'capsule' | 'vault' | 'rampageEnd';
 
 export interface RoundResult {
   id: PlayerId;

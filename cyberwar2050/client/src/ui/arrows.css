@@ -58,3 +58,17 @@
     box-shadow: 0 0 3px #ff3b4e;
   }
 }
+.parrow.rampage i {
+  border-left-width: 19px;
+  border-top-width: 10px;
+  border-bottom-width: 10px;
+  filter: drop-shadow(0 0 5px #ff6a1a) drop-shadow(0 1px 0 #000);
+}
+.parrow.rampage span {
+  font-size: 13px;
+  font-weight: bold;
+  border-color: #ff6a1a;
+  color: #ffe2c8;
+  background: rgba(70, 24, 4, 0.9);
+  box-shadow: 0 0 10px #ff6a1a;
+}

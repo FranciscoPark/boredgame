@@ -251,6 +251,7 @@ export class Minimap {
     const font = big ? 'bold 17px Galmuri11, Galmuri9, monospace' : 'bold 10px Galmuri9, Galmuri11, monospace';
     const order = [...rs.players].sort((a, b) => (a.id === myId ? 1 : 0) - (b.id === myId ? 1 : 0));
     let bountyAt: { x: number; y: number } | null = null;
+    const rampAt: { x: number; y: number }[] = []; // players on a rampage: a fiery ring everyone sees
     const drawnIds: string[] = [];
     this.drawn[big ? 'big' : 'small'] = drawnIds;
     const labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
@@ -287,6 +288,7 @@ export class Minimap {
         g.restore();
         this.label(g, initial(p.name), x - Math.cos(a) * 10, y - Math.sin(a) * 10, col, '8px Galmuri9, monospace');
         if (p.id === bounty) bountyAt = { x, y };
+        if ((p.rampage ?? 0) > 0 && p.life !== 'dead') rampAt.push({ x, y });
         continue;
       }
       if (isMe) {
@@ -363,6 +365,15 @@ export class Minimap {
         this.label(g, text, x + pick[0], y + pick[1], isMe ? '#fff' : col, lf);
       }
       if (p.id === bounty && p.life !== 'dead') bountyAt = { x, y };
+      if ((p.rampage ?? 0) > 0 && p.life !== 'dead') rampAt.push({ x, y });
+    }
+    for (const r of rampAt) {
+      const pulse = (t % 600) / 600;
+      g.strokeStyle = `rgba(255,106,26,${1 - pulse * 0.7})`;
+      g.lineWidth = big ? 3 : 2;
+      g.beginPath();
+      g.arc(r.x, r.y, (big ? 19 : 10) + pulse * (big ? 8 : 5), 0, Math.PI * 2);
+      g.stroke();
     }
     if (bountyAt) {
       const pulse = (t % 900) / 900;

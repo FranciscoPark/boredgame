@@ -3,7 +3,8 @@
 // spot pickup comes back after a timer. Crates and hostile robots sometimes drop one. On death a
 // player drops the found weapon (with its ammo) where they fell and loses all power-ups, so getting
 // stronger matters but a leader cannot snowball forever. Everything resets with the round.
-import { BUILDING_LOOT, CAPSULE, MED_HEAL, MED_REVIVE_HP, PICKUP, PLAYER_MAX_HP, POWERUP, SPECIALS } from '../../shared/constants.ts';
+import { BUILDING_LOOT, CAPSULE, MED_HEAL, MED_REVIVE_HP, PICKUP, PLAYER_MAX_HP, POWERUP, RAMPAGE, SPECIALS } from '../../shared/constants.ts';
+import { speedMulOf } from '../../shared/movement.ts';
 import type { PickupKind, SpecialWeapon } from '../../shared/types.ts';
 import type { ServerPickup, ServerPlayer, World } from './types.ts';
 import { explode } from './destruction.ts';
@@ -90,7 +91,7 @@ export function applyPickup(p: ServerPlayer, pk: ServerPickup): boolean {
     case 'speed':
       if (p.speedUp >= POWERUP.maxStacks) return false;
       p.speedUp++;
-      (p as { speedMul?: number }).speedMul = 1 + p.speedUp * POWERUP.speedPerStack;
+      refreshSpeed(p);
       return true;
     case 'armor':
       if (p.armor >= POWERUP.armorMax) return false;
@@ -205,7 +206,7 @@ export function resetLoot(p: ServerPlayer): void {
   p.dmgUp = 0;
   p.speedUp = 0;
   p.armor = 0;
-  (p as { speedMul?: number }).speedMul = 1;
+  refreshSpeed(p);
   if (p.weapon === 'shotgun' || p.weapon === 'smg' || p.weapon === 'rocket') p.weapon = 'blaster';
 }
 
@@ -260,7 +261,12 @@ export function dropFromRobot(world: World, x: number, y: number): void {
   add(world, 'med', s.x, s.y, -1, PICKUP.droppedLife);
 }
 
-/** Damage multiplier from power-ups. */
+/** Damage multiplier from power-ups and rampage. */
 export function dmgMul(p: ServerPlayer): number {
-  return 1 + p.dmgUp * POWERUP.dmgPerStack;
+  return (1 + p.dmgUp * POWERUP.dmgPerStack) * ((p.rampage ?? 0) > 0 ? RAMPAGE.damage : 1);
+}
+
+/** The one place the server sets a player's on-foot speed multiplier (power-ups x rampage). */
+export function refreshSpeed(p: ServerPlayer): void {
+  (p as { speedMul?: number }).speedMul = speedMulOf(p.speedUp, p.rampage ?? 0);
 }

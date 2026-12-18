@@ -27,6 +27,7 @@ const REASON: Record<ScoreReason, string> = {
   bountyHold: '현상금 생존',
   finisher: '마무리!',
   capsule: '보급 캡슐',
+  rampageEnd: '폭주 저지',
   vault: '금고 털기',
   coin: '코인',
 };
@@ -166,6 +167,20 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
         if (ev.phase === 'warn') toast(`${ev.in}초 후 안전 구역이 줄어든다! 원 안으로 모여라`, 'zone');
         else toast('안전 구역 축소 시작! 원 밖은 점점 더 아프다', 'zone');
         break;
+      case 'rampage': {
+        const rs = (window.__cw?.state() ?? null) as RenderState | null;
+        const nm = (id: string) => {
+          const p = rs?.players.find((q) => q.id === id);
+          return `<span class="nm" style="--c:${p ? colorOf(p.color) : '#fff'}">${esc(p?.name ?? id)}</span>`;
+        };
+        if (ev.phase === 'start') {
+          if (ev.id === net.myId) toast(`<b>폭주!</b> 3연속 처치 · ${Math.round(ev.left)}초 동안 이동 +15% 피해 +25% · 대신 모두에게 위치가 보인다`, 'rampage');
+          else toast(`${nm(ev.id)} 폭주 중! 끝내면 +100`, 'rampage');
+        } else if (ev.phase === 'end' && ev.by) {
+          toast(`${nm(ev.id)}의 폭주를 ${nm(ev.by)}가 끝냈다 +100`, 'rampage');
+        } else if (ev.phase === 'end' && ev.id === net.myId) toast('폭주 끝', '');
+        break;
+      }
       case 'roundStart':
         mults.clear();
         toast(`ROUND ${ev.no} 시작! ${Math.round(ev.seconds / 60)}분 동안 점수 1등을 노려라`, 'start');

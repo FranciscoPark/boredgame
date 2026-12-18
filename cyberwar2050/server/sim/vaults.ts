@@ -6,6 +6,7 @@ import { POWERUP, VAULT } from '../../shared/constants.ts';
 import { vaultBuildings, vaultChest } from '../../shared/map.ts';
 import { BTN, type VaultState } from '../../shared/types.ts';
 import type { ServerPlayer, World } from './types.ts';
+import { refreshSpeed } from './pickups.ts';
 
 interface Vault {
   id: number;
@@ -43,7 +44,7 @@ function grant(p: ServerPlayer): void {
   p.armor = Math.max(p.armor, VAULT.armor);
   p.dmgUp = Math.min(POWERUP.maxStacks, p.dmgUp + VAULT.dmgUp);
   p.speedUp = Math.min(POWERUP.maxStacks, p.speedUp + VAULT.speedUp);
-  (p as { speedMul?: number }).speedMul = 1 + p.speedUp * POWERUP.speedPerStack;
+  refreshSpeed(p);
 }
 
 export function updateVaults(world: World, dt: number): void {

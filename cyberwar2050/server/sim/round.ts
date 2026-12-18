@@ -13,7 +13,7 @@
 import type { GameEvent } from '../../shared/protocol.ts';
 import type { PlayerId, RoundAward, RoundInfo, RoundPhase, RoundResult, ScoreReason } from '../../shared/types.ts';
 import { PROP_ID_MIN, PROP_SPECS, type CityMap } from '../../shared/map.ts';
-import { CAPSULE, VAULT } from '../../shared/constants.ts';
+import { CAPSULE, RAMPAGE, VAULT } from '../../shared/constants.ts';
 const CAPSULE_POINTS = CAPSULE.points;
 
 export const ROUND = {
@@ -319,6 +319,14 @@ export class RoundSystem {
       case 'pickup': {
         if (ev.kind === 'coin' && this.isPlayer(ev.by) && ev.value) this.award(ev.by, ev.value, 'coin', ev.x, ev.y);
         if (ev.kind === 'capsule' && this.isPlayer(ev.by)) this.award(ev.by, CAPSULE_POINTS, 'capsule', ev.x, ev.y);
+        return;
+      }
+      case 'rampage': {
+        // ending someone's rampage with a kill: flat bonus (doubled in the last minute, not by streak)
+        if (ev.phase === 'end' && this.isPlayer(ev.by)) {
+          const v = this.host.players.get(ev.id);
+          this.award(ev.by, RAMPAGE.endBonus, 'rampageEnd', v?.x ?? 0, v?.y ?? 0);
+        }
         return;
       }
       case 'vaultOpen': {

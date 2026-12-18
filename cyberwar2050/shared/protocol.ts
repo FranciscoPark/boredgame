@@ -156,6 +156,7 @@ export type GameEvent =
   | { t: 'pickup'; id: EntityId; kind: PickupKind; by: PlayerId; x: number; y: number; value?: number }
   | { t: 'streak'; id: PlayerId; n: number; mult: number } // kill streak changed (n kills, score multiplier)
   | { t: 'lastMinute' } // final minute: points doubled
+  | { t: 'rampage'; id: PlayerId; phase: 'start' | 'extend' | 'end'; left: number; by?: PlayerId } // by = who ended it with a kill
   | { t: 'capsuleIncoming'; x: number; y: number; in: number } // a supply capsule lands here in `in` seconds
   | { t: 'capsuleLanded'; x: number; y: number }
   | { t: 'vaultStart'; id: number; by: PlayerId; x: number; y: number } // someone started opening a vault chest

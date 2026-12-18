@@ -8,6 +8,8 @@ import {
   DODGE_TIME,
   DOWNED_SPEED,
   PLAYER_RADIUS,
+  POWERUP,
+  RAMPAGE,
   SPRINT_DRAIN,
   SPRINT_SPEED,
   STAMINA_MAX,
@@ -44,6 +46,11 @@ const OVERSPEED_DECEL = 1100;
 const REGEN_DELAY = 0.4;
 
 /** Normalise a movement vector the same way on client and server (length <= 1). */
+/** On-foot speed multiplier from speed power-ups and rampage (server and client prediction use this). */
+export function speedMulOf(speedUp: number, rampage: number): number {
+  return (1 + speedUp * POWERUP.speedPerStack) * (rampage > 0 ? RAMPAGE.speed : 1);
+}
+
 export function normalizeMove(mx: number, my: number): { mx: number; my: number } {
   if (!Number.isFinite(mx)) mx = 0;
   if (!Number.isFinite(my)) my = 0;

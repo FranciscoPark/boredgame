@@ -794,6 +794,10 @@ export const createSfx: CreateSfx = () => {
       case 'leadChange':
         S.leadChange(ev.id === me, ev.prev === me);
         return;
+      case 'rampage':
+        if (ev.phase === 'start') S.streak(6, ev.id === me);
+        else if (ev.phase === 'end' && (ev.by === me || ev.id === me)) S.weaponGet(ME);
+        return;
       case 'capsuleIncoming':
         S.alarm();
         return;
@@ -825,8 +829,52 @@ export const createSfx: CreateSfx = () => {
     }
   };
 
+  // ---------------------------------------------------------------- rampage drive layer
+  // While *I* am on a rampage: a pumping saw bass under everything (two oscillators, one LFO; created on
+  // start, faded and stopped on end). Driven from update() so it always matches the real state.
+  let drive: { oscs: OscillatorNode[]; out: GainNode } | null = null;
+  const setDrive = (on: boolean) => {
+    const ac = engine.ctx;
+    if (!ac) return;
+    if (on && !drive) {
+      const out = ac.createGain();
+      out.gain.value = 0;
+      out.gain.setTargetAtTime(0.09, ac.currentTime, 0.15);
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 520;
+      const pump = ac.createGain(); // pumped 0.1..1 at 4 Hz (8ths at 120 bpm)
+      pump.gain.value = 0.55;
+      const lfo = ac.createOscillator();
+      lfo.type = 'square';
+      lfo.frequency.value = 4;
+      const depth = ac.createGain();
+      depth.gain.value = 0.45;
+      lfo.connect(depth).connect(pump.gain);
+      const bass = ac.createOscillator();
+      bass.type = 'sawtooth';
+      bass.frequency.value = 55;
+      const fifth = ac.createOscillator();
+      fifth.type = 'square';
+      fifth.frequency.value = 82.4;
+      const fg = ac.createGain();
+      fg.gain.value = 0.35;
+      bass.connect(lp);
+      fifth.connect(fg).connect(lp);
+      lp.connect(pump).connect(out).connect(engine.sfx);
+      for (const o of [lfo, bass, fifth]) o.start();
+      drive = { oscs: [lfo, bass, fifth], out };
+    } else if (!on && drive) {
+      const d = drive;
+      drive = null;
+      d.out.gain.setTargetAtTime(0, ac.currentTime, 0.12);
+      for (const o of d.oscs) o.stop(ac.currentTime + 0.6);
+    }
+  };
+
   const update = (rs: RenderState, ctx: EventCtx) => {
     const me = rs.me;
+    if (engine.ready) setDrive(!!me && me.life !== 'dead' && (me.rampage ?? 0) > 0);
     if (me && me.life !== 'dead') {
       lx = me.x;
       ly = me.y;
