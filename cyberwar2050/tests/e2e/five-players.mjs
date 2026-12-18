@@ -915,7 +915,11 @@ async function main() {
   await scenario('12 round: scoring (kill, destruction), bounty moves, results, auto reset', async () => {
     // start from a fresh round (scores 0) so earlier scenarios' points do not hold the bounty
     const rPrev = await pages[0].evaluate(() => window.__cw.net.round);
-    await pages[0].evaluate(() => window.__cw.net.resetMap());
+    // host resets have a 5 s server cooldown (scenario 9 just reset): press again until it takes
+    for (let k = 0; k < 16 && (await pages[0].evaluate(() => window.__cw.net.round)) === rPrev; k++) {
+      await pages[0].evaluate(() => window.__cw.net.resetMap());
+      await sleep(500);
+    }
     for (const pg of pages)
       await pg.waitForFunction((r) => window.__cw.net.round === r + 1 && window.__cw.state().players.every((p) => p.score === 0), rPrev, { timeout: 5000, polling: 50 }).catch(async (e) => {
         const st = await Promise.all(pages.map((q) => q.evaluate((r) => ({ round: window.__cw.net.round, typ: typeof window.__cw.net.round, r, pred: window.__cw.net.round === r + 1 && window.__cw.state().players.every((p) => p.score === 0), scores: window.__cw.state().players.map((p) => p.id + ':' + p.score) }), rPrev)));
@@ -926,6 +930,10 @@ async function main() {
     const sc = (i) => pstate(pages[0], ids[i]).then((p) => p.score);
     await dbg(pages[0], { op: 'clearNpcs' });
     await fresh(0, 1, 2, 3, 4);
+    // fight on a clear road: a downed player lying on a med kit (spawn points have them nearby) gets up
+    const road = (await pages[0].evaluate(FIND_ARENA))[0];
+    await teleport(pages[0], ids[0], road.x, road.y);
+    await teleport(pages[1], ids[1], road.x + 40, road.y);
     // a kill: P1 downs and finishes P2 -> down + kill points; P1 (100) becomes the bounty holder
     let m = await Promise.all(pages.map(mark));
     await dbg(pages[0], { op: 'damage', target: ids[1], amount: 300 });
@@ -1042,13 +1050,33 @@ async function main() {
     const pid = ids[4];
     const info = await pg.evaluate(() => window.__cw.net.roundInfo);
     assert(info.phase === 'play' && info.no >= 3, 'P5 is not in the next round: ' + JSON.stringify(info));
-    await waitPlayer(pg, pid, "p.life==='alive'", 15000, 'alive');
+    // the automatic reset in scenario 12 brought the hostile robots back: clear them so their hits and
+    // knockback do not move P5 while we measure key movement
+    await dbg(pages[0], { op: 'clearNpcs' });
+    await waitPlayer(pg, pid, "p.life==='alive' && p.protectT<=0", 15000, 'alive');
+    await sleep(500);
     // play: move, switch weapon, fire
     const before = await pstate(pages[0], pid);
-    await pg.keyboard.down('KeyS');
-    await sleep(450);
-    await pg.keyboard.up('KeyS');
-    await waitPlayer(pages[0], pid, `Math.hypot(p.x-(${before.x}),p.y-(${before.y}))>15`, 3000, 'moved by keys');
+    // a spawn point can sit against a wall on one side: try each direction (a real keyboard fault
+    // would fail all four); record which key moved and where the blocked ones faced
+    let movedKey = '';
+    const tried = [];
+    for (const key of ['KeyS', 'KeyW', 'KeyD', 'KeyA']) {
+      const b0 = await pstate(pages[0], pid);
+      await pg.keyboard.down(key);
+      await sleep(450);
+      await pg.keyboard.up(key);
+      await sleep(250);
+      const b1 = await pstate(pages[0], pid);
+      const d = Math.hypot(b1.x - b0.x, b1.y - b0.y);
+      tried.push(`${key}:${d.toFixed(0)}`);
+      if (d > 15) {
+        movedKey = key;
+        break;
+      }
+    }
+    assert(movedKey, 'P5 did not move with any of S/W/D/A: ' + tried.join(' '));
+    void before;
     let m = await mark(pg);
     // Q cycles the weapons (1 → 2 → found weapon if any); then 1 picks the blaster for the shot check
     await pg.keyboard.press('KeyQ');
@@ -1088,7 +1116,7 @@ async function main() {
     await pg.keyboard.up('KeyJ');
     const ptr = await pg.evaluate(() => window.__ptr);
     assert(ptr === 0, `P5 page saw ${ptr} pointer/wheel events: ` + (await pg.evaluate(() => window.__ptrLog.join(' | '))));
-    return `round ${info.no}, moved + fired, Tab/M/N/'/'/Esc menu by keys, pointer events on P5 page: ${ptr}`;
+    return `round ${info.no}, moved (${tried.join(' ')}) + fired, Tab/M/N/'/'/Esc menu by keys, pointer events on P5 page: ${ptr}`;
   });
 
   // 15. Z X C + arrow keys ------------------------------------------------------------
