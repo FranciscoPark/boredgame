@@ -1,0 +1,11 @@
+/* weather chip by the round clock, and its round-start banner */
+.rh-wx { margin-left: 8px; font: 11px Galmuri11, Galmuri9, monospace; color: #cfe2ff; white-space: nowrap; }
+.rh-wx.wx-clear { color: #8a86b0; }
+.rh-wx.wx-rain { color: #7fb8ff; }
+.rh-wx.wx-storm { color: #d8c8ff; text-shadow: 0 0 6px rgba(190, 210, 255, 0.8); }
+.rh-wx.wx-snow { color: #f2f6ff; }
+.rh-wx.wx-fog { color: #b8bccc; }
+.rh-toast.wx { font-size: 16px; max-width: 760px; white-space: normal; border-color: #7fb8ff; color: #e6efff; }
+.rh-toast.wx-storm { border-color: #d8c8ff; }
+.rh-toast.wx-snow { border-color: #f2f6ff; }
+.rh-toast.wx-fog { border-color: #b8bccc; }

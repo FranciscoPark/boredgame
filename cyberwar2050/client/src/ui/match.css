@@ -1,0 +1,128 @@
+/* best of three: running totals, match ceremony, chicken note */
+.rh-tot {
+  margin-left: 3px;
+  font-size: 10px;
+  color: #ffe680;
+  opacity: 0.85;
+}
+.rr-table td.tot {
+  color: #ffe680;
+  font-weight: bold;
+}
+.cm-card {
+  min-width: 560px;
+}
+.cm-podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+.cm-step {
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cm-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+.cm-who .nm {
+  color: var(--c);
+  font-weight: bold;
+}
+.cm-pts {
+  font-size: 12px;
+  color: #ffe680;
+}
+.cm-trophy {
+  font-size: 30px;
+  animation: cmBob 1.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(255, 210, 63, 0.8));
+}
+@keyframes cmBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.cm-block {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 4px;
+  border: 1px solid rgba(255, 210, 63, 0.6);
+  background: linear-gradient(180deg, rgba(255, 210, 63, 0.25), rgba(60, 40, 10, 0.4));
+  font-family: var(--en);
+  font-size: 20px;
+  color: #ffd23f;
+}
+.cm-step.p1 .cm-block {
+  height: 64px;
+}
+.cm-step.p2 .cm-block {
+  height: 44px;
+  border-color: rgba(200, 210, 230, 0.6);
+  color: #d8e0f0;
+  background: linear-gradient(180deg, rgba(200, 210, 230, 0.22), rgba(30, 30, 50, 0.4));
+}
+.cm-step.p3 .cm-block {
+  height: 30px;
+  border-color: rgba(220, 140, 80, 0.6);
+  color: #e8a070;
+  background: linear-gradient(180deg, rgba(220, 140, 80, 0.22), rgba(40, 20, 10, 0.4));
+}
+.cm-step.empty {
+  visibility: hidden;
+}
+.cm-rests {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.cm-rest .nm,
+.cm-round .nm,
+.cm-forfeit .nm {
+  color: var(--c);
+  font-weight: bold;
+}
+.cm-rounds {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.cm-round .nm {
+  margin-left: 4px;
+}
+.cm-forfeit {
+  margin-bottom: 8px;
+  text-align: center;
+  font-size: 13px;
+  color: #ffb0b0;
+}
+
+/* results card / ceremony on screen: no banners or toasts on top of it (disaster, last minute, zone) */
+body.cw-results .rh-banner,
+body.cw-results .rh-standing,
+body.cw-results .rh-zoneout,
+body.cw-results .rh-toast,
+body.cw-results .rh-pops,
+body.cw-results .toast {
+  display: none !important;
+}
+body.cw-results.cw-zoneout::after {
+  display: none;
+}

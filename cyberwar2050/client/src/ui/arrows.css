@@ -1,0 +1,74 @@
+/* edge arrows to off-screen players */
+.parrows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  font-family: var(--ko);
+}
+.parrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #fff;
+  white-space: nowrap;
+}
+.parrow i {
+  width: 0;
+  height: 0;
+  border-left: 13px solid var(--c);
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  filter: drop-shadow(0 0 3px var(--c)) drop-shadow(0 1px 0 #000);
+}
+.parrow span {
+  padding: 1px 5px 2px;
+  background: rgba(8, 6, 20, 0.82);
+  border: 1px solid var(--c);
+  color: var(--c);
+  text-shadow: 0 1px 0 #000;
+}
+.parrow.downed span {
+  border-style: dashed;
+}
+.parrow.bounty i,
+.parrow.killer i {
+  border-left-width: 19px;
+  border-top-width: 10px;
+  border-bottom-width: 10px;
+}
+.parrow.bounty span,
+.parrow.killer span {
+  font-size: 13px;
+  font-weight: bold;
+  box-shadow: 0 0 10px var(--c);
+}
+.parrow.bounty span {
+  border-color: #ff3b4e;
+  color: #fff;
+  background: rgba(70, 6, 16, 0.9);
+  animation: parrowPulse 0.9s ease-in-out infinite;
+}
+@keyframes parrowPulse {
+  50% {
+    box-shadow: 0 0 3px #ff3b4e;
+  }
+}
+.parrow.rampage i {
+  border-left-width: 19px;
+  border-top-width: 10px;
+  border-bottom-width: 10px;
+  filter: drop-shadow(0 0 5px #ff6a1a) drop-shadow(0 1px 0 #000);
+}
+.parrow.rampage span {
+  font-size: 13px;
+  font-weight: bold;
+  border-color: #ff6a1a;
+  color: #ffe2c8;
+  background: rgba(70, 24, 4, 0.9);
+  box-shadow: 0 0 10px #ff6a1a;
+}
