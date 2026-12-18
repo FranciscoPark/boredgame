@@ -86,6 +86,10 @@ class Client implements NetClient {
   private collider: CityCollider;
   private intent: InputIntent | null = null;
   private latchedEdges = 0;
+  private inputTimer = 0;
+  /** Diagnostics: send time per input seq, and the smoothed time until the server applied it (ms). */
+  private sentAt = new Map<number, number>();
+  inputDelayMs = 0;
   private latchedEmote = 0;
   private seq = 0;
   private pending: InputFrame[] = [];
@@ -124,7 +128,29 @@ class Client implements NetClient {
     ws.onmessage = (e) => this.onMessage(e.data);
     ws.onclose = () => this.onClose('서버와의 연결이 끊어졌습니다.');
     ws.onerror = () => { /* close follows */ };
-    this.timers.push(setInterval(() => this.sample(), 1000 / TICK_RATE));
+    // drift-free 30 Hz input clock: setInterval(33.3) really fires every 33 ms (30.3/s), faster than the
+    // server consumes, which kept its queue full (~180 ms input delay)
+    const period = 1000 / TICK_RATE;
+    let next = performance.now() + period;
+    const tickInput = () => {
+      if (!this.connected) return;
+      this.sample();
+      next += period;
+      const now = performance.now();
+      if (next < now - period * 4) next = now + period; // after a stall (hidden tab), do not burst
+      this.inputTimer = window.setTimeout(tickInput, Math.max(0, next - now));
+    };
+    this.inputTimer = window.setTimeout(tickInput, period);
+    // hidden tab / lost focus: send a neutral frame at once so nothing keeps running or firing
+    const neutral = () => {
+      if (document.visibilityState === 'hidden' || !document.hasFocus()) {
+        this.intent = this.intent ? { ...this.intent, mx: 0, my: 0, fire: false, sprint: false, interact: false, handbrake: false } : this.intent;
+        this.latchedEdges = 0;
+        this.sample();
+      }
+    };
+    document.addEventListener('visibilitychange', neutral);
+    window.addEventListener('blur', neutral);
     this.timers.push(setInterval(() => this.send({ type: 'ping', t: performance.now() }), 2000));
     this.send({ type: 'ping', t: performance.now() });
   }
@@ -143,6 +169,7 @@ class Client implements NetClient {
     if (!this.connected) return;
     this.connected = false;
     for (const t of this.timers) clearInterval(t);
+    clearTimeout(this.inputTimer);
     this.timers = [];
     for (const cb of this.discCbs) {
       try { cb(reason); } catch (err) { console.error(err); }
@@ -231,6 +258,11 @@ class Client implements NetClient {
   }
 
   private reconcile(s: SnapshotMsg): void {
+    const sent = this.sentAt.get(s.ack);
+    if (sent !== undefined) {
+      const d = performance.now() - sent;
+      this.inputDelayMs = this.inputDelayMs ? this.inputDelayMs * 0.9 + d * 0.1 : d;
+    }
     const me = s.players.find((p) => p.id === this.myId);
     // drop acknowledged frames
     while (this.pending.length && this.pending[0].seq <= s.ack) this.pending.shift();
@@ -307,6 +339,8 @@ class Client implements NetClient {
     this.latchedEdges = 0;
     this.latchedEmote = 0;
     this.send({ type: 'input', frames: [f] });
+    this.sentAt.set(f.seq, performance.now());
+    if (this.sentAt.size > 300) this.sentAt.delete(this.sentAt.keys().next().value as number);
     this.pending.push(f);
     if (this.pending.length > MAX_PENDING) this.pending.shift();
 

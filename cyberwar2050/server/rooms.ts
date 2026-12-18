@@ -3,12 +3,15 @@
 import { performance } from 'node:perf_hooks';
 import type { WebSocket } from 'ws';
 import { MAX_PLAYERS, NAME_MAX, TICK_DT, TICK_RATE } from '../shared/constants.ts';
-import type { DebugMsg, ErrorMsg, ServerMsg, WelcomeMsg } from '../shared/protocol.ts';
+import type { DebugMsg, ErrorMsg, GameEvent, ServerMsg, WelcomeMsg } from '../shared/protocol.ts';
 import type { InputFrame, PlayerId } from '../shared/types.ts';
 import { log, logError } from './log.ts';
-import { World, wrapAngle } from './sim/World.ts';
+import { World, wrapAngle, type SnapshotParts } from './sim/World.ts';
 
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+/** Bytes queued on a socket above which it skips snapshots / broadcasts. */
+const SEND_BACKLOG = 256 * 1024;
+const MISSED_EVENTS_MAX = 2000;
 const KNOWN_BTN_MASK = 2047; // all BTN bits (incl. EMOTE)
 const MAX_FRAMES_PER_MSG = 8;
 const EMPTY_ROOM_TTL_MS = 30_000;
@@ -72,6 +75,9 @@ interface Client {
   tokens: number;
   tokenAt: number;
   dropped: number;
+  /** Events of snapshots this client skipped (backed-up socket); sent with the next one it gets. */
+  missed: GameEvent[];
+  lagging: boolean;
 }
 
 export class Room {
@@ -110,7 +116,7 @@ export class Room {
       steps++;
       try {
         const snap = this.world.step(TICK_DT);
-        if (snap) this.sendSnapshot(snap.head, snap.tail);
+        if (snap) this.sendSnapshot(snap);
         if (this.world.autoResetPending) this.broadcast(this.world.reset(''));
       } catch (err) {
         logError(`[room ${this.code}] tick failed`, err);
@@ -120,12 +126,22 @@ export class Room {
     if (this.timer !== null) this.schedule();
   }
 
-  private sendSnapshot(head: string, tail: string): void {
+  private sendSnapshot(snap: SnapshotParts): void {
     for (const [pid, c] of this.clients) {
       if (c.ws.readyState !== c.ws.OPEN) continue;
-      // skip clients whose socket is badly backed up (slow link): they get the next one
-      if (c.ws.bufferedAmount > 256 * 1024) continue;
-      c.ws.send(head + this.world.ackOf(pid) + tail);
+      // a badly backed-up socket (slow link) skips this snapshot, but keeps its events and gets every
+      // destructible's hp with the next one, so it does not stay out of sync for the round
+      if (c.ws.bufferedAmount > SEND_BACKLOG) {
+        c.lagging = true;
+        c.missed.push(...snap.body.events);
+        if (c.missed.length > MISSED_EVENTS_MAX) c.missed.splice(0, c.missed.length - MISSED_EVENTS_MAX);
+        continue;
+      }
+      if (c.lagging) {
+        c.ws.send(this.world.catchUpSnapshot(snap, this.world.ackOf(pid), c.missed));
+        c.missed = [];
+        c.lagging = false;
+      } else c.ws.send(snap.head + this.world.ackOf(pid) + snap.tail);
     }
   }
 
@@ -219,7 +235,7 @@ export class RoomManager {
 
   /** Attach a freshly upgraded socket. */
   handleConnection(ws: WebSocket, ip: string): void {
-    const c: Client = { ws, ip, pid: '', room: null, lastSeq: 0, tokens: RATE_BURST, tokenAt: performance.now(), dropped: 0 };
+    const c: Client = { ws, ip, pid: '', room: null, lastSeq: 0, tokens: RATE_BURST, tokenAt: performance.now(), dropped: 0, missed: [], lagging: false };
     ws.on('message', (data, isBinary) => {
       try {
         this.onMessage(c, data, isBinary);

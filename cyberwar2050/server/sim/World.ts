@@ -44,6 +44,10 @@ import type {
 const _sig: [CombatModule, VehiclesModule, DestructionModule, NpcModule] = [combat, vehicles, destruction, npc];
 void _sig;
 
+/** Frames kept queued per player (jitter buffer); more are dropped so input delay stays ~1-2 ticks. */
+const INPUT_BACKLOG = 2;
+/** Ticks without any input after which a player's input goes neutral. */
+const INPUT_STALE_TICKS = 6;
 const EDGE_BITS = BTN.DODGE | BTN.MELEE | BTN.GRENADE | BTN.RELOAD | BTN.INTERACT_PRESSED | BTN.HORN | BTN.EMOTE;
 export const MAX_QUEUE = 6;
 const TAU = Math.PI * 2;
@@ -96,6 +100,8 @@ export interface SnapshotParts {
   /** `head + ack + tail` is the full SnapshotMsg JSON for one client. */
   head: string;
   tail: string;
+  /** Raw parts, for a client that missed earlier snapshots (see catchUpSnapshot). */
+  body: Record<string, unknown> & { events: GameEvent[] };
 }
 
 export interface WorldOptions {
@@ -328,12 +334,22 @@ export class World implements WorldApi {
     for (const p of this.players.values()) {
       const q = this.queues.get(p.id);
       p.prevButtons = p.input.b;
+      // keep the queue near empty: a client sending a little faster than 30 Hz would otherwise keep it
+      // full and add a standing ~200 ms input delay. Surplus frames are dropped, their presses kept.
+      while (q && q.length > INPUT_BACKLOG) {
+        const old = q.shift()!;
+        q[0].b |= old.b & EDGE_BITS;
+      }
       const f = q && q.length ? q.shift()! : null;
       if (f) {
         p.input = f;
         this.acks.set(p.id, f.seq);
+        p.scratch.inputGap = 0;
       } else {
-        p.input = { ...p.input, b: p.input.b & ~EDGE_BITS };
+        // no frame this tick: repeat the last one briefly (network jitter), then go neutral so a
+        // hidden tab or a stalled client does not keep running and shooting
+        p.scratch.inputGap = (p.scratch.inputGap ?? 0) + 1;
+        p.input = p.scratch.inputGap > INPUT_STALE_TICKS ? { ...p.input, mx: 0, my: 0, b: 0 } : { ...p.input, b: p.input.b & ~EDGE_BITS };
       }
       if (p.life !== 'dead') p.aim = p.input.aim;
     }
@@ -443,7 +459,14 @@ export class World implements WorldApi {
     return {
       head: `{"type":"snapshot","tick":${this.tick},"time":${r2(this.time)},"ack":`,
       tail: ',' + json.slice(1),
+      body,
     };
+  }
+
+  /** A snapshot for a client that skipped some: every destructible's hp plus the events it missed. */
+  catchUpSnapshot(parts: SnapshotParts, ack: number, missed: GameEvent[]): string {
+    const body = { ...parts.body, destr: this.destrList(), events: [...missed, ...parts.body.events] };
+    return parts.head + ack + ',' + JSON.stringify(body, roundReplacer).slice(1);
   }
 
   destrList(): DestructibleHp[] {
