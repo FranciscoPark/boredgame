@@ -318,7 +318,8 @@ export const createHud: CreateHud = ({ net, root, sfx }) => {
     };
     go();
     // the menu is re-rendered inside the click that Enter produced; focus again once that event is done
-    setTimeout(() => menuOpen && go(), 0);
+    // only if focus has left the menu meanwhile: a fast ↓ must not be snapped back to the first item
+    setTimeout(() => menuOpen && !menu.contains(document.activeElement) && go(), 0);
   };
   const moveMenuFocus = (dir: number) => {
     const root = helpOpen ? help : menu;

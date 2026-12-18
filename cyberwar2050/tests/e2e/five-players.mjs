@@ -911,7 +911,11 @@ async function main() {
     // start from a fresh round (scores 0) so earlier scenarios' points do not hold the bounty
     const rPrev = await pages[0].evaluate(() => window.__cw.net.round);
     await pages[0].evaluate(() => window.__cw.net.resetMap());
-    for (const pg of pages) await pg.waitForFunction((r) => window.__cw.net.round === r + 1 && window.__cw.state().players.every((p) => p.score === 0), rPrev, { timeout: 5000 });
+    for (const pg of pages)
+      await pg.waitForFunction((r) => window.__cw.net.round === r + 1 && window.__cw.state().players.every((p) => p.score === 0), rPrev, { timeout: 5000, polling: 50 }).catch(async (e) => {
+        const st = await Promise.all(pages.map((q) => q.evaluate(() => ({ round: window.__cw.net.round, scores: window.__cw.state().players.map((p) => p.id + ':' + p.score) }))));
+        throw new Error(`fresh round wait (rPrev ${rPrev}): ${JSON.stringify(st)} | ${e.message.split('\n')[0]}`);
+      });
     const r0 = await pages[0].evaluate(() => window.__cw.net.roundInfo.no);
     const mark0 = await mark(pages[0]);
     const sc = (i) => pstate(pages[0], ids[i]).then((p) => p.score);
