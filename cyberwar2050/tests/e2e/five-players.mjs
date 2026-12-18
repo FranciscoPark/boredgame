@@ -260,7 +260,7 @@ async function main() {
   const browser = await chromium.launch({
     channel: 'chrome',
     headless: !process.env.E2E_HEADED,
-    args: ['--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+    args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   });
   const viewport = { width: 1280, height: 720 };
   const contexts = [];
