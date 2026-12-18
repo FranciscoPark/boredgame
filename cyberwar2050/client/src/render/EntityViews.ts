@@ -86,6 +86,10 @@ export class EntityViews {
   myId = '';
   private players = new Map<string, PlayerView>();
   private vehicles = new Map<number, VehicleView>();
+  private rsVehicles: RenderState['vehicles'] = [];
+  private vehicleAt(id: number) {
+    return this.rsVehicles.find((q) => q.id === id);
+  }
   private npcs = new Map<number, NpcView>();
   private projs = new Map<number, ProjView>();
   private flashes = new Map<string, number>();
@@ -169,6 +173,7 @@ export class EntityViews {
   // ---------------------------------------------------------------- per frame
 
   sync(rs: RenderState, dtMs: number, timeMs: number) {
+    this.rsVehicles = rs.vehicles;
     this.frameNo++;
     const seen = this.frameNo;
     const dt = Math.min(0.1, dtMs / 1000);
@@ -285,7 +290,9 @@ export class EntityViews {
     v.ly = p.y;
     v.dist += moved < 40 ? moved : 0;
     v.swingT = Math.max(0, v.swingT - dtMs);
-    const hidden = p.vehicle !== 0;
+    // the driver is hidden inside; a passenger shows as a gunner standing up out of the car
+    const gunner = p.vehicle !== 0 && p.seat > 0 && p.life === 'alive';
+    const hidden = p.vehicle !== 0 && !gunner;
     v.body.setVisible(!hidden);
     v.shadow.setVisible(!hidden && p.life !== 'dead');
     v.ring.setVisible(!hidden && p.life !== 'dead').setPosition(p.x, p.y + 2);
@@ -294,6 +301,18 @@ export class EntityViews {
     v.mark.setVisible(false);
     v.shield.setVisible(false);
     if (hidden) return;
+    if (gunner) {
+      const car = this.vehicleAt(p.vehicle);
+      const ca = car ? car.angle : 0;
+      const gx = p.x - Math.cos(ca) * 4;
+      const gy = p.y - Math.sin(ca) * 4;
+      v.body.setPosition(gx, gy - 3).setRotation(p.aim).setDepth(p.y + 40).setScale(0.9);
+      v.shadow.setVisible(false);
+      v.ring.setVisible(false);
+      v.name.setPosition(Math.round(gx), Math.round(gy - 16)).setVisible(p.id !== this.myId);
+      return;
+    }
+    v.body.setScale(1);
 
     const speed = moved / Math.max(0.001, dt);
     const flash = this.flashes.has(`p:${p.id}`);

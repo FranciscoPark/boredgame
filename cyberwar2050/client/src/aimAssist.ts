@@ -55,6 +55,7 @@ export function keyboardAim(
   players: PlayerState[],
   npcs: NpcState[],
   collider: CityCollider | null,
+  anyDirection = false,
 ): AimResult {
   const range = RANGE[use];
   let best: AimTarget | null = null;
@@ -65,7 +66,7 @@ export function keyboardAim(
     const d = Math.hypot(dx, dy);
     if (d < 1 || d > range) return;
     const off = angDiff(facing, Math.atan2(dy, dx));
-    if (off > CONE[use] && d > CLOSE_ANY_DIR[use]) return;
+    if (!anyDirection && off > CONE[use] && d > CLOSE_ANY_DIR[use]) return;
     if (!clearLine(collider, me.x, me.y, t.x, t.y)) return;
     const score = d + off * (use === 'nano' ? 10 : 90) + priority;
     if (score < bestScore) {

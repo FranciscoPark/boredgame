@@ -53,6 +53,7 @@ const TRIES: { id: string; label: string }[] = [
   { id: 'loot', label: '무기 줍기' },
   { id: 'building', label: '건물 무너뜨리기' },
   { id: 'robot', label: '적대 로봇 처치' },
+  { id: 'ride', label: '친구 차에 같이 타서 쏘기' },
 ];
 
 function load<T>(key: string, fallback: T): T {
@@ -188,6 +189,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
         if (ev.pid === me) {
           advance('vehicle');
           if (ev.seat === 0) tick('drive');
+          else tick('ride');
         }
         break;
       case 'explosion':
@@ -213,7 +215,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
       const v = rs.vehicles.find((q) => q.id === me.vehicle);
       const out = v?.cond === 'burning' ? `<b class="warn">불탄다! ${kc('E')} 탈출</b>` : `${kc('E')} 내리기`;
       if (me.seat === 0) return `${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 가고 싶은 방향으로 달린다 · 떼면 멈춤 · ${kc('Space')} 드리프트 · ${kc('H')} 경적 · ${out}`;
-      return `${K.fire(m)} 사격 · ${K.grenade(m)} 수류탄 · ${out}`;
+      return `<b>동승 사수</b> ${K.fire(m)} 사격 (모든 방향 자동 조준) · ${K.grenade(m)} 수류탄 · 운전은 친구가 · ${out}`;
     }
     const weapon =
       slot === 2
@@ -288,13 +290,14 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
           }
         }
         // nearest enterable vehicle
-        let best: { x: number; y: number; d: number } | null = null;
+        let best: { x: number; y: number; d: number; driven: boolean } | null = null;
         for (const v of rs.vehicles) {
           if (v.cond !== 'ok' || !v.seats.some((s) => !s)) continue;
           const d = Math.hypot(v.x - me.x, v.y - me.y);
-          if (d < VEHICLE_ENTER_RANGE + VEHICLES[v.kind].radius + 10 && (!best || d < best.d)) best = { x: v.x, y: v.y, d };
+          if (d < VEHICLE_ENTER_RANGE + VEHICLES[v.kind].radius + 10 && (!best || d < best.d)) best = { x: v.x, y: v.y, d, driven: !!v.seats[0] };
         }
-        if (best) want.push({ x: best.x, y: best.y - 18, html: `${kc('E')} 탑승`, cls: '' });
+        // a friend is driving and a seat is free: ride along as the gunner
+        if (best) want.push({ x: best.x, y: best.y - 18, html: best.driven ? `${kc('E')} 같이 타기 · 동승자는 ${K.fire(m)} 사격` : `${kc('E')} 탑승`, cls: best.driven ? 'good' : '' });
       } else {
         const v = rs.vehicles.find((q) => q.id === me.vehicle);
         if (v?.cond === 'burning') want.push({ x: v.x, y: v.y - 20, html: `탈출! ${kc('E')}`, cls: 'warn' });

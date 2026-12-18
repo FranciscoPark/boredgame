@@ -263,7 +263,9 @@ export class GameScene extends Phaser.Scene {
     const me = rs.me;
     if (!me || me.life === 'dead') return null;
     const use = intent.grenade ? 'grenade' : intent.melee ? 'blade' : useForSlot(intent.slot);
-    const res = keyboardAim(me, this.ctrl.facing, use, rs.players, rs.npcs, this.collider);
+    // a passenger is a gunner: auto-aim all around the car
+    const gunner = me.vehicle !== 0 && me.seat > 0;
+    const res = keyboardAim(me, this.ctrl.facing, use, rs.players, rs.npcs, this.collider, gunner);
     const acting = intent.fire || intent.grenade || intent.melee;
     intent.aim = acting ? res.aim : this.ctrl.facing;
     return res.target;
