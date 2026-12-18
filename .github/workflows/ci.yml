@@ -23,7 +23,9 @@ concurrency:
 # What runs (scripts/ci-plan.mjs): a push to main runs every browser group and the full simulations.
 # A pull request runs the quick simulations, and only the browser groups and simulations of the games it
 # touches (src/games/<id>/), plus the shell checks; a change to shared code runs every group; docs and
-# pictures alone run no browser groups and no simulations. The other unit tests always run.
+# pictures alone run no browser groups and no simulations. The other unit tests always run, except for a
+# change only to cyberwar2050/ (a separate game with its own workflow, cyberwar2050.yml): its test jobs run
+# no steps and pass, so the gates below still report.
 #
 # The required checks keep their names: `build-and-test (22)`, `build-and-test (24)` and `browser` are
 # small gate jobs that pass only when every job they stand for passed (or had nothing to run), and name
@@ -41,6 +43,7 @@ jobs:
       groups: ${{ steps.plan.outputs.groups }}
       sim: ${{ steps.plan.outputs.sim }}
       sim_games: ${{ steps.plan.outputs.sim_games }}
+      skip_tests: ${{ steps.plan.outputs.skip_tests }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
@@ -69,16 +72,25 @@ jobs:
         node: ['22', '24']
         # vitest.config.ts deals the files out so both shards get a fair share of the simulations.
         shard: [1, 2]
+    # A change only to cyberwar2050/ skips every step, not the job: a skipped job would fail the gate below.
+    env:
+      SKIP: ${{ needs.plan.outputs.skip_tests == 'true' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - if: env.SKIP == 'true'
+        run: echo 'Only cyberwar2050/ changed; its own workflow checks it.' | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: env.SKIP != 'true'
+        uses: actions/checkout@v4
+      - if: env.SKIP != 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
-      - if: matrix.shard == 1
+      - if: env.SKIP != 'true'
+        run: npm ci
+      - if: env.SKIP != 'true' && matrix.shard == 1
         run: npm run build
-      - run: npx vitest run --shard=${{ matrix.shard }}/2
+      - if: env.SKIP != 'true'
+        run: npx vitest run --shard=${{ matrix.shard }}/2
         env:
           SIM: ${{ needs.plan.outputs.sim }}
           SIM_GAMES: ${{ needs.plan.outputs.sim_games }}
@@ -133,7 +145,7 @@ jobs:
           PREFIX: 'test (node ${{ matrix.node }},'
           # The jobs it stands for: PREFIX + item + ")".
           EXPECT: '[" 1/2", " 2/2"]'
-          NOTE: 'simulations: ${{ needs.plan.outputs.sim }}, games: ${{ needs.plan.outputs.sim_games }}'
+          NOTE: 'simulations: ${{ needs.plan.outputs.sim }}, games: ${{ needs.plan.outputs.sim_games }}, skip tests: ${{ needs.plan.outputs.skip_tests }}'
         run: &gate |
           # filter=latest: after "re-run failed jobs" this still lists the jobs that passed the first time.
           jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
