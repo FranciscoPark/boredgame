@@ -521,7 +521,8 @@ async function main() {
 
   // 6. death -> respawn with protection ---------------------------------------
   await scenario('6 death → respawn with spawn protection (blocked)', async () => {
-    await waitPlayer(pages[D], ids[D], 'p.protectT<=0', 5000);
+    // scenario 5 ended with GHOST dead: wait for the respawn and the end of its protection
+    await waitPlayer(pages[D], ids[D], "p.life==='alive' && p.protectT<=0", 9000, 'alive, unprotected');
     const marks = await Promise.all(pages.map(mark));
     await dbg(pages[D], { op: 'setHp', hp: 0 });
     await waitPlayer(pages[0], ids[D], "p.life==='downed'", 3000);
