@@ -10,6 +10,7 @@ import { keyboardAim, useForSlot, type AimTarget } from '../aimAssist.ts';
 import { CityCollider } from '../../../shared/physics.ts';
 import { createCoach, type Coach } from '../ui/Coach.ts';
 import { createRoundHud, type RoundHud } from '../ui/RoundHud.ts';
+import { createPlayerArrows, type PlayerArrows } from '../ui/PlayerArrows.ts';
 import { createKillCard, type KillCard } from '../ui/KillCard.ts';
 import { installGestureGuard, type GestureGuard } from '../gestureGuard.ts';
 import { Atmosphere } from '../render/Atmosphere.ts';
@@ -91,6 +92,8 @@ export class GameScene extends Phaser.Scene {
   private reticle!: Phaser.GameObjects.Graphics;
   private coach!: Coach;
   private roundHud!: RoundHud;
+  private arrows!: PlayerArrows;
+  private dustT = 0;
   private killCard!: KillCard;
   private slowMo = false;
   private guardG!: GestureGuard;
@@ -132,6 +135,8 @@ export class GameScene extends Phaser.Scene {
     const uiRoot = document.getElementById('ui') ?? document.body;
     this.coach = guard('coach', createCoach(uiRoot, net));
     this.roundHud = guard('roundHud', createRoundHud(uiRoot, net));
+    this.arrows = guard('arrows', createPlayerArrows(uiRoot, net));
+    (window as unknown as { __cwArrows?: PlayerArrows }).__cwArrows = this.arrows;
     this.killCard = guard('killCard', createKillCard(uiRoot));
     this.guardG = installGestureGuard(() => {
       const t = document.createElement('div');
@@ -178,6 +183,7 @@ export class GameScene extends Phaser.Scene {
       this.ctrl.destroy();
       this.coach.destroy();
       this.roundHud.destroy();
+      this.arrows.destroy();
       this.killCard.destroy();
       this.guardG.destroy();
     });
@@ -191,6 +197,22 @@ export class GameScene extends Phaser.Scene {
     if (sx < -40 || sy < -40 || sx > cam.width + 40 || sy > cam.height + 40) return null;
     return { x: sx, y: sy };
   };
+
+  /** Sprinting reads: dust puffs at the feet and a slight camera pull (see updateCamera). */
+  private sprintDust(rs: RenderState, dtMs: number) {
+    const me = rs.me;
+    if (!me || !me.sprinting || me.vehicle !== 0 || Math.hypot(me.vx, me.vy) < 120) return;
+    this.dustT -= dtMs;
+    if (this.dustT > 0) return;
+    this.dustT = 70;
+    const d = this.add
+      .image(me.x - me.vx * 0.04 + (Math.random() - 0.5) * 4, me.y + 4 - me.vy * 0.04, 'softglow')
+      .setTint(0xb8b0c8)
+      .setAlpha(0.45)
+      .setScale(0.25)
+      .setDepth(me.y - 1);
+    this.tweens.add({ targets: d, alpha: 0, scale: 0.6, duration: 380, onComplete: () => d.destroy() });
+  }
 
   /** World -> screen without culling (for edge arrows). */
   private projectRaw = (x: number, y: number) => {
@@ -426,6 +448,7 @@ export class GameScene extends Phaser.Scene {
       this.coach.onEvent(ev);
       this.pickupViews.onEvent(ev, time);
       this.roundHud.onEvent(ev);
+      this.arrows.onEvent(ev);
       this.emoteViews.onEvent(ev);
       this.killCard.onEvent(ev, this.ctx);
     }
@@ -464,6 +487,8 @@ export class GameScene extends Phaser.Scene {
     this.drawReticle(me, target, intent.slot, time);
     this.coach.update(rs, intent, this.ctrl.aimMode, now, this.project);
     this.roundHud.update(rs, now, this.projectRaw);
+    this.arrows.update(rs, this.projectRaw);
+    this.sprintDust(rs, delta);
     this.drawBounty(rs, time);
     this.drawDisaster(rs, time, delta);
     this.atmo.update(this.cameras.main, delta, time);
@@ -497,7 +522,9 @@ export class GameScene extends Phaser.Scene {
     const map = this.net.map;
     const dt = Math.min(0.1, dtMs / 1000);
     const base = Math.max(1, Math.sqrt((cam.width * cam.height) / (640 * 360)));
-    const targetZoom = base * (1 - 0.22 * speedF) * (this.slowMo ? 1.35 : 1);
+    const me = this.deps.hook.rs.me;
+    const sprintPull = me && me.sprinting && me.vehicle === 0 ? 0.95 : 1; // slight camera pull while sprinting
+    const targetZoom = base * (1 - 0.22 * speedF) * sprintPull * (this.slowMo ? 1.35 : 1);
     if (!this.camInit) this.zoom = targetZoom;
     this.zoom += (targetZoom - this.zoom) * Math.min(1, dt * 2.5);
     cam.setZoom(this.zoom);

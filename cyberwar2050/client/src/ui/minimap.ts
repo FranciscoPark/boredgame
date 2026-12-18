@@ -230,18 +230,19 @@ export class Minimap {
     }
 
     // players: others first, me, then the bounty ring on top
-    const font = big ? 'bold 14px Galmuri11, Galmuri9, monospace' : 'bold 10px Galmuri9, Galmuri11, monospace';
+    const font = big ? 'bold 17px Galmuri11, Galmuri9, monospace' : 'bold 10px Galmuri9, Galmuri11, monospace';
     const order = [...rs.players].sort((a, b) => (a.id === myId ? 1 : 0) - (b.id === myId ? 1 : 0));
     let bountyAt: { x: number; y: number } | null = null;
     const drawnIds: string[] = [];
     this.drawn[big ? 'big' : 'small'] = drawnIds;
+    const labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
     for (const p of order) {
       const col = hex(PLAYER_COLORS[p.color % PLAYER_COLORS.length]);
       const isMe = p.id === myId;
       const w = posOf(p);
       let x = X(w.x);
       let y = Y(w.y);
-      const R = big ? 11 : 7;
+      const R = big ? 15 : 7;
       const off = x < 0 || y < 0 || x > W || y > H;
       drawnIds.push(p.id);
       if (off) {
@@ -326,7 +327,23 @@ export class Minimap {
         g.stroke();
         this.label(g, downed ? '+' : initial(p.name), x, y + 0.5, '#000', font, false);
       }
-      if (big) this.label(g, p.name + (p.life === 'downed' ? ' (다운)' : p.life === 'dead' ? ' (사망)' : p.vehicle ? ' (차량)' : ''), x, y - R - 10, isMe ? '#fff' : col, 'bold 14px Galmuri11, Galmuri9, monospace');
+      if (big) {
+        // names: above the marker, else below / right / left / further up, whichever does not overlap a placed name
+        const text = p.name + (p.life === 'downed' ? ' (다운)' : p.life === 'dead' ? ' (사망)' : p.vehicle ? ' (차량)' : '');
+        const lf = 'bold 15px Galmuri11, Galmuri9, monospace';
+        g.font = lf;
+        const tw = g.measureText(text).width + 6;
+        const th = 18;
+        const spots = [[0, -R - 12], [0, R + 12], [R + 6 + tw / 2, 0], [-R - 6 - tw / 2, 0], [0, -R - 30], [0, R + 30]];
+        let pick = spots[0];
+        for (const sp of spots) {
+          const bx = x + sp[0] - tw / 2;
+          const by = y + sp[1] - th / 2;
+          if (!labelBoxes.some((b) => bx < b.x + b.w && bx + tw > b.x && by < b.y + b.h && by + th > b.y)) { pick = sp; break; }
+        }
+        labelBoxes.push({ x: x + pick[0] - tw / 2, y: y + pick[1] - th / 2, w: tw, h: th });
+        this.label(g, text, x + pick[0], y + pick[1], isMe ? '#fff' : col, lf);
+      }
       if (p.id === bounty && p.life !== 'dead') bountyAt = { x, y };
     }
     if (bountyAt) {
@@ -334,7 +351,7 @@ export class Minimap {
       g.strokeStyle = `rgba(255,59,78,${1 - pulse * 0.6})`;
       g.lineWidth = 2;
       g.beginPath();
-      g.arc(bountyAt.x, bountyAt.y, 9 + pulse * 6, 0, Math.PI * 2);
+      g.arc(bountyAt.x, bountyAt.y, (big ? 17 : 9) + pulse * 6, 0, Math.PI * 2);
       g.stroke();
     }
   }

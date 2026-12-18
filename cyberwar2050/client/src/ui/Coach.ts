@@ -37,7 +37,7 @@ const K = {
 };
 
 const STEPS: Step[] = [
-  { id: 'move', text: () => `${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 이동 (WASD도 됨) · ${kc('Shift')} 달리기 · ${kc('Space')} 구르기` },
+  { id: 'move', text: () => `${kc('←')}${kc('↑')}${kc('↓')}${kc('→')} 이동 (WASD도 됨) · ${kc('Shift')} 질주 (먼지가 나며 빨라짐) · ${kc('Space')} 구르기` },
   {
     id: 'attack',
     text: (m) => (m === 'keyboard' ? `${K.fire(m)} 꾹 눌러 공격! 가까운 적을 자동으로 조준한다` : `${K.fire(m)} 사격! 마우스로 조준한다`),
@@ -225,7 +225,7 @@ export function createCoach(root: HTMLElement, net: NetClient): Coach {
             ? `${K.fire(m)} ${SPECIALS[me.special].name} 사격 (탄 ${me.specialAmmo})`
             : `3번 슬롯 비어 있음 — 길에 떨어진 무기를 걸어가서 줍자`
           : `${K.fire(m)} 사격${m === 'keyboard' ? '(자동 조준)' : ''} ${kc('R')} 재장전`;
-    return `${weapon} · ${K.grenade(m)} 수류탄 · ${K.melee(m)} 근접 · ${kc('Q')} 무기 · ${kc('V')} 도발 ${kc('B')} 이모트`;
+    return `${weapon} · ${K.grenade(m)} 수류탄 · ${K.melee(m)} 근접 · ${kc('Shift')} 질주 · ${kc('Q')} 무기 · ${kc('V')} 도발 ${kc('B')} 이모트`;
   };
 
   const update = (rs: RenderState, intent: InputIntent, m: AimMode, nowMs: number, project?: Project) => {

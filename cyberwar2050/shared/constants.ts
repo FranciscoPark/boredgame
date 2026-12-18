@@ -20,12 +20,13 @@ export const NAME_MAX = 12;
 // ---- player ----
 export const PLAYER_RADIUS = 6;
 export const PLAYER_MAX_HP = 100;
-export const WALK_SPEED = 82;
-export const SPRINT_SPEED = 132;
+// owner play test: 'too slow' -> base pace is now a run (was 82), Shift a sprint (was 132)
+export const WALK_SPEED = 115;
+export const SPRINT_SPEED = 175;
 export const DOWNED_SPEED = 18;
 export const STAMINA_MAX = 100;
-export const SPRINT_DRAIN = 26; // per second
-export const STAMINA_REGEN = 22;
+export const SPRINT_DRAIN = 16; // per second (was 26): ~6 s of sprint from full
+export const STAMINA_REGEN = 30; // was 22
 export const DODGE_SPEED = 300;
 export const DODGE_TIME = 0.18;
 export const DODGE_COST = 30;
@@ -51,7 +52,7 @@ export const MELEE_QUICK = WEAPONS.blade; // F key always swings the blade
 // ---- vehicles ----
 export const VEHICLES = {
   coupe: { seats: 2, maxHp: 170, radius: 11, length: 26, width: 13, accel: 260, maxSpeed: 250, reverse: 90, turn: 2.9, grip: 6.5, drag: 0.6, mass: 1 },
-  truck: { seats: 3, maxHp: 380, radius: 14, length: 34, width: 17, accel: 150, maxSpeed: 165, reverse: 60, turn: 1.9, grip: 8, drag: 0.7, mass: 2.4 },
+  truck: { seats: 3, maxHp: 380, radius: 14, length: 34, width: 17, accel: 170, maxSpeed: 230, reverse: 60, turn: 1.9, grip: 8, drag: 0.7, mass: 2.4 },
   bike: { seats: 1, maxHp: 80, radius: 7, length: 18, width: 7, accel: 340, maxSpeed: 300, reverse: 60, turn: 3.6, grip: 5, drag: 0.5, mass: 0.6 },
 } as const;
 export const VEHICLE_ENTER_RANGE = 24;
@@ -70,8 +71,8 @@ export const NPC = {
   civ: { maxHp: 30, radius: 5, speed: 34, fleeSpeed: 78, count: 22 },
   // nerfed twice after play tests: dmg 7 -> 4 -> 3, every 0.9 -> 1.7 s, bolt 240 -> 165, hp 45 -> 30, 5 -> 4 drones,
   // aggro 150 -> 130 -> 110; plus (npc.ts) one drone attacking a player at a time and an 8 s chase limit
-  drone: { maxHp: 30, radius: 6, speed: 60, aggroRange: 110, fireInterval: 1.7, damage: 3, boltSpeed: 165, count: 4 },
-  enforcer: { maxHp: 140, radius: 8, speed: 52, aggroRange: 130, meleeRange: 16, damage: 18, cooldown: 1.1, count: 3 },
+  drone: { maxHp: 30, radius: 6, speed: 80, aggroRange: 110, fireInterval: 1.7, damage: 3, boltSpeed: 165, count: 4 },
+  enforcer: { maxHp: 140, radius: 8, speed: 70, aggroRange: 130, meleeRange: 16, damage: 18, cooldown: 1.1, count: 3 },
 } as const;
 
 export const PLAYER_COLORS = [0x22e6ff, 0xff3cac, 0xffd23f, 0x7dff6a, 0xb18cff] as const;

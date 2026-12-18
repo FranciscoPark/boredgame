@@ -218,7 +218,7 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
         const dist = Math.round(Math.hypot(leader.x - me.x, leader.y - me.y) / 16);
         arrow.innerHTML = `<i style="transform:rotate(${a}rad)"></i><span>현상금 ${esc(leader.name)} ${dist}m</span>`;
         arrow.style.transform = `translate(${Math.round(ax)}px, ${Math.round(ay)}px) translate(-50%, -50%)`;
-        arrow.classList.add('on');
+        arrow.classList.remove('on'); // shown by PlayerArrows now (bounty emphasised)
       } else arrow.classList.remove('on');
     } else arrow.classList.remove('on');
     // results screen
