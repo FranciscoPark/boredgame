@@ -94,6 +94,7 @@ export interface RoundInfo {
   leader: PlayerId | ''; // current bounty holder
   double: boolean; // last minute: all points doubled
   disaster?: DisasterInfo | null; // city event in progress
+  zone?: ZoneInfo | null; // last-minute shrinking safe zone
 }
 
 export type ScoreReason =
@@ -198,3 +199,13 @@ export const BTN = {
   HANDBRAKE: 512, // held: Space while driving
   EMOTE: 1024, // pressed this frame: play the emote in InputFrame.emote (V / B keys)
 } as const;
+
+/** Last-minute safe zone as clients see it. */
+export interface ZoneInfo {
+  phase: 'warn' | 'shrink' | 'hold';
+  x: number;
+  y: number;
+  r: number; // current radius
+  final: number; // final radius
+  left: number; // warn: s until shrinking starts
+}

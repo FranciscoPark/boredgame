@@ -169,3 +169,19 @@ export const VAULT = {
   speedUp: 1,
   points: 30,
 } as const;
+
+// ---- last-minute shrinking safe zone (server/sim/zone.ts) ----
+// In the final minute (the double-points window) a circle shrinks toward a fair centre so everyone
+// meets for a final fight. Outside it players take damage that grows the longer they stay out.
+export const ZONE = {
+  lastMinute: 60, // s left in the round when it starts shrinking
+  warn: 8, // s of warning before that (banner, siren, circle shown)
+  shrinkTime: 45, // s from full size to the final circle; then it holds until the round ends
+  finalR: 110, // final radius (world units, ~7 m)
+  minStartR: 650,
+  dps0: 5, // hp/s right after stepping out
+  dpsRamp: 3, // + per second spent outside
+  dpsMax: 35,
+  tickEvery: 0.5, // damage is applied in chunks this often
+  leaderAvoid: 300, // the centre is never closer than this to the leader (if anywhere else is possible)
+} as const;

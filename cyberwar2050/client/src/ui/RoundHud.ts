@@ -77,6 +77,8 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
   const rhNo = panel.querySelector('.rh-no') as HTMLElement;
   const rhTime = panel.querySelector('.rh-time') as HTMLElement;
   const rhRank = panel.querySelector('.rh-rank') as HTMLElement;
+  const zoneOut = el('div', 'rh-zoneout', wrap);
+  let lastZoneOut = '';
   const standing = el('div', 'rh-standing', wrap);
   let lastStanding = '';
   const banner = el('div', 'rh-banner', wrap);
@@ -160,6 +162,10 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
       case 'lastMinute':
         toast('마지막 1분! 점수 2배', 'warn');
         break;
+      case 'zone':
+        if (ev.phase === 'warn') toast(`${ev.in}초 후 안전 구역이 줄어든다! 원 안으로 모여라`, 'zone');
+        else toast('안전 구역 축소 시작! 원 밖은 점점 더 아프다', 'zone');
+        break;
       case 'roundStart':
         mults.clear();
         toast(`ROUND ${ev.no} 시작! ${Math.round(ev.seconds / 60)}분 동안 점수 1등을 노려라`, 'start');
@@ -199,6 +205,22 @@ export function createRoundHud(root: HTMLElement, net: NetClient): RoundHud {
     if (rank !== lastRank) {
       lastRank = rank;
       rhRank.innerHTML = rank;
+    }
+    // outside the shrinking zone: red edge glow + a line pointing to the centre
+    let zo = '';
+    const z = info.phase === 'play' ? info.zone : null;
+    if (z && rs.me && rs.me.life !== 'dead' && z.phase !== 'warn') {
+      const d = Math.hypot(rs.me.x - z.x, rs.me.y - z.y);
+      if (d > z.r) {
+        const a = Math.atan2(z.y - rs.me.y, z.x - rs.me.x);
+        zo = `<i style="transform:rotate(${a.toFixed(2)}rad)"></i>구역 밖! 안전 구역까지 <b>${Math.ceil((d - z.r) / 16)}m</b>`;
+      }
+    }
+    if (zo !== lastZoneOut) {
+      lastZoneOut = zo;
+      zoneOut.innerHTML = zo;
+      zoneOut.classList.toggle('on', !!zo);
+      document.body.classList.toggle('cw-zoneout', !!zo);
     }
     // my standing in plain words: gap to first, or my lead over second
     let st = '';

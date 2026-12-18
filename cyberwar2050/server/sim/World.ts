@@ -25,6 +25,7 @@ import * as vehicles from './vehicles.ts';
 import { RoundSystem } from './round.ts';
 import * as pickups from './pickups.ts';
 import * as disasters from './disasters.ts';
+import * as zone from './zone.ts';
 import * as emotes from './emotes.ts';
 import * as vaults from './vaults.ts';
 import { ROUND } from './round.ts';
@@ -182,6 +183,7 @@ export class World implements WorldApi {
     this.safe('pickups.initPickups', () => pickups.initPickups(this));
     this.safe('vaults.reset', () => vaults.resetVaults(this));
     this.safe('disasters.reset', () => disasters.resetDisasters(this, ROUND.seconds));
+    this.safe('zone.reset', () => zone.resetZone(this));
     this.dirty.clear(); // clients get the full list in welcome / mapReset
   }
 
@@ -245,6 +247,11 @@ export class World implements WorldApi {
   }
 
   pickSpawnPoint(): { x: number; y: number } {
+    // last-minute zone: nobody respawns outside it
+    if (this.rounds?.phase === 'play') {
+      const z = zone.spawnInside(this, this.rounds.left);
+      if (z) return z;
+    }
     const spawns = this.map.spawns;
     if (!spawns.length) return this.findFreeSpot(this.map.width / 2, this.map.height / 2, PLAYER_RADIUS);
     const living = [...this.players.values()].filter((p) => p.life !== 'dead');
@@ -379,7 +386,9 @@ export class World implements WorldApi {
     this.safe('vaults.update', () => vaults.updateVaults(this, dt));
 
     // 9b. round clock, bounty, results, automatic reset request
-    this.safe('disasters.update', () => disasters.updateDisasters(this, dt, ROUND.seconds - this.rounds.left, this.rounds.phase === 'play', this.rounds.leader));
+    // no new disaster once the last-minute zone is about to be announced
+    this.safe('disasters.update', () => disasters.updateDisasters(this, dt, ROUND.seconds - this.rounds.left, this.rounds.phase === 'play' && this.rounds.left > zone.ZONE_WINDOW + 2, this.rounds.leader));
+    this.safe('zone.update', () => zone.updateZone(this, dt, this.rounds.left, this.rounds.phase === 'play', this.rounds.leader));
     this.safe('rounds.update', () => {
       if (this.rounds.update(dt)) this.autoResetPending = true;
     });
@@ -454,7 +463,7 @@ export class World implements WorldApi {
       projectiles: [...this.projectiles.values()].map(pickProjectile),
       destr,
       events: this.events,
-      round: { ...this.rounds.info(this.round), disaster: disasters.disasterInfo(this) },
+      round: { ...this.rounds.info(this.round), disaster: disasters.disasterInfo(this), zone: zone.zoneInfo(this, this.rounds.left) },
       vaults: vaults.vaultInfo(this),
       pickups: [...this.pickups.values()].map((k) => (k.kind === 'coin' || k.kind === 'capsuleDrop' ? { id: k.id, kind: k.kind, x: k.x, y: k.y, value: k.value } : { id: k.id, kind: k.kind, x: k.x, y: k.y })),
     };

@@ -101,6 +101,7 @@ export class GameScene extends Phaser.Scene {
   private crown!: Phaser.GameObjects.Image;
   private blackout!: Phaser.GameObjects.Image;
   private zoneG!: Phaser.GameObjects.Graphics;
+  private safeG!: Phaser.GameObjects.Graphics;
   private zoneText!: Phaser.GameObjects.Text;
   private bountyTag!: Phaser.GameObjects.Text;
 
@@ -193,6 +194,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.blackout = this.add.image(0, 0, 'cw_blackout').setDepth(3000).setAlpha(0).setVisible(false);
     this.zoneG = this.add.graphics().setDepth(3940);
+    this.safeG = this.add.graphics().setDepth(3938);
     this.zoneText = this.add
       .text(0, 0, '', { fontFamily: 'Galmuri11, monospace', fontSize: '16px', color: '#ffffff', stroke: '#ff3b4e', strokeThickness: 3 })
       .setOrigin(0.5)
@@ -251,6 +253,43 @@ export class GameScene extends Phaser.Scene {
     const v = cam.worldView;
     return { x: (x - v.x) * cam.zoom, y: (y - v.y) * cam.zoom, w: cam.width, h: cam.height };
   };
+
+  /**
+   * Last-minute safe zone: a thick pulsing boundary (cyan while warning, red while shrinking) with
+   * outward chevrons, and the final circle faintly dashed so players know where it ends.
+   */
+  private drawSafeZone(time: number) {
+    const g = this.safeG;
+    g.clear();
+    const z = this.net.roundInfo?.phase === 'play' ? this.net.roundInfo.zone : null;
+    if (!z) return;
+    const warn = z.phase === 'warn';
+    const col = warn ? 0x22e6ff : 0xff3b4e;
+    const pulse = 0.5 + 0.5 * Math.sin(time / 180);
+    g.lineStyle(10, col, 0.12 + pulse * 0.1);
+    g.strokeCircle(z.x, z.y, z.r + 5);
+    g.lineStyle(3, col, 0.95);
+    g.strokeCircle(z.x, z.y, z.r);
+    // ticks around the ring (the outside side is the danger)
+    const n = Math.max(24, Math.min(96, Math.round(z.r / 14)));
+    g.lineStyle(2, col, 0.7);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + time / 4000;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      g.lineBetween(z.x + c * (z.r + 4), z.y + s * (z.r + 4), z.x + c * (z.r + 12), z.y + s * (z.r + 12));
+    }
+    // final circle, dashed
+    if (z.r > z.final + 4) {
+      g.lineStyle(1.5, 0xffffff, 0.45);
+      const m = 40;
+      for (let i = 0; i < m; i += 2) {
+        const a0 = (i / m) * Math.PI * 2;
+        const a1 = ((i + 1) / m) * Math.PI * 2;
+        g.lineBetween(z.x + Math.cos(a0) * z.final, z.y + Math.sin(a0) * z.final, z.x + Math.cos(a1) * z.final, z.y + Math.sin(a1) * z.final);
+      }
+    }
+  }
 
   /** City disasters: blackout darkness around the player, orbital strike zone with its countdown. */
   private drawDisaster(rs: RenderState, time: number, delta: number) {
@@ -530,6 +569,7 @@ export class GameScene extends Phaser.Scene {
     this.sprintDust(rs, delta);
     this.drawBounty(rs, time);
     this.drawDisaster(rs, time, delta);
+    this.drawSafeZone(time);
     this.atmo.update(this.cameras.main, delta, time);
   }
 

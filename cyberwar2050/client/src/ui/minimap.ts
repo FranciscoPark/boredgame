@@ -2,7 +2,7 @@
 import type { CityMap } from '../../../shared/map.ts';
 import { Ground, buildingStage } from '../../../shared/map.ts';
 import type { RenderState } from '../contracts.ts';
-import type { DisasterInfo, PlayerState } from '../../../shared/types.ts';
+import type { DisasterInfo, PlayerState, ZoneInfo } from '../../../shared/types.ts';
 import { PLAYER_COLORS } from '../../../shared/constants.ts';
 import { hex } from './dom.ts';
 
@@ -28,6 +28,8 @@ export class Minimap {
   dirty = true;
   /** City disaster in progress (blackout hides the map; strike zone is drawn). */
   disaster: DisasterInfo | null = null;
+  /** Last-minute safe zone (boundary + final circle). */
+  zone: ZoneInfo | null = null;
   /** Player ids drawn on the last draw (marker or edge arrow), per canvas kind; read by tests. */
   drawn: { small: string[]; big: string[] } = { small: [], big: [] };
 
@@ -177,6 +179,22 @@ export class Minimap {
       g.arc(X(dz.x), Y(dz.y), dz.r * sx, 0, Math.PI * 2);
       g.fill();
       g.stroke();
+    }
+    // last-minute safe zone
+    const zz = this.zone;
+    if (zz) {
+      g.strokeStyle = zz.phase === 'warn' ? '#22e6ff' : '#ff3b4e';
+      g.lineWidth = big ? 3 : 2;
+      g.beginPath();
+      g.arc(X(zz.x), Y(zz.y), zz.r * sx, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([3, 3]);
+      g.strokeStyle = 'rgba(255,255,255,0.7)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(X(zz.x), Y(zz.y), zz.final * sx, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
     }
     // pickups (under players): med = green cross, coin = yellow dot, weapon = orange square, power-up = cyan diamond
     const k = big ? 1.25 : 1;

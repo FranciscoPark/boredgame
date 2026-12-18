@@ -787,6 +787,10 @@ export const createSfx: CreateSfx = () => {
         if (s) S.crownDrop(s);
         return;
       }
+      case 'zone':
+        if (ev.phase === 'warn') S.alarm();
+        else S.rumble(ME, true);
+        return;
       case 'leadChange':
         S.leadChange(ev.id === me, ev.prev === me);
         return;

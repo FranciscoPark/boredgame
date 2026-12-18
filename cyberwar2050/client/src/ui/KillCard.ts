@@ -21,6 +21,7 @@ const CAUSE: Record<DamageCause, string> = {
   npc: '로봇',
   bleed: '출혈',
   debug: '디버그',
+  zone: '구역 밖',
 };
 
 export interface KillCard {

@@ -117,7 +117,7 @@ export type ServerMsg = WelcomeMsg | MapResetMsg | SnapshotMsg | ErrorMsg | Pong
 // `by` is who caused it (player id, npc/vehicle entity id, or '' for the world).
 
 export type Actor = PlayerId | EntityId | '';
-export type DamageCause = 'blaster' | 'blade' | 'grenade' | 'explosion' | 'vehicle' | 'npc' | 'bleed' | 'debug' | 'shotgun' | 'smg' | 'rocket';
+export type DamageCause = 'blaster' | 'blade' | 'grenade' | 'explosion' | 'vehicle' | 'npc' | 'bleed' | 'debug' | 'shotgun' | 'smg' | 'rocket' | 'zone';
 export type TargetKind = 'player' | 'npc' | 'vehicle' | 'prop' | 'building';
 
 export type GameEvent =
@@ -149,6 +149,7 @@ export type GameEvent =
   | { t: 'mapReset'; by: PlayerId } // by '' = automatic reset after a round
   | { t: 'score'; id: PlayerId; pts: number; reason: ScoreReason; x: number; y: number }
   | { t: 'bounty'; id: PlayerId | ''; prev: PlayerId | '' } // new bounty holder ('' = nobody)
+  | { t: 'zone'; phase: 'warn' | 'start'; x: number; y: number; r: number; final: number; in: number } // shrinking safe zone (in = s until it starts)
   | { t: 'leadChange'; id: PlayerId; prev: PlayerId } // the crown changed hands (announced; quiet window against ping-pong)
   | { t: 'roundEnd'; no: number; results: RoundResult[]; awards: RoundAward[]; next: number } // next = seconds to the next round
   | { t: 'roundStart'; no: number; seconds: number }
